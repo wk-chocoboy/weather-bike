@@ -1,6 +1,8 @@
 package fr.bikeweather
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,7 +47,7 @@ fun observations(raw: String, now: Long): List<Frame> {
 }
 
 private val tileError = MutableStateFlow(false)
-private val tileClient by lazy {
+internal val tileClient by lazy {
     OkHttpClient.Builder().followRedirects(false).addInterceptor { chain ->
         val request = chain.request().newBuilder()
             .header("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)").build()
@@ -115,7 +117,8 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean) {
             TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text("© RainViewer") }
         }
         if (frame != null) {
-            Caption("Observation · ${time(frame.time, zone,"dd/MM HH:mm z")} · Bleu clair à foncé, faible à forte")
+            Caption("Observation · ${time(frame.time, zone,"dd/MM HH:mm z")}")
+            RainLegend()
             Slider(index.toFloat(), { playing = false; index = it.roundToInt() },
                 valueRange = 0f..frames.lastIndex.coerceAtLeast(1).toFloat(),
                 steps = (frames.size-2).coerceAtLeast(0), enabled = frames.size > 1)
@@ -129,6 +132,27 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean) {
             }
         }
     }
+}
+
+// RainViewer Universal Blue, pluie de 15 à 55 dBZ par pas de 5.
+// Les échos neigeux ont leur propre palette, aussi affichée par l’option 1_1.
+private val rainColors = listOf(
+    0xff88ddee, 0xff00a3e0, 0xff0077aa, 0xff005588, 0xffffee00,
+    0xffffaa00, 0xffff4400, 0xffc10000, 0xffffaaff
+)
+
+@Composable
+private fun RainLegend() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Caption("Pluie faible")
+        Row(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            rainColors.forEach { color ->
+                Box(Modifier.weight(1f).height(9.dp).background(Color(color)))
+            }
+        }
+        Caption("Forte")
+    }
+    Caption("Neige · cyan à bleu vif")
 }
 
 @Composable

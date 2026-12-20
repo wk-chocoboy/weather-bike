@@ -1,0 +1,77 @@
+package fr.bikeweather
+
+import okhttp3.Request
+import org.json.JSONObject
+import org.junit.Test
+import java.time.Instant
+import java.nio.ByteBuffer
+import java.io.File
+import kotlin.math.*
+
+class LiveApiTest {
+    @Test fun bezons() = weather("Bezons", "Europe/Paris")
+    @Test fun marseille() = weather("Marseille", "Europe/Paris")
+    @Test fun montreal() = weather("Montréal", "America/Toronto")
+
+    private fun weather(city: String, zone: String) {
+        val place = cities(city).first { it.name.substringBefore(',') == city }
+        val raw = fetch(forecastUrl(place))
+        val json = JSONObject(raw)
+        val stamp = now()
+        val f = parseForecast(raw, stamp)
+        val units = json.getJSONObject("hourly_units")
+        println("${place.name} · ${f.zone} · $units")
+        check(f.zone.id == zone && f.hours.size == 24)
+        check(units.getString("temperature_2m") == "°C" && units.getString("wind_speed_10m") == "km/h")
+        check(units.getString("precipitation") == "mm" && units.getString("precipitation_probability") == "%")
+        val current = json.getJSONObject("current")
+        val h = f.hours.first()
+        println("${Instant.ofEpochSecond(stamp)} · $current · $h · ${recommend(h, Ride())}")
+        check(stamp - current.getLong("time") in 0..1800 && h.temp == current.getDouble("temperature_2m"))
+        val hourly = json.getJSONObject("hourly")
+        val times = hourly.getJSONArray("time")
+        f.hours.forEachIndexed { index, hour ->
+            check(hour.time == h.time + 3600L * index && hour.wind != null && hour.feels != null)
+            check(hour.humidity in 0..100 && hour.risk in 0..100 && hour.gust != null)
+            val end = (0 until times.length()).first { times.getLong(it) == hour.time + 3600 }
+            check(hour.risk == hourly.getJSONArray("precipitation_probability").getInt(end))
+            check(hour.mm == hourly.getJSONArray("precipitation").getDouble(end))
+            check(recommend(hour, Ride()) != null)
+        }
+    }
+
+    private fun tile(template: String, zoom: Int, pixels: Int): Int {
+        val n = 1 shl zoom
+        val x = ((2.2128 + 180) * n / 360).toInt()
+        val y = ((1 - asinh(tan(Math.toRadians(48.92426))) / PI) * n / 2).toInt()
+        val url = template.replace("{z}", "$zoom").replace("{x}", "$x").replace("{y}", "$y")
+        val request = Request.Builder().url(url).build()
+        return tileClient.newCall(request).execute().use { response ->
+            check(response.code == 200) { "$url · HTTP ${response.code}" }
+            val bytes = response.body!!.bytes()
+            val header = ByteBuffer.wrap(bytes)
+            check(header.long == 0x89504e470d0a1a0aUL.toLong())
+            check(header.getInt(16) == pixels && header.getInt(20) == pixels)
+            println("$zoom/$x/$y · ${bytes.size} octets")
+            File("build/tmp/liveTiles").apply { mkdirs() }
+                .resolve("${bytes.contentHashCode()}.png").writeBytes(bytes)
+            bytes.contentHashCode()
+        }
+    }
+
+    @Test fun baseMap() {
+        tile("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 9, 256)
+    }
+
+    @Test fun rainHistory() {
+        val raw = fetch("https://api.rainviewer.com/public/weather-maps.json")
+        val stamp = now()
+        val frames = observations(raw, stamp)
+        println("${Instant.ofEpochSecond(stamp)} · ${frames.size} images · ${frames.map { Instant.ofEpochSecond(it.time) }}")
+        check(frames.size >= 2 && stamp - frames.last().time in 0..1800)
+        check(frames.zipWithNext().all { (a,b) -> a.time < b.time })
+        val distinct = frames.map { tile(it.tiles, 7, 512) }.distinct().size
+        // Une série entièrement sèche peut contenir des images identiques.
+        println("$distinct images distinctes")
+    }
+}
