@@ -10,9 +10,9 @@ class RainForecastTest {
     private val area = Area(Place("Bezons",48.92426,2.2128))
 
     private fun fixture(missing: Boolean = false): JSONArray {
-        val times = JSONArray((0..96).map { t + 900L*it })
-        val values = JSONArray((0..96).map { if (it == 0) 99.0 else it / 10.0 })
-        if (missing) values.put(3, JSONObject.NULL)
+        val times = JSONArray((-3..100).map { t + 900L*it })
+        val values = JSONArray((-3..100).map { if (it <= 0) 99.0 else it / 10.0 })
+        if (missing) values.put(6, JSONObject.NULL)
         return JSONArray(List(SIDE*SIDE) { id ->
             JSONObject().put("location_id",id)
                 .put("minutely_15_units",JSONObject().put("precipitation","mm"))

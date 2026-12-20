@@ -1,4 +1,4 @@
-# Bike Weather · Android 0.1.4
+# Bike Weather · Android 0.1.5
 
 **Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
 
@@ -7,16 +7,16 @@
 Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
-- **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Le bouton « Pas » alterne entre 15 min, 30 min et 1 h sans appel réseau. La carte montre la date, l’intervalle local, le numéro d’image et le cumul au repère. « Début » revient au quart d’heure en cours.
-- **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. Le pas est mesuré entre les images. Il est indiqué comme variable en cas de trou dans la série. La lecture se suspend quand on sort de l’écran.
+- **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Vérifier la mention « AROME HD · Météo-France » au repère. « Régional » indique un repli si la zone HD est hors domaine, incomplète ou indisponible. Le pas de 15 ou 30 min passe à 1 h à la dernière heure pleine disponible en haute fréquence. Le choix « 1 h » force les cumuls horaires. L’animation couvre les 24 h à venir et termine l’heure entamée.
+- **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. La lecture se suspend quand on sort de l’écran.
 
-**Zoom** — pincer ou utiliser + et − pendant la lecture. « Recentrer » revient au départ et au zoom initial. En prévision, la zone reste centrée sur le départ et s’élargit par paliers selon la fenêtre visible. La carte signale les dépassements et les chargements incomplets. Le cumul au repère provient toujours de la grille locale.
+**Zoom** — pincer ou utiliser + et − pendant la lecture. « Recentrer » revient au départ et au zoom initial. La prévision HD reste centrée sur le départ. La carte régionale s’élargit par paliers, sans changer le cumul au repère. Un chargement peut être différé pour respecter le quota.
 
-**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les précipitations et la couverture nuageuse à 81 points espacés de 4, 12, 36 ou 108 km selon la zone. La résolution du modèle peut être plus grossière. Le rendu interpole les nuages horaires au milieu de chaque intervalle et lisse les valeurs spatialement. Le gris indique les nuages, les plages cyan, bleues et violettes l’intensité moyenne en mm/h et le brun une pluie inconnue. Les contours peuvent changer d’une échelle à l’autre. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets.
+### Carte prévisionnelle 0.1.5
 
-### Étude du 21 décembre 2026 · piste à valider avant intégration
+[AROME France HD via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) fournit 425 points (25 × 17 à 0,01°, environ 18 km de côté à Bezons). Les modèles meteofrance_arome_france_hd et meteofrance_arome_france_hd_15min sont interrogés ensemble. Les horaires indiquent la fin des cumuls. La fenêtre locale utilise une interpolation bilinéaire et un raccord progressif à la carte régionale. La grille HD est conservée 3 h au maximum en mémoire et relue depuis le cache privé au redémarrage si elle reste valide.
 
-À Bezons, [AROME France HD via Open-Meteo](https://api.open-meteo.com/v1/forecast?bounding_box=48.84,2.09,49.01,2.34&models=meteofrance_arome_france_hd&hourly=precipitation&forecast_hours=26&timeformat=unixtime) a fourni 425 points (25 × 17 à 0,01°) et 26 cumuls horaires complets. Couverture locale d’environ 18 km de côté. Utiliser les horodatages de fin de cumul, conserver les nuages séparément et mettre en cache la grille par cycle. Le modèle HD 15 min testé s’arrêtait à +4 h 45. La version 0.1.4 reste inchangée.
+Chaque échelle régionale utilise 81 points espacés de 4, 12, 36 ou 108 km. La carte utilise AROME Seamless dans le domaine du modèle et la sélection automatique ailleurs. Le gris indique les nuages, les plages de cyan à violet l’intensité moyenne en mm/h et le brun une pluie inconnue.
 
 En usage personnel, 425 unités par grille sur [600/min](https://open-meteo.com/en/pricing). Pour le commercial, étudier les [fichiers spatiaux CC BY 4.0](https://github.com/open-meteo/open-data) partagés par zone, vérifier le flux et mesurer le coût de décodage. La licence des fichiers ne couvre pas l’API hébergée. RainViewer historique nécessite un accord commercial.
 
@@ -108,17 +108,17 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 | 1 000 | 2 100 | 123 000 | 1 000 | 6 000 | 12 000 |
 | 10 000 | 21 000 | 1 230 000 | 10 000 | 60 000 | 120 000 |
 
-**Quota de la carte prévisionnelle** — une requête multipoint à l’ouverture puis une par échelle supplémentaire consultée, après stabilisation de la vue. Cache en mémoire par échelle pour le lieu et le quart d’heure en cours. Hypothèse de 81 unités par requête, à confirmer avant diffusion. À une ouverture quotidienne, environ 2 430 unités par mois en local et 9 720 si les quatre échelles sont explorées chaque jour.
+**Quota de la carte prévisionnelle** — en plus des 425 unités HD, compter 81 unités par échelle régionale et quart d’heure consultés. Une ouverture par jour avec une seule échelle représente environ 15 180 unités par mois. Le limiteur local réserve une marge pour le premier onglet et diffère les changements d’échelle au-delà de 590 points sur 61 secondes. Le compteur est en mémoire et ne couvre pas les redémarrages ni les autres applications.
 
 À usage personnel, objectif de 0 $ récurrent sous réserve du radar. À 100 et 1 000, météo à 0 $ si non commerciale et sous tous les plafonds, pics inclus. Dès diffusion, radar et capacité du fond à renégocier ou revérifier. À 10 000, l’hypothèse dépasse même le forfait météo 1 M, étudier 5 M. Montants Stripe non vérifiés. Six images multiplient par six les tuiles radar. À titre d’hypothèse, 50 ko par PNG radar et 30 ko par tuile de fond donnent 660 ko par vue fixe et 2,16 Mo pour six images hors manifeste. Mesurer avant d’activer l’animation.
 
-**Contrôles 0.1.4** — 19 tests JVM réussis, Android Lint sans alerte. Quatre requêtes réelles à Bezons ont permis de calculer les 96 images de chaque échelle avec les nuages et la pluie hors Android. Les deux tests instrumentés sont compilés. Pas d’émulateur ni de téléphone dans ce cloud pour les exécuter. Vérifier sur appareil les boutons de zoom, le pincement pendant la lecture et le recentrage.
+**Contrôles 0.1.5** — 22 tests JVM réussis, Android Lint sans alerte. Prévisions réelles de Bezons testées sur la JVM aux quatre échelles pour les trois pas. 18 images de 15 min puis 20 images horaires lors de cet essai. Les deux tests instrumentés sont compilés. Pas d’émulateur ni de téléphone dans ce cloud pour les exécuter. Vérifier le zoom, le passage à l’heure et le cumul au repère sur appareil.
 
 **Accès du cloud confirmé le 20 décembre 2026 à 20 h 48 UTC.** Cinq tests en direct réussis depuis la JVM. Recherche de Bezons, Marseille et Montréal, fuseaux locaux, valeurs actuelles, unités, décalage des cumuls et probabilités de pluie et 24 conseils par ville. Une tuile OpenStreetMap et 13 images RainViewer distinctes de 512 px reçues pour Bezons, de 19 h 40 à 21 h 40 heure de Paris. Dernière image vieille de huit minutes lors de l’essai. Raccord entre les deux tuiles radar adjacentes vérifié séparément sur fond OSM hors Android. Aucun résultat de ces tests ne garantit le rendu MapLibre sur téléphone.
 
 **Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés. Avec le rendu 0.1.3, les mêmes données produisent 61 images transparentes et 35 images avec pluie, contrôlées hors Android.
 
-Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 19 tests unitaires restent indépendants des services externes.
+Pour tester uniquement la nouvelle carte, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest.aromeMap'`. Prévoir 506 unités. Espacer d’au moins une minute les essais multipoints. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 22 tests unitaires restent indépendants des services externes.
 
 - Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
 - Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`

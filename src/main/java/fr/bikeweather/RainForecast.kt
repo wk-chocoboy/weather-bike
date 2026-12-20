@@ -29,50 +29,60 @@ class Area(val place: Place, val stepKm: Int = coverageSteps.first()) {
         }
         val lats = coords { lat((it / SIDE).toDouble()) }
         val lons = coords { lon((it % SIDE).toDouble()) }
+        // Même famille de modèles à la périphérie de la fenêtre HD, avec
+        // couverture nuageuse fournie par la grille courante AROME.
+        val regional = if (lat(0.0) <= 55.4 && lat(8.0) >= 37.5 && lon(0.0) >= -12 && lon(8.0) <= 16)
+            "&models=meteofrance_arome_seamless&cell_selection=nearest" else ""
         return "https://api.open-meteo.com/v1/forecast?latitude=$lats&longitude=$lons" +
-            "&minutely_15=precipitation&forecast_minutely_15=97" +
-            "&hourly=cloud_cover&forecast_hours=26&timeformat=unixtime&precipitation_unit=mm"
+            "&minutely_15=precipitation&past_minutely_15=3&forecast_minutely_15=101" +
+            "&hourly=cloud_cover&forecast_hours=26&timeformat=unixtime&precipitation_unit=mm$regional"
     }
 }
 
 data class RainInterval(val start: Long, val end: Long, val amounts: List<Double?>,
-                        val clouds: List<Double?> = emptyList()) {
-    val localMm get() = amounts[POINTS / 2]
+                        val clouds: List<Double?> = emptyList(), val hd: AromeFrame? = null) {
+    val localMm get() = hd?.localMm ?: amounts[POINTS / 2]
 }
 
 class RainGrid(val area: Area, val first: Long, private val points: List<List<Double?>>,
-               private val clouds: List<List<Double?>>) {
+               private val clouds: List<List<Double?>>, private val offset: Int) {
     fun isCurrent(place: Place, now: Long) = place == area.place && now - first in 0 until QUARTER
 
     // À 10 h 15, le cumul fourni porte sur 10 h–10 h 15. Ne jamais additionner une case inconnue comme un zéro.
-    fun intervals(minutes: Int): List<RainInterval> {
+    fun intervals(minutes: Int, hd: List<AromeFrame> = emptyList()): List<RainInterval> {
         require(minutes in listOf(15, 30, 60))
-        val count = minutes / 15
-        return List(96 / count) { i ->
-            val start = i * count
-            val totals = points.map { point ->
-                val values = point.subList(start + 1, start + count + 1)
-                if (values.any { it == null }) null else values.sumOf { it!! }
-            }
-            val from = first + start * QUARTER
-            val to = from + count * QUARTER
-            // Couverture au milieu du créneau entre deux prévisions horaires UTC.
-            val hour = (first % 3600 + start * QUARTER + (to - from) / 2) / 3600.0
-            val h = hour.toInt()
-            val sky = clouds.map { values ->
-                val a = values[h]
-                val b = values[h + 1]
-                if (a == null || b == null) null else a + (b - a) * (hour % 1)
-            }
-            RainInterval(from, to, totals, sky)
+        if (hd.isNotEmpty()) return hd.map { interval(it.start, it.end, it) }
+        val step = minutes * 60L
+        return List(1440 / minutes) { i -> interval(first + i * step, first + (i + 1) * step, null) }
+    }
+
+    private fun interval(from: Long, to: Long, hd: AromeFrame?): RainInterval {
+        val start = offset + ((from - first) / QUARTER).toInt()
+        val end = offset + ((to - first) / QUARTER).toInt()
+        val totals = points.map { point ->
+            val values = point.subList(start + 1, end + 1)
+            if (values.any { it == null }) null else values.sumOf { it!! }
         }
+        val hour = ((from + to) / 2 - first / 3600 * 3600) / 3600.0
+        val h = hour.toInt()
+        val sky = clouds.map { values ->
+            val a = values[h]
+            val b = values[h + 1]
+            if (a == null || b == null) null else a + (b - a) * (hour % 1)
+        }
+        return RainInterval(from, to, totals, sky, hd)
     }
 }
 
 fun parseGrid(raw: String, area: Area, now: Long): RainGrid {
     val rows = JSONArray(raw)
     require(rows.length() == POINTS)
-    val first = rows.getJSONObject(0).getJSONObject("minutely_15").getJSONArray("time").getLong(0)
+    // Trois quarts d'heure avant et quatre après la fenêtre permettent de
+    // comparer les cumuls régionaux et locaux sur les mêmes heures entières.
+    val stamps = rows.getJSONObject(0).getJSONObject("minutely_15").getJSONArray("time")
+    require(stamps.length() == 104)
+    val offset = 3
+    val first = stamps.getLong(offset)
     require(now - first in 0 until QUARTER)
     val clouds = mutableListOf<List<Double?>>()
     val points = List(POINTS) { id ->
@@ -89,11 +99,11 @@ fun parseGrid(raw: String, area: Area, now: Long): RainGrid {
         val data = row.getJSONObject("minutely_15")
         val times = data.getJSONArray("time")
         val mm = data.getJSONArray("precipitation")
-        List(97) { i ->
-            require(times.getLong(i) == first + i * QUARTER)
+        List(stamps.length()) { i ->
+            require(times.getLong(i) == first + (i - offset) * QUARTER)
             (mm.opt(i) as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 }
         }
     }
-    require(points.any { point -> point.drop(1).any { it != null } })
-    return RainGrid(area, first, points, clouds)
+    require(points.any { point -> point.drop(offset + 1).any { it != null } })
+    return RainGrid(area, first, points, clouds, offset)
 }

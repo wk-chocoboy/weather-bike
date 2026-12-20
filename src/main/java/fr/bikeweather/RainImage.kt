@@ -57,9 +57,9 @@ private val weights by lazy {
     }
 }
 
-fun RainInterval.pixels(): IntArray {
+fun RainInterval.pixels(area: Area? = null): IntArray {
     val pixels = IntArray(IMAGE_SIDE * IMAGE_SIDE)
-    if (clouds.all { it == null } && amounts.all { it == 0.0 }) return pixels
+    if (hd == null && clouds.all { it == null } && amounts.all { it == 0.0 }) return pixels
     val minutes = ((end - start) / 60).toInt()
     val kernel = weights
     val totals = DoubleArray(pixels.size)
@@ -88,6 +88,7 @@ fun RainInterval.pixels(): IntArray {
             }
         }
     }
+    hd?.applyTo(requireNotNull(area), totals, known, missing)
     for (i in pixels.indices) {
         val color = if (known[i] == 0.0) UNKNOWN else {
             val rain = rainColor(totals[i] / known[i], minutes)

@@ -70,14 +70,6 @@ internal val tileClient by lazy {
     }.build()
 }
 
-private suspend fun WeatherModel.loadGrid(area: Area): RainGrid {
-    val step = area.stepKm
-    rainGrids[step]?.takeIf { it.isCurrent(area.place, now()) }?.let { return it }
-    val grid = withContext(Dispatchers.IO) { parseGrid(fetch(area.url()), area, now()) }
-    rainGrids[step] = grid
-    return grid
-}
-
 @Composable
 fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: WeatherModel) {
     var past by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +77,7 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
     var target by rememberSaveable { mutableLongStateOf(departure) }
     var playing by remember { mutableStateOf(false) }
     var grid by remember { mutableStateOf<RainGrid?>(null) }
+    var hd by remember { mutableStateOf<AromeForecast?>(null) }
     var history by remember { mutableStateOf(emptyList<Frame>()) }
     var retry by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
@@ -104,7 +97,10 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
                     target = history.last().time
                     delay(600_000)
                 } else {
-                    val data = model.loadGrid(Area(place))
+                    val data = model.radarData.regional(Area(place))
+                    hd = try { model.radarData.local(place, data.first) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
                     grid = data
                     delay((data.first + 900 - now()).coerceAtLeast(1L) * 1000)
                 }
@@ -132,15 +128,18 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
             // Les gestes intermédiaires ne déclenchent pas de requête.
             delay(450)
             try {
-                val wider = model.loadGrid(Area(place, stepKm))
+                val wider = model.radarData.regional(Area(place, stepKm))
                 if (wider.first == local.first) displayed = wider else zoomError = true
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { zoomError = true }
         }
     }
-    val intervals = remember(grid, minutes) { grid?.intervals(minutes).orEmpty() }
+    val detail = remember(grid, hd, minutes) {
+        grid?.let { hd?.frames(it.first, minutes) }.orEmpty()
+    }
+    val intervals = remember(grid, minutes, detail) { grid?.intervals(minutes, detail).orEmpty() }
     val weather = if (displayed === grid) intervals else
-        remember(displayed, minutes) { displayed?.intervals(minutes).orEmpty() }
+        remember(displayed, minutes, detail) { displayed?.intervals(minutes, detail).orEmpty() }
     val times = remember(past, history, intervals) {
         if (past) history.map { it.time } else intervals.map { it.start }
     }
@@ -180,6 +179,7 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
             return@Column
         }
         val interval = if (past) null else intervals[index]
+        val duration = interval?.let { ((it.end - it.start) / 60).toInt() }
         val last = if (past) times.last() else intervals.last().end
         val period = if (interval == null) time(tick,zone)
             else "${time(tick,zone)} – ${time(interval.end,zone)}"
@@ -220,7 +220,8 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
         }
         if (interval == null) RainLegend() else {
             val amount = interval.localMm?.let { String.format(Locale.FRANCE, "%.2f mm", it) } ?: "inconnu"
-            Caption("Au repère · $amount  ·  Points espacés de ${displayed?.area?.stepKm} km")
+            val source = if (interval.hd != null) "AROME HD · Météo-France" else "Régional · ${displayed?.area?.stepKm} km"
+            Caption("Repère · $amount · $source")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (shown?.clouds?.any { it != null } == true) {
                     Box(Modifier.size(12.dp).background(Color(0xffa4a2a5)))
@@ -255,7 +256,13 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
                 playing = false
                 target = tick
                 minutes = when (minutes) { 15 -> 30; 30 -> 60; else -> 15 }
-            }) { Text(if (minutes == 60) "Pas · 1 h" else "Pas · $minutes min") }
+            }) {
+                Text(when {
+                    duration != 60 -> "Pas · $duration min"
+                    minutes != 60 && interval?.hd != null -> "$minutes min → 1 h"
+                    else -> "Pas · 1 h"
+                })
+            }
             TextButton({ playing = false; target = if (past) times.last() else times.first() }) {
                 Text(if (past) "Dernière" else "Début")
             }
@@ -351,7 +358,7 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
         val current = style ?: return@LaunchedEffect
         if (area != null && interval != null) {
             val image = withContext(Dispatchers.Default) {
-                Bitmap.createBitmap(interval.pixels(), IMAGE_SIDE, IMAGE_SIDE, Bitmap.Config.ARGB_8888)
+                Bitmap.createBitmap(interval.pixels(area), IMAGE_SIDE, IMAGE_SIDE, Bitmap.Config.ARGB_8888)
             }
             val north = area.lat(-0.5)
             val south = area.lat(SIDE - 0.5)

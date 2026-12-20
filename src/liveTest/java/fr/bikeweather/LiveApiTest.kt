@@ -78,6 +78,19 @@ class LiveApiTest {
         println("Début UTC ${Instant.ofEpochSecond(grid.first)}, cumuls horaires au centre : ${hours.map { it.localMm }}")
     }
 
+    @Test fun aromeMap() {
+        val place = Place("Bezons", 48.92426, 2.2128)
+        val box = AromeBox.around(place)!!
+        val forecast = box.parse(fetch(box.url()))
+        val area = Area(place)
+        val grid = parseGrid(fetch(area.url()), area, now())
+        val frames = forecast.frames(grid.first, 15)
+        check(frames.isNotEmpty() && frames.last().end >= grid.first + 86400)
+        val images = grid.intervals(15, frames)
+        check(images.all { it.hd != null && it.localMm != null && it.pixels(area).size == IMAGE_SIDE * IMAGE_SIDE })
+        println("AROME HD · ${images.size} images, dont ${images.count { it.end - it.start == 900L }} au quart d'heure")
+    }
+
     @Test fun rainHistory() {
         val raw = fetch("https://api.rainviewer.com/public/weather-maps.json")
         val stamp = now()
