@@ -8,7 +8,24 @@ Avant de partir au travail, de rentrer ou de sortir à vélo, savoir **quoi port
 
 Le cahier des charges impose trois piliers, la confidentialité et des règles locales explicables. Le schéma fourni s’y prête. Il manque le fournisseur du fond de carte, distinct des images radar. La maquette sombre donne une bonne place aux vêtements et au ressenti. Je conserverais les teintes bleu nuit et menthe et les illustrations légendées. Je remonterais la pluie et l’heure de départ, agrandirais les petits libellés, afficherais l’âge des données et éviterais le « 3 °C » sans hypothèses vérifiables. Une flèche de direction du vent doit préciser sa provenance.
 
-Seuls le texte, le schéma et la maquette étaient accessibles. Ni le fichier XD, ni le classeur UAT, ni les captures concurrentes n’étaient disponibles. Aucun audit de leurs anciennes API ou critères n’a donc eu lieu. Pour les intégrer ultérieurement, fournir le classeur et de préférence des exports PDF ou PNG des écrans XD.
+## Complément de cadrage · archives XD et UAT
+
+**Historique lu le 20/12/2026.** Les trois plans XD de 375 × 812 reprennent les données de l’accueil. Analyse des calques et de l’aperçu intégré, sans parcours interactif défini. L’aperçu présente un vélo illustré, un verdict, les trois températures, le vent, la pluie, l’air et trois onglets (aujourd’hui, heures, jours). Les captures concurrentes restent absentes. Le cahier des charges actuel ajoute explicitement la tenue et la carte, absentes des 17 descriptions météo du classeur.
+
+| Feuil1 · lignes | Demandes historiques | Proposition à valider |
+|---|---|---|
+| 2–7 | Aujourd’hui, air, vent, température, deux ressentis, pluie | Garder les informations météo, reporter l’air et qualifier le confort cycliste. |
+| 8–12 | Température, deux ressentis, pluie et air sur 60 h | Commencer par 24 h avec départ sélectionnable. Ajouter le vent horaire nécessaire au calcul. |
+| 13–18 | Vent, température, deux ressentis et pluie sur 10 jours, air sur 4 jours | Reporter. Éviter un ressenti vélo unique pour une journée entière. |
+| 19–22 | Deux codes sans description, gestion de dossiers hors connexion et changement de langue | Écarter la gestion de dossiers étrangère au produit. Conserver un état hors ligne météo et le français initial. |
+
+Sur 19 descriptions, 8 portent « No » et 11 ont un statut vide. Aucune validation positive consignée. Le code US-case-06 est réutilisé pour la pluie du jour et la pollution journalière. Les lignes servent donc de repères. Les documents originaux restent hors dépôt.
+
+**Pistes techniques historiques.** Le lien Météo-France désigne AROME-PI (prévision immédiate), insuffisant pour prouver l’accès à des observations radar. MET Norway compact et complete sont deux formats de Locationforecast 2.0. Les références aux icônes sont répétées. Garder les alternatives MET et Nominatim du comparatif, différer WAQI et ne pas mélanger ses indices avec l’échelle européenne. Accès historiques non utilisés, disponibilité des anciennes URL non testée.
+
+**Calculs à ne pas recopier.** En A49, la conversion en Fahrenheit est calculée puis ignorée dans la régression de chaleur. Les parenthèses de la correction par faible humidité diffèrent aussi de la formule commentée. La table Wind Chill jointe concerne la peau du visage exposée et les engelures. Elle ne modélise ni l’effort ni l’isolation des vêtements.
+
+**Critères proposés pour les futurs tests** — éviter un verdict global favorable si un indicateur signale un danger, expliquer chaque conseil par des conditions observables et ne déduire aucun seuil de danger du seul exemple de vent à 23 km/h. Un changement d’heure doit actualiser ensemble pluie, vent, confort et tenue. Si l’information manque, signaler l’incertitude. Ces critères restent à valider et à tester.
 
 ## MVP proposé
 
