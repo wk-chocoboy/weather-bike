@@ -5,6 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Polygon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,75 +72,169 @@ internal val tileClient by lazy {
 }
 
 @Composable
-fun Radar(place: Place, zone: ZoneId, active: Boolean) {
-    var frames by remember { mutableStateOf(emptyList<Frame>()) }
-    var index by remember { mutableIntStateOf(0) }
+fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: WeatherModel) {
+    var past by rememberSaveable { mutableStateOf(false) }
+    var minutes by rememberSaveable { mutableIntStateOf(15) }
+    var target by rememberSaveable { mutableLongStateOf(departure) }
     var playing by remember { mutableStateOf(false) }
-    var speed by remember { mutableFloatStateOf(1f) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var status by remember { mutableStateOf("Chargement du radar…") }
+    var grid by remember { mutableStateOf<RainGrid?>(null) }
+    var history by remember { mutableStateOf(emptyList<Frame>()) }
+    var retry by remember { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf("") }
     val failed by tileError.collectAsState()
     val uri = LocalUriHandler.current
-    LaunchedEffect(active, refresh) {
+    LaunchedEffect(active, past, retry) {
         playing = false
         if (!active) return@LaunchedEffect
         while (true) {
+            error = ""
             tileError.value = false
             try {
-                frames = withContext(Dispatchers.IO) {
-                    observations(fetch("https://api.rainviewer.com/public/weather-maps.json"), now())
+                if (past) {
+                    history = withContext(Dispatchers.IO) {
+                        observations(fetch("https://api.rainviewer.com/public/weather-maps.json"), now())
+                    }
+                    target = history.last().time
+                    delay(600_000)
+                } else {
+                    val data = model.rainGrid?.takeIf { it.isCurrent(place, now()) }
+                        ?: withContext(Dispatchers.IO) {
+                            val area = Area(place)
+                            parseGrid(fetch(area.url()), area, now())
+                        }
+                    model.rainGrid = data
+                    grid = data
+                    delay((data.first + 900 - now()).coerceAtLeast(1L) * 1000)
                 }
-                index = frames.lastIndex
-                status = if (now()-frames.last().time > 1800) "Dernière observation ancienne." else ""
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                frames = emptyList()
-                status = "Radar indisponible. " + networkError(e)
+                history = emptyList()
+                grid = null
+                playing = false
+                error = networkError(e)
                 return@LaunchedEffect
             }
-            delay(600_000)
         }
     }
-    LaunchedEffect(playing, active, speed, frames, failed) {
-        if (failed || !active || frames.size < 2) playing = false
+
+    val intervals = remember(grid, minutes) { grid?.intervals(minutes).orEmpty() }
+    val times = remember(past, history, intervals) {
+        if (past) history.map { it.time } else intervals.map { it.start }
+    }
+    val index = times.indexOfLast { it <= target }.coerceAtLeast(0)
+    val tick = times.getOrNull(index)
+    val step = if (past) historyStep(times) else minutes
+    LaunchedEffect(playing, active, times, failed) {
+        if (!active || times.size < 2 || failed) playing = false
         while (playing) {
-            delay(((if (index == frames.lastIndex) 1800 else 950) / speed).toLong())
-            index = (index+1) % frames.size
+            val current = times.indexOfLast { it <= target }.coerceAtLeast(0)
+            delay(if (current == times.lastIndex) 1800 else 950)
+            target = times[(current + 1) % times.size]
         }
     }
     Column(Modifier.fillMaxSize()) {
-        val frame = frames.getOrNull(index)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Radar de pluie", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton({ playing = false; refresh++ }) { Text("Actualiser") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Prévisions", "Historique").forEachIndexed { i, label ->
+                FilterChip(selected = past == (i == 1), onClick = {
+                    if (past != (i == 1)) {
+                        playing = false
+                        past = i == 1
+                        target = departure
+                        error = ""
+                        history = emptyList()
+                        grid = null
+                    }
+                }, label = { Text(label) })
+            }
         }
-        if (status.isNotEmpty()) Text(status)
-        if (failed) Text("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
+        if (error.isNotEmpty()) {
+            Text(error)
+            Button({ retry++ }) { Text("Réessayer") }
+            return@Column
+        }
+        if (tick == null || !active) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            return@Column
+        }
+        val interval = if (past) null else intervals[index]
+        val last = if (past) times.last() else intervals.last().end
+        val period = if (interval == null) time(tick,zone)
+            else "${time(tick,zone)} – ${time(interval.end,zone)}"
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(period, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Caption("${if (past) "Observé" else "Prévu"} · ${time(tick, zone, "dd/MM z")}")
+            }
+            Text("${index + 1} / ${times.size}", color = Purple, fontWeight = FontWeight.Bold)
+        }
+        if (failed) Caption("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
+        if (past && now()-times.last() > 1800) Caption("Dernière observation ancienne.")
         Box(Modifier.weight(1f)) {
-            if (active && frame != null) key(refresh, place) {
-                RainMap(place, frame)
+            key(past, retry) {
+                RainMap(place, if (past) history[index] else null, grid?.area, interval)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton({ uri.openUri("https://www.openstreetmap.org/copyright") }) { Text("© OpenStreetMap") }
-            TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text("© RainViewer") }
+            if (past) TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text("© RainViewer") }
+            else TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text("© Open-Meteo") }
         }
-        if (frame != null) {
-            Caption("Observation · ${time(frame.time, zone,"dd/MM HH:mm z")}")
-            RainLegend()
-            Slider(index.toFloat(), { playing = false; index = it.roundToInt() },
-                valueRange = 0f..frames.lastIndex.coerceAtLeast(1).toFloat(),
-                steps = (frames.size-2).coerceAtLeast(0), enabled = frames.size > 1)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Button({
-                    if (!playing && index == frames.lastIndex) index = 0
-                    playing = !playing
-                }, enabled = frames.size > 1 && !failed) { Text(if (playing) "Pause" else "Lire") }
-                TextButton({ speed = when (speed) { 1f -> 2f; 2f -> 0.5f; else -> 1f } }) { Text(if (speed == 0.5f) "0,5×" else "${speed.toInt()}×") }
-                TextButton({ playing = false; index = frames.lastIndex }) { Text("Dernière image") }
+        if (interval == null) RainLegend() else {
+            val amount = interval.localMm?.let { String.format(Locale.FRANCE, "%.2f mm", it) } ?: "inconnu"
+            Caption("Au repère · $amount · Grille 36 × 36 km")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Caption("mm/h")
+                listOf(0.5, 1.0, 3.0, 8.0).zip(listOf("<1", "1–3", "3–8", "≥8")).forEach { (rate, text) ->
+                    Box(Modifier.padding(start = 8.dp, end = 3.dp).size(10.dp)
+                        .background(Color(android.graphics.Color.parseColor(rainColor(rate,60)))))
+                    Caption(text)
+                }
+            }
+            if (interval.amounts.any { it == null }) Caption("Gris · prévision manquante")
+        }
+        Slider(index.toFloat(), { playing = false; target = times[it.roundToInt()] },
+            modifier = Modifier.semantics { contentDescription = "Heure de la carte"; stateDescription = period },
+            valueRange = 0f..times.lastIndex.coerceAtLeast(1).toFloat(),
+            steps = (times.size-2).coerceAtLeast(0), enabled = times.size > 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Caption(time(times.first(), zone, "dd/MM HH:mm"))
+            Caption(time(last, zone, "dd/MM HH:mm"))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Button({
+                if (!playing && index == times.lastIndex) target = times.first()
+                playing = !playing
+            }, enabled = times.size > 1 && !failed) { Text(if (playing) "Pause" else "Lire") }
+            if (past) Caption(step?.let { "Pas · $it min" } ?: "Pas variable")
+            else TextButton({
+                playing = false
+                target = tick
+                minutes = when (minutes) { 15 -> 30; 30 -> 60; else -> 15 }
+            }) { Text(if (minutes == 60) "Pas · 1 h" else "Pas · $minutes min") }
+            TextButton({ playing = false; target = if (past) times.last() else times.first() }) {
+                Text(if (past) "Dernière" else "Début")
             }
         }
     }
+}
+
+fun historyStep(times: List<Long>): Long? = times.zipWithNext { a,b -> b-a }
+    .distinct().singleOrNull()?.takeIf { it > 0 && it % 60 == 0L }?.div(60)
+
+private fun polygons(area: Area, interval: RainInterval): FeatureCollection {
+    val minutes = ((interval.end-interval.start)/60).toInt()
+    val cells = interval.amounts.mapIndexed { i, amount ->
+        val row = i / SIDE
+        val col = i % SIDE
+        fun point(dx: Double, dy: Double) = Point.fromLngLat(area.lon(col + dx), area.lat(row + dy))
+        val ring = listOf(point(-.5,-.5), point(-.5,.5), point(.5,.5), point(.5,-.5), point(-.5,-.5))
+        Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
+            addStringProperty("color",rainColor(amount, minutes))
+            addNumberProperty("opacity", if (amount == 0.0) 0.10 else 0.66)
+        }
+    }
+    return FeatureCollection.fromFeatures(cells)
 }
 
 // RainViewer Universal Blue, pluie de 15 à 55 dBZ par pas de 5.
@@ -156,9 +259,9 @@ private fun RainLegend() {
 }
 
 @Composable
-private fun RainMap(place: Place, frame: Frame) {
+private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInterval?) {
     val context = LocalContext.current
-    val center = remember { CameraUpdateFactory.newLatLngZoom(LatLng(place.lat,place.lon), 8.5) }
+    val center = remember { CameraUpdateFactory.newLatLngZoom(LatLng(place.lat,place.lon), if (area == null) 8.5 else 9.5) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val view = remember {
@@ -196,8 +299,23 @@ private fun RainMap(place: Place, frame: Frame) {
             view.onDestroy()
         }
     }
-    LaunchedEffect(style, frame) {
+    LaunchedEffect(style, frame, interval) {
         val current = style ?: return@LaunchedEffect
+        if (area != null && interval != null) {
+            val cells = polygons(area, interval)
+            val source = current.getSourceAs<GeoJsonSource>("forecast")
+            if (source != null) source.setGeoJson(cells)
+            else {
+                current.addSource(GeoJsonSource("forecast", cells))
+                current.addLayerBelow(FillLayer("precipitation","forecast").withProperties(
+                    PropertyFactory.fillColor(Expression.toColor(Expression.get("color"))),
+                    PropertyFactory.fillOpacity(Expression.get("opacity")),
+                    PropertyFactory.fillOutlineColor("rgba(70,62,107,0.28)")
+                ),"pin")
+            }
+            return@LaunchedEffect
+        }
+        if (frame == null) return@LaunchedEffect
         val id = "rain-${frame.time}"
         if (current.getSource(id) == null) {
             val tiles = TileSet("2.2.0",frame.tiles).apply { setMaxZoom(7f) }

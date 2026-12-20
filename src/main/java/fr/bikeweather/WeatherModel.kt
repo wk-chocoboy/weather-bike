@@ -36,6 +36,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     var message by mutableStateOf("")
     var loading by mutableStateOf(false)
         private set
+    var rainGrid: RainGrid? = null
     private var request: Job? = null
     private var retryAt = 0L
 
@@ -46,6 +47,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
 
     fun select(value: Place) {
         if (place != value) {
+            rainGrid = null
             forecast = null
             updated = 0
             prefs.edit {

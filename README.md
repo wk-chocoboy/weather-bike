@@ -1,12 +1,16 @@
-# Bike Weather · Android 0.1.1
+# Bike Weather · Android 0.1.2
 
-**Phase 3 · première version Android personnelle.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
+**Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
 
 ### Installation et essai
 
-Sur Android 8 ou plus récent, ouvrir l’APK de débogage depuis le téléphone. Si Android demande l’autorisation d’installer depuis cette source, la limiter à cette installation. Choisir une ville ou autoriser une position approximative ponctuelle. Tester 8 h et 18 h si disponibles, les réglages, puis Radar → Lire. Aucun compte ni clé nécessaire pour cet essai personnel. Les données de la maquette ne sont jamais injectées dans l’APK.
+Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
-Les appels directs ont été vérifiés depuis le cloud. Le rendu sur Android reste à valider. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache privé conserve le dernier lieu et sa réponse, actualisée après 30 min au premier plan. Si le réseau échoue, elle reste consultable avec avertissement pendant 6 h au maximum. Le radar demande le manifeste RainViewer et les tuiles de la zone affichée aux fournisseurs. Il lit au plus 13 observations des trois dernières heures, aux dates fournies. Pas de données futures extrapolées. Une zone vide ne garantit pas l’absence de pluie.
+- **Aujourd’hui** — balayer les heures ou toucher un créneau. La sélection se cale au centre et actualise la tenue. Vérifier la première et la dernière heure ainsi que le retour de la carte.
+- **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Le bouton « Pas » alterne entre 15 min, 30 min et 1 h sans appel réseau. La carte montre la date, l’intervalle local, le numéro d’image et le cumul au repère. « Début » revient au quart d’heure en cours.
+- **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. Le pas est mesuré entre les images. Il est indiqué comme variable en cas de trou dans la série. La lecture se suspend quand on sort de l’écran.
+
+**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les cumuls de précipitations à 81 points espacés de 4 km, autour du lieu choisi. La grille de 36 km de côté reste centrée sur ce lieu même si on déplace la carte. La résolution du modèle peut être plus grossière et les valeurs au quart d’heure interpolées. Le gris indique des données manquantes. Hors grille, aucune prévision affichée. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets. La couleur exprime une intensité moyenne en mm/h. Aucune extrapolation des images radar.
 
 ### Compiler et contrôler
 
@@ -16,9 +20,11 @@ JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud
 ./gradlew assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest
 ```
 
-L’APK est dans `build/outputs/apk/debug/BikeWeather-debug.apk`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
+Pour la variante de test compacte ARM64, utiliser `./gradlew -I gradle/compact.gradle assembleRelease` puis compresser le fichier de `build/outputs/apk/release/` en ZIP. Cette commande utilise la clé de débogage locale et ne convient pas à la distribution publique.
 
-### Essayer la [maquette interactive](maquette.html)
+L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debug.apk`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
+
+### Ancienne [maquette interactive](maquette.html) · référence graphique
 
 Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 18 h, consulter le radar puis revenir et changer la vitesse ou l’effort en haut à droite. Les données, les seuils et la carte sont fictifs. Aucun appel réseau. La sélection de ville reste à développer.
 
@@ -54,7 +60,7 @@ Sur 19 descriptions, 8 portent « No » et 11 ont un statut vide. Aucune validat
 ## MVP validé et détails proposés
 
 - **Aujourd’hui** — ville et actualisation, « Maintenant » ou départ choisi sur 24 h glissantes, tenue illustrée, protection à emporter et raison courte. Température de l’air, ressenti météo, confort à vélo, pluie en % et mm avec intervalle. Vent, rafales, humidité et détails accessibles en dépliant. Changer d’heure recalcule tout localement et distingue clairement le futur du présent.
-- **Radar** — fond interactif, repère, déplacement, zoom, recentrage, dernière observation datée et légende vérifiée. Afficher l’observation récente même si le départ sélectionné est futur, avec mention explicite. Lecture animée demandée dès le MVP, avec pause, curseur, vitesse et retour à la dernière image. Vérifier licence et performances avant intégration. Pas de prévision déduite du déplacement des images.
+- **Radar** — prévisions par défaut, historique distinct, zoom, déplacement, recentrage, animation, curseur, progression et pas de temps.
 - **Localisation** — recherche de ville sur validation, désambiguïsation, dernier lieu mémorisé. Position approximative sur demande au premier plan uniquement. Si refus, recherche toujours accessible. Aucun géocodage inverse indispensable.
 - **Ensuite** — essayer 48–60 h si le besoin dépasse le retour du soir, puis favoris et vue journalière si demandés. Dix jours sont possibles chez certains modèles, peu utiles pour choisir une veste. Reporter l’air (indice européen CAMS, date et source visibles, maille régionale). Écarter du MVP comptes, publicité, suivi de trajet, serveur, IA à l’usage, avatars et profil physiologique.
 
@@ -85,7 +91,7 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 
 [Android natif Kotlin et Compose](https://github.com/android/compose-samples/blob/924e1b5587f54f1a8b48c39aee0f30c2f503f97d/README.md), un module. Interface et ViewModel → accès HTTPS et dernier résultat valide par lieu, fonctions pures pour les règles. Préférences locales minimales. Aucune clé confidentielle dans l’APK. Les fournisseurs voient l’IP et selon l’appel la zone, la recherche ou les tuiles. Minimiser la précision transmise. Pas de collecte en arrière-plan. Horodater validité et téléchargement, signaler le cache périmé, masquer les conseils hors période, traiter refus, quota, erreur réseau et radar indisponible séparément.
 
-**Simulation, pas un devis.** Deux ouvertures espacées par jour, cache météo 30 min, un appel groupé par ouverture, une recherche tous les dix jours. Hypothèse prudente de 2 unités par appel météo (pondération au-delà de 10 variables, à mesurer). Une ouverture radar par jour, un manifeste, 6 tuiles radar et 12 de fond visibles sans déplacement, avant cache. Mois de 30 jours.
+**Estimation initiale hors grille prévisionnelle.** Deux ouvertures espacées par jour, cache météo 30 min, un appel groupé par ouverture, une recherche tous les dix jours. Hypothèse prudente de 2 unités par appel météo (pondération au-delà de 10 variables, à mesurer). Une ouverture radar par jour, un manifeste, 6 tuiles radar et 12 de fond visibles sans déplacement, avant cache. Mois de 30 jours.
 
 | Actifs/j | Requêtes météo + ville/j | Unités estimées/mois | Manifestes/j | Tuiles radar/j | Fond/j |
 |---:|---:|---:|---:|---:|---:|
@@ -94,13 +100,17 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 | 1 000 | 2 100 | 123 000 | 1 000 | 6 000 | 12 000 |
 | 10 000 | 21 000 | 1 230 000 | 10 000 | 60 000 | 120 000 |
 
+**Surcoût en quota de la carte prévisionnelle** — une requête multipoint par lieu à l’ouverture, réutilisée en mémoire pendant le quart d’heure et renouvelée si la carte reste ouverte. À raison de 81 unités par grille et une ouverture quotidienne, compter environ 2 430 unités supplémentaires par mois et par utilisateur. Revoir avant diffusion, notamment les pics de trafic.
+
 À usage personnel, objectif de 0 $ récurrent sous réserve du radar. À 100 et 1 000, météo à 0 $ si non commerciale et sous tous les plafonds, pics inclus. Dès diffusion, radar et capacité du fond à renégocier ou revérifier. À 10 000, l’hypothèse dépasse même le forfait météo 1 M, étudier 5 M. Montants Stripe non vérifiés. Six images multiplient par six les tuiles radar. À titre d’hypothèse, 50 ko par PNG radar et 30 ko par tuile de fond donnent 660 ko par vue fixe et 2,16 Mo pour six images hors manifeste. Mesurer avant d’activer l’animation.
 
-**Contrôles du 20 décembre 2026** — compilation de l’APK et des deux tests instrumentés, 11 tests JVM réussis sur données de test, Android Lint sans problème signalé, signature APK vérifiée. Aucune exécution sur appareil. Pas d’émulateur ni de Platform-Tools dans ce cloud. Les tests instrumentés couvrent la recherche sans permission et le départ sur données locales.
+**Contrôles du 20 décembre 2026** — compilation de l’APK et des deux tests instrumentés, 15 tests JVM réussis sur données de test, Android Lint sans erreur, un conseil de style sur la conversion de couleur, signature APK vérifiée. Version 0.1.1 essayée sur téléphone par le propriétaire. Version 0.1.2 non exécutée sur appareil. Pas d’émulateur ni de Platform-Tools dans ce cloud. Les tests instrumentés couvrent la recherche sans permission et le départ sur données locales.
 
 **Accès du cloud confirmé le 20 décembre 2026 à 20 h 48 UTC.** Cinq tests en direct réussis depuis la JVM. Recherche de Bezons, Marseille et Montréal, fuseaux locaux, valeurs actuelles, unités, décalage des cumuls et probabilités de pluie et 24 conseils par ville. Une tuile OpenStreetMap et 13 images RainViewer distinctes de 512 px reçues pour Bezons, de 19 h 40 à 21 h 40 heure de Paris. Dernière image vieille de huit minutes lors de l’essai. Raccord entre les deux tuiles radar adjacentes vérifié séparément sur fond OSM hors Android. Aucun résultat de ces tests ne garantit le rendu MapLibre sur téléphone.
 
-Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 11 tests unitaires restent indépendants des services externes.
+**Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés.
+
+Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 15 tests unitaires restent indépendants des services externes.
 
 - Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
 - Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`

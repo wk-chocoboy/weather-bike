@@ -63,6 +63,21 @@ class LiveApiTest {
         tile("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 9, 256)
     }
 
+    @Test fun precipitationMap() {
+        val area = Area(Place("Bezons",48.92426,2.2128))
+        val grid = parseGrid(fetch(area.url()),area,now())
+        val quarters = grid.intervals(15)
+        check(quarters.size == 96 && quarters.first().start <= now() && quarters.first().end > now())
+        val hours = grid.intervals(60)
+        check(hours.size == 24 && hours.last().end > now())
+        hours.forEachIndexed { index, hour ->
+            check(hour.amounts.size == SIDE*SIDE)
+            val sum = quarters.subList(4*index,4*index+4).sumOf { it.localMm!! }
+            check(abs(sum-hour.localMm!!) < 1e-6)
+        }
+        println("Début UTC ${Instant.ofEpochSecond(grid.first)}, cumuls horaires au centre : ${hours.map { it.localMm }}")
+    }
+
     @Test fun rainHistory() {
         val raw = fetch("https://api.rainviewer.com/public/weather-maps.json")
         val stamp = now()

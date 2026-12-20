@@ -8,8 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -105,7 +109,7 @@ internal fun App(model: WeatherModel) {
                     Text(place.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Caption(when {
-                        radar -> "Observations radar"
+                        radar -> "Carte des précipitations"
                         model.loading -> "Actualisation…"
                         forecast == null -> "Choisir un lieu"
                         else -> "Reçu le " + time(model.updated, forecast.zone, "dd/MM à HH:mm")
@@ -120,7 +124,7 @@ internal fun App(model: WeatherModel) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (radar) Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed)
+            if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, chosen, model) }
             else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -162,6 +166,39 @@ private fun Hour.icon(): Int = when {
 }
 
 @Composable
+private fun DeparturePicker(hours: List<Hour>, zone: ZoneId, initial: Int, choose: (Long) -> Unit) {
+    val pager = rememberPagerState(initialPage = initial) { hours.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager, hours) {
+        snapshotFlow { pager.currentPage }.collect { index ->
+            choose(if (index == 0) 0 else hours[index].time)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = 64.dp
+        HorizontalPager(
+            state = pager, modifier = Modifier.fillMaxWidth().testTag("departures"),
+            pageSize = PageSize.Fixed(width), pageSpacing = 4.dp,
+            contentPadding = PaddingValues(horizontal = ((maxWidth - width) / 2).coerceAtLeast(0.dp))
+        ) { index ->
+            val item = hours[index]
+            val active = pager.currentPage == index
+            val color = if (active) Color.White else Ink
+            Column(Modifier.fillMaxWidth().clip(pill).background(if (active) Ink else Color.White)
+                .semantics { selected = active }
+                .clickable { scope.launch { pager.animateScrollToPage(index) } }
+                .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(time(item.time, zone, "HH'h'mm"), fontSize = 12.sp, color = color)
+                Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
+                Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
+                Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
+                    color = if (active) Color(0xffb4d9ff) else Color(0xff28599f))
+            }
+        }
+    }
+}
+
+@Composable
 private fun Today(f: Forecast, chosen: Long, ride: Ride, choose: (Long) -> Unit, openRadar: () -> Unit) {
     val h = f.hours.find { it.time == chosen } ?: f.hours.first()
     val zone = f.zone
@@ -187,20 +224,8 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, choose: (Long) -> Unit,
         Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text(if (h == f.hours.first()) "Maintenant" else time(h.time, zone, "dd/MM · HH:mm z"), color = Purple)
     }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        itemsIndexed(f.hours, key = { _, item -> item.time }) { index, item ->
-            val selected = h.time == item.time
-            Column(Modifier.clip(pill).background(if (selected) Ink else Color.White)
-                .clickable { choose(if (index == 0) 0 else item.time) }.widthIn(min = 57.dp)
-                .padding(vertical = 9.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val color = if (selected) Color.White else Ink
-                Text(time(item.time, zone, "HH'h'mm"), fontSize = 12.sp, color = color)
-                Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
-                Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
-                Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
-                    color = if (selected) Color(0xffb4d9ff) else Color(0xff28599f))
-            }
-        }
+    key(f.hours.first().time) {
+        DeparturePicker(f.hours, zone, f.hours.indexOf(h), choose)
     }
     HorizontalDivider()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -236,7 +261,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, choose: (Long) -> Unit,
         Column(Modifier.weight(1f)) {
             val risk = h.risk?.let { "$it %" } ?: "inconnue"
             Text("Pluie · $risk · ${time(h.time, zone)}–${time(h.time+3600,zone)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir le radar actuel")
+            Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir les prévisions")
         }
         Text("›", fontSize = 26.sp)
     }

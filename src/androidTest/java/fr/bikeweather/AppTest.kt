@@ -45,11 +45,24 @@ class AppTest {
             .putString("raw",data.toString()).putLong("time",now()).commit()
         start()
         ui.waitUntil(5000) { ui.onAllNodesWithText("Coupe-vent").fetchSemanticsNodes().isNotEmpty() }
+        val picker = ui.onNodeWithTag("departures")
+        fun checkCenter() {
+            ui.waitForIdle()
+            val active = ui.onNode(isSelected()).fetchSemanticsNode().boundsInRoot.center.x
+            Assert.assertEquals(picker.fetchSemanticsNode().boundsInRoot.center.x, active, 2f)
+        }
+        checkCenter()
         ui.onNodeWithText("85 %").performClick()
+        checkCenter()
         ui.onNodeWithText("Imperméable").assertExists()
         ui.onNodeWithContentDescription("Réglages du trajet").performClick()
         ui.onNodeWithText("Léger").performClick()
         ui.onNodeWithText("Appliquer").performClick()
         ui.onNodeWithText("Froid").assertExists()
+        picker.performTouchInput { swipeLeft() }
+        checkCenter()
+        ui.onNodeWithText("Imperméable").assertDoesNotExist()
+        picker.performScrollToIndex(23)
+        checkCenter()
     }
 }

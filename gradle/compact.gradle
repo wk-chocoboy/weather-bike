@@ -1,0 +1,13 @@
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        def app = p.extensions.getByName('android')
+        app.defaultConfig.ndk.abiFilters.add("arm64-v8a")
+        app.packaging.jniLibs.useLegacyPackaging = true
+        app.buildTypes.release {
+            signingConfig app.signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles app.getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+}
