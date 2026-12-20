@@ -76,15 +76,50 @@ class RainForecastTest {
         assertEquals(rainColor(null, 15), image { null }[center])
     }
 
-    @Test fun rainIsSmoothAndKeepsNorthWestOrientation() {
+    @Test fun rainBandsKeepNorthWestOrientation() {
         val wet = image { if (it == 2 * SIDE + 2) 0.5 else 0.0 }
         val x = (2.5 * IMAGE_SIDE / SIDE).toInt()
         val peak = x * IMAGE_SIDE + x
         val line = (0..2 * IMAGE_SIDE / SIDE).map { wet[peak + it] ushr 24 }
         assertTrue(line.first() > 0 && line.last() == 0)
         assertTrue(line.zipWithNext().all { (a,b) -> a >= b })
-        assertTrue(line.distinct().size > 15)
+        assertTrue(line.distinct().size >= 4)
+        assertEquals(rainColor(0.35, 60), rainColor(0.50, 60))
+        assertNotEquals(rainColor(0.10, 60), rainColor(0.35, 60))
         assertEquals(0, wet[wet.lastIndex - peak])
         assertEquals(wet[peak + 10], wet[peak + 10 * IMAGE_SIDE])
+    }
+
+    @Test fun cloudsInterpolateAcrossTheHourAndDoNotChangeRain() {
+        val start = t / 3600 * 3600
+        val data = fixture()
+        val hourly = JSONObject()
+            .put("time", JSONArray((0..25).map { start + it * 3600L }))
+            .put("cloud_cover", JSONArray((0..25).map { it * 4 }))
+        for (i in 0 until data.length()) data.getJSONObject(i).put("hourly", hourly)
+        val grid = parseGrid(data.toString(), area, t)
+        val frame = grid.intervals(15).first()
+        assertEquals((t - start + 450) / 900.0, frame.clouds.first()!!, 1e-6)
+        assertEquals(0.1, frame.localMm!!, 1e-6)
+        assertEquals((t - start) / 900.0 + 94, grid.intervals(60).last().clouds.last()!!, 1e-6)
+        val dry = frame.copy(amounts = List(SIDE * SIDE) { 0.0 })
+        val overcast = List(SIDE * SIDE) { 100.0 }
+        val index = IMAGE_SIDE * IMAGE_SIDE / 2
+        assertNotEquals(dry.pixels()[index], dry.copy(clouds = overcast).pixels()[index])
+        assertEquals(frame.pixels()[index], frame.copy(clouds = overcast).pixels()[index])
+    }
+
+    @Test fun zoomKeepsTheSameCenterAndExpandsCoverage() {
+        val place = area.place
+        for (step in coverageSteps) {
+            val current = Area(place, step)
+            assertEquals(place.lat, current.lat(4.0), 1e-8)
+            assertEquals(place.lon, current.lon(4.0), 1e-8)
+            assertTrue(current.covers(current.lat(0.2), current.lon(7.8), current.lat(7.8), current.lon(0.2)))
+            assertFalse(current.covers(current.lat(-1.0), current.lon(7.8), current.lat(7.8), current.lon(0.2)))
+            assertTrue(current.url().contains("hourly=cloud_cover"))
+        }
+        assertFalse(area.covers(49.2, 2.5, 48.6, 1.9))
+        assertTrue(Area(place, 12).covers(49.2, 2.5, 48.6, 1.9))
     }
 }

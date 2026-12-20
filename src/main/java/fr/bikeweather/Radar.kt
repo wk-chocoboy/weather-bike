@@ -2,7 +2,7 @@ package fr.bikeweather
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
@@ -70,6 +70,14 @@ internal val tileClient by lazy {
     }.build()
 }
 
+private suspend fun WeatherModel.loadGrid(area: Area): RainGrid {
+    val step = area.stepKm
+    rainGrids[step]?.takeIf { it.isCurrent(area.place, now()) }?.let { return it }
+    val grid = withContext(Dispatchers.IO) { parseGrid(fetch(area.url()), area, now()) }
+    rainGrids[step] = grid
+    return grid
+}
+
 @Composable
 fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: WeatherModel) {
     var past by rememberSaveable { mutableStateOf(false) }
@@ -96,12 +104,7 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
                     target = history.last().time
                     delay(600_000)
                 } else {
-                    val data = model.rainGrid?.takeIf { it.isCurrent(place, now()) }
-                        ?: withContext(Dispatchers.IO) {
-                            val area = Area(place)
-                            parseGrid(fetch(area.url()), area, now())
-                        }
-                    model.rainGrid = data
+                    val data = model.loadGrid(Area(place))
                     grid = data
                     delay((data.first + 900 - now()).coerceAtLeast(1L) * 1000)
                 }
@@ -116,7 +119,28 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
         }
     }
 
+    var stepKm by remember(past) { mutableIntStateOf(coverageSteps.first()) }
+    var outside by remember(past) { mutableStateOf(false) }
+    var displayed by remember(grid) { mutableStateOf(grid) }
+    var zoomError by remember(grid) { mutableStateOf(false) }
+    LaunchedEffect(grid, stepKm, active) {
+        val local = grid ?: return@LaunchedEffect
+        if (!active) return@LaunchedEffect
+        zoomError = false
+        if (stepKm == local.area.stepKm) displayed = local
+        else {
+            // Les gestes intermédiaires ne déclenchent pas de requête.
+            delay(450)
+            try {
+                val wider = model.loadGrid(Area(place, stepKm))
+                if (wider.first == local.first) displayed = wider else zoomError = true
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { zoomError = true }
+        }
+    }
     val intervals = remember(grid, minutes) { grid?.intervals(minutes).orEmpty() }
+    val weather = if (displayed === grid) intervals else
+        remember(displayed, minutes) { displayed?.intervals(minutes).orEmpty() }
     val times = remember(past, history, intervals) {
         if (past) history.map { it.time } else intervals.map { it.start }
     }
@@ -168,9 +192,25 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
         }
         if (failed) Caption("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
         if (past && now()-times.last() > 1800) Caption("Dernière observation ancienne.")
-        Box(Modifier.weight(1f)) {
+        val shown = weather.getOrNull(index)
+        Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
             key(past, retry) {
-                RainMap(place, if (past) history[index] else null, grid?.area, interval)
+                RainMap(place, history.getOrNull(index), displayed?.area, shown) { step, beyond ->
+                    stepKm = step
+                    outside = beyond
+                }
+            }
+            if (!past) {
+                val warning = when {
+                    zoomError -> "Extension indisponible · couverture partielle"
+                    displayed?.area?.stepKm != stepKm -> "Chargement de la zone…"
+                    outside -> "Hors zone · couverture partielle"
+                    else -> null
+                }
+                if (warning != null) Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp),
+                    color = Ink.copy(alpha = 0.9f), contentColor = Color.White) {
+                    Text(warning, Modifier.padding(6.dp), fontSize = 12.sp)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -180,16 +220,21 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
         }
         if (interval == null) RainLegend() else {
             val amount = interval.localMm?.let { String.format(Locale.FRANCE, "%.2f mm", it) } ?: "inconnu"
-            Caption("Au repère · $amount · Prévision lissée sur 36 × 36 km")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caption("0,1 mm/h")
-                val scale = remember {
-                    Brush.horizontalGradient(listOf(0.1, 0.4, 1.0, 3.0, 8.0, 15.0).map { Color(rainColor(it, 60)) })
+            Caption("Au repère · $amount  ·  Points espacés de ${displayed?.area?.stepKm} km")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (shown?.clouds?.any { it != null } == true) {
+                    Box(Modifier.size(12.dp).background(Color(0xffa4a2a5)))
+                    Caption("Nuages")
                 }
-                Box(Modifier.weight(1f).height(9.dp).background(scale))
+                Caption("0,06")
+                Row(Modifier.weight(1f)) {
+                    rainBands.forEach { rate ->
+                        Box(Modifier.weight(1f).height(10.dp).background(Color(rainColor(rate,60))))
+                    }
+                }
                 Caption("≥ 15 mm/h")
             }
-            if (interval.amounts.any { it == null }) Caption("Gris · prévision manquante")
+            if (shown?.amounts?.any { it == null } == true) Caption("Brun · pluie inconnue")
         }
         Slider(index.toFloat(), { playing = false; target = times[it.roundToInt()] },
             modifier = Modifier.semantics { contentDescription = "Heure de la carte"; stateDescription = period },
@@ -243,9 +288,11 @@ private fun RainLegend() {
 }
 
 @Composable
-private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInterval?) {
+private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInterval?,
+                    onCoverage: (Int, Boolean) -> Unit) {
+    val reportCoverage by rememberUpdatedState(onCoverage)
     val context = LocalContext.current
-    val center = remember { CameraUpdateFactory.newLatLngZoom(LatLng(place.lat,place.lon), if (area == null) 8.5 else 9.5) }
+    val center = remember { CameraUpdateFactory.newLatLngZoom(LatLng(place.lat,place.lon), if (area == null) 8.5 else 10.0) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val view = remember {
@@ -261,16 +308,32 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
         view.getMapAsync { m ->
             if (!alive) return@getMapAsync
             map = m
-            m.setMaxZoomPreference(12.0)
-            m.setMinZoomPreference(3.0)
+            m.setMaxZoomPreference(13.0)
+            m.setMinZoomPreference(if (area == null) 3.0 else 5.0)
+            if (area != null) {
+                fun updateCoverage() {
+                    if (!alive || view.width == 0 || view.height == 0) return
+                    val bounds = m.projection.visibleRegion.latLngBounds
+                    val step = coverageSteps.firstOrNull {
+                        Area(place, it).covers(bounds.latitudeNorth, bounds.longitudeEast,
+                            bounds.latitudeSouth, bounds.longitudeWest)
+                    }
+                    reportCoverage(step ?: coverageSteps.last(), step == null)
+                }
+                m.addOnCameraIdleListener { updateCoverage() }
+                view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCoverage() }
+                view.post { updateCoverage() }
+            }
             m.moveCamera(center)
+            m.uiSettings.isZoomGesturesEnabled = true
             m.uiSettings.isRotateGesturesEnabled = false
             m.uiSettings.isTiltGesturesEnabled = false
             val base = TileSet("2.2.0", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
             m.setStyle(Style.Builder().fromJson("""{"version":8,"sources":{},"layers":[]}""")
                 .withSource(RasterSource("osm",base,256))
                 .withLayer(RasterLayer("streets","osm").withProperties(
-                    PropertyFactory.rasterSaturation(-0.65f)))
+                    PropertyFactory.rasterSaturation(-0.75f), PropertyFactory.rasterContrast(0.25f),
+                    PropertyFactory.rasterBrightnessMax(0.93f)))
                 .withSource(GeoJsonSource("place", Point.fromLngLat(place.lon,place.lat)))
                 .withLayer(CircleLayer("pin","place").withProperties(
                     PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#191826"),
@@ -284,21 +347,23 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
             view.onDestroy()
         }
     }
-    LaunchedEffect(style, frame, interval) {
+    LaunchedEffect(style, frame, area, interval) {
         val current = style ?: return@LaunchedEffect
         if (area != null && interval != null) {
             val image = withContext(Dispatchers.Default) {
                 Bitmap.createBitmap(interval.pixels(), IMAGE_SIDE, IMAGE_SIDE, Bitmap.Config.ARGB_8888)
             }
+            val north = area.lat(-0.5)
+            val south = area.lat(SIDE - 0.5)
+            val west = area.lon(-0.5)
+            val east = area.lon(SIDE - 0.5)
+            val bounds = LatLngQuad(LatLng(north, west), LatLng(north, east),
+                LatLng(south, east), LatLng(south, west))
             val source = current.getSourceAs<ImageSource>("forecast")
-            if (source != null) source.setImage(image)
-            else {
-                val north = area.lat(-0.5)
-                val south = area.lat(SIDE - 0.5)
-                val west = area.lon(-0.5)
-                val east = area.lon(SIDE - 0.5)
-                val bounds = LatLngQuad(LatLng(north, west), LatLng(north, east),
-                    LatLng(south, east), LatLng(south, west))
+            if (source != null) {
+                source.setCoordinates(bounds)
+                source.setImage(image)
+            } else {
                 current.addSource(ImageSource("forecast", bounds, image))
                 current.addLayerBelow(RasterLayer("precipitation","forecast").withProperties(
                     PropertyFactory.rasterFadeDuration(0f)), "pin")
@@ -321,8 +386,20 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
     }
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        Surface(Modifier.align(Alignment.TopStart).padding(8.dp),
+            color = Color(0xee11647d), contentColor = Color.White, shape = MaterialTheme.shapes.medium) {
+            Column {
+                for (delta in listOf(1.0, -1.0)) {
+                    val label = if (delta > 0) "Zoom avant" else "Zoom arrière"
+                    IconButton(onClick = { map?.easeCamera(CameraUpdateFactory.zoomBy(delta), 300) },
+                        modifier = Modifier.semantics { contentDescription = label }) {
+                        Text(if (delta > 0) "+" else "−", fontSize = 26.sp)
+                    }
+                }
+            }
+        }
         Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp), shape = MaterialTheme.shapes.medium) {
-            TextButton({ map?.moveCamera(center) }) { Text("Recentrer") }
+            TextButton({ map?.easeCamera(center, 450) }) { Text("Recentrer") }
         }
     }
 }

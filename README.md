@@ -1,4 +1,4 @@
-# Bike Weather · Android 0.1.3
+# Bike Weather · Android 0.1.4
 
 **Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
 
@@ -10,7 +10,9 @@ Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pou
 - **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Le bouton « Pas » alterne entre 15 min, 30 min et 1 h sans appel réseau. La carte montre la date, l’intervalle local, le numéro d’image et le cumul au repère. « Début » revient au quart d’heure en cours.
 - **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. Le pas est mesuré entre les images. Il est indiqué comme variable en cas de trou dans la série. La lecture se suspend quand on sort de l’écran.
 
-**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les cumuls de précipitations à 81 points espacés de 4 km, autour du lieu choisi. La carte de 36 km de côté reste centrée sur ce lieu. Un lissage radial local colore la carte avec un fondu sur les 2 km du bord. Le cumul au repère conserve sa valeur brute. Le lissage ne donne aucune précision supplémentaire. La résolution du modèle peut être plus grossière et les valeurs au quart d’heure interpolées. Le gris indique des données manquantes. Hors de cette zone, aucune prévision affichée. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets. La couleur exprime une intensité moyenne en mm/h. Aucune extrapolation des images radar.
+**Zoom** — pincer ou utiliser + et − pendant la lecture. « Recentrer » revient au départ et au zoom initial. En prévision, la zone reste centrée sur le départ et s’élargit par paliers selon la fenêtre visible. La carte signale les dépassements et les chargements incomplets. Le cumul au repère provient toujours de la grille locale.
+
+**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les précipitations et la couverture nuageuse à 81 points espacés de 4, 12, 36 ou 108 km selon la zone. La résolution du modèle peut être plus grossière. Le rendu interpole les nuages horaires au milieu de chaque intervalle et lisse les valeurs spatialement. Le gris indique les nuages, les plages cyan, bleues et violettes l’intensité moyenne en mm/h et le brun une pluie inconnue. Les contours peuvent changer d’une échelle à l’autre. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets.
 
 ### Compiler et contrôler
 
@@ -100,17 +102,17 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 | 1 000 | 2 100 | 123 000 | 1 000 | 6 000 | 12 000 |
 | 10 000 | 21 000 | 1 230 000 | 10 000 | 60 000 | 120 000 |
 
-**Surcoût en quota de la carte prévisionnelle** — une requête multipoint par lieu à l’ouverture, réutilisée en mémoire pendant le quart d’heure et renouvelée si la carte reste ouverte. À raison de 81 unités par grille et une ouverture quotidienne, compter environ 2 430 unités supplémentaires par mois et par utilisateur. Revoir avant diffusion, notamment les pics de trafic.
+**Quota de la carte prévisionnelle** — une requête multipoint à l’ouverture puis une par échelle supplémentaire consultée, après stabilisation de la vue. Cache en mémoire par échelle pour le lieu et le quart d’heure en cours. Hypothèse de 81 unités par requête, à confirmer avant diffusion. À une ouverture quotidienne, environ 2 430 unités par mois en local et 9 720 si les quatre échelles sont explorées chaque jour.
 
 À usage personnel, objectif de 0 $ récurrent sous réserve du radar. À 100 et 1 000, météo à 0 $ si non commerciale et sous tous les plafonds, pics inclus. Dès diffusion, radar et capacité du fond à renégocier ou revérifier. À 10 000, l’hypothèse dépasse même le forfait météo 1 M, étudier 5 M. Montants Stripe non vérifiés. Six images multiplient par six les tuiles radar. À titre d’hypothèse, 50 ko par PNG radar et 30 ko par tuile de fond donnent 660 ko par vue fixe et 2,16 Mo pour six images hors manifeste. Mesurer avant d’activer l’animation.
 
-**Contrôles 0.1.3** — 17 tests JVM réussis, Android Lint sans alerte, ZIP vérifié et signature identique à la 0.1.2. Les deux tests instrumentés sont compilés, dont le contrôle du cadre pendant le geste et du centrage après relâchement. Pas d’émulateur ni de téléphone dans ce cloud pour les exécuter. Vérifier le geste lent et la carte animée sur le téléphone de test.
+**Contrôles 0.1.4** — 19 tests JVM réussis, Android Lint sans alerte. Quatre requêtes réelles à Bezons ont permis de calculer les 96 images de chaque échelle avec les nuages et la pluie hors Android. Les deux tests instrumentés sont compilés. Pas d’émulateur ni de téléphone dans ce cloud pour les exécuter. Vérifier sur appareil les boutons de zoom, le pincement pendant la lecture et le recentrage.
 
 **Accès du cloud confirmé le 20 décembre 2026 à 20 h 48 UTC.** Cinq tests en direct réussis depuis la JVM. Recherche de Bezons, Marseille et Montréal, fuseaux locaux, valeurs actuelles, unités, décalage des cumuls et probabilités de pluie et 24 conseils par ville. Une tuile OpenStreetMap et 13 images RainViewer distinctes de 512 px reçues pour Bezons, de 19 h 40 à 21 h 40 heure de Paris. Dernière image vieille de huit minutes lors de l’essai. Raccord entre les deux tuiles radar adjacentes vérifié séparément sur fond OSM hors Android. Aucun résultat de ces tests ne garantit le rendu MapLibre sur téléphone.
 
 **Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés. Avec le rendu 0.1.3, les mêmes données produisent 61 images transparentes et 35 images avec pluie, contrôlées hors Android.
 
-Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 17 tests unitaires restent indépendants des services externes.
+Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 19 tests unitaires restent indépendants des services externes.
 
 - Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
 - Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`

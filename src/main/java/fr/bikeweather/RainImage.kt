@@ -3,10 +3,10 @@ package fr.bikeweather
 import kotlin.math.*
 
 // Couleurs ARGB en fonction de l’intensité moyenne en mm/h.
-private val rates = doubleArrayOf(0.0, 0.08, 0.4, 1.0, 3.0, 8.0, 15.0)
-private val colors = intArrayOf(0, 0x6097f1ff, 0x9950d5ff.toInt(), 0xaf299ef8.toInt(),
-    0xbc3658d7.toInt(), 0xc47138bf.toInt(), 0xd3c72b86.toInt())
-private const val UNKNOWN = 0x99848590.toInt()
+val rainBands = listOf(0.06, 0.3, 0.7, 1.5, 3.0, 8.0, 15.0)
+private val colors = intArrayOf(0xc29dffff.toInt(), 0xc94de0ff.toInt(), 0xcf29afff.toInt(),
+    0xd61578eb.toInt(), 0xdb2643c5.toInt(), 0xe07532bc.toInt(), 0xe6cd2985.toInt())
+private const val UNKNOWN = 0xb097734f.toInt()
 
 private fun blend(a: Int, b: Int, fraction: Double): Int {
     fun channel(shift: Int): Int {
@@ -20,15 +20,25 @@ private fun blend(a: Int, b: Int, fraction: Double): Int {
 fun rainColor(mm: Double?, minutes: Int): Int {
     if (mm == null) return UNKNOWN
     val rate = mm * 60 / minutes
-    if (rate <= 0) return 0
-    for (i in 1..rates.lastIndex) {
-        if (rate <= rates[i]) {
-            val t = (rate - rates[i - 1]) / (rates[i] - rates[i - 1])
-            val from = if (i == 1) colors[i] and 0xffffff else colors[i - 1]
-            return blend(from, colors[i], t)
+    // Aplats séparés par un court dégradé pour lisser uniquement les contours.
+    for (i in rainBands.indices) {
+        val ratio = rate / rainBands[i]
+        val before = if (i == 0) 0 else colors[i - 1]
+        if (ratio <= 0.88) return before
+        if (ratio < 1.0) {
+            val t = (ratio - 0.88) / 0.12
+            return blend(if (i == 0) colors[0] and 0xffffff else before, colors[i], t)
         }
     }
     return colors.last()
+}
+
+private fun skyColor(cover: Double): Int {
+    val green = 0x9a386518.toInt()
+    val grey = 0x96928f94.toInt()
+    val silver = 0x9bbdbcc1.toInt()
+    return if (cover < 80) blend(green, grey, ((cover - 25) / 55).coerceIn(0.0, 1.0))
+        else blend(grey, silver, ((cover - 80) / 20).coerceIn(0.0, 1.0))
 }
 
 private const val SCALE = 25
@@ -49,13 +59,16 @@ private val weights by lazy {
 
 fun RainInterval.pixels(): IntArray {
     val pixels = IntArray(IMAGE_SIDE * IMAGE_SIDE)
-    if (amounts.all { it == 0.0 }) return pixels
+    if (clouds.all { it == null } && amounts.all { it == 0.0 }) return pixels
     val minutes = ((end - start) / 60).toInt()
     val kernel = weights
     val totals = DoubleArray(pixels.size)
     val known = DoubleArray(pixels.size)
     val missing = DoubleArray(pixels.size)
+    val cloudTotals = DoubleArray(pixels.size)
+    val cloudWeights = DoubleArray(pixels.size)
     for ((id, mm) in amounts.withIndex()) {
+        val cloud = clouds.getOrNull(id)
         val cx = id % SIDE * SCALE + SCALE / 2
         val cy = id / SIDE * SCALE + SCALE / 2
         for (y in max(0, cy - kernel.lastIndex)..min(IMAGE_SIDE - 1, cy + kernel.lastIndex)) {
@@ -63,6 +76,10 @@ fun RainInterval.pixels(): IntArray {
             for (x in max(0, cx - kernel.lastIndex)..min(IMAGE_SIDE - 1, cx + kernel.lastIndex)) {
                 val weight = row[abs(x - cx)]
                 val i = y * IMAGE_SIDE + x
+                if (cloud != null) {
+                    cloudTotals[i] += weight * cloud
+                    cloudWeights[i] += weight
+                }
                 if (mm == null) missing[i] += weight
                 else {
                     totals[i] += weight * mm
@@ -74,10 +91,16 @@ fun RainInterval.pixels(): IntArray {
     for (i in pixels.indices) {
         val color = if (known[i] == 0.0) UNKNOWN else {
             val rain = rainColor(totals[i] / known[i], minutes)
-            if (missing[i] == 0.0) rain
-            else blend(rain, UNKNOWN, missing[i] / (known[i] + missing[i]))
+            val sky = if (cloudWeights[i] > 0) skyColor(cloudTotals[i] / cloudWeights[i]) else 0
+            val weather = when {
+                sky == 0 -> rain
+                rain == 0 -> sky
+                else -> blend(sky, rain, ((rain ushr 24) / 194.0).coerceAtMost(1.0))
+            }
+            if (missing[i] == 0.0) weather
+            else blend(weather, UNKNOWN, missing[i] / (known[i] + missing[i]))
         }
-        // Fondu sur les deux derniers kilomètres de la zone couverte.
+        // Fondu sur la dernière demi-maille.
         val x = i % IMAGE_SIDE
         val y = i / IMAGE_SIDE
         val fade = SCALE / 2
