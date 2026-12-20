@@ -14,6 +14,12 @@ Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pou
 
 **Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les précipitations et la couverture nuageuse à 81 points espacés de 4, 12, 36 ou 108 km selon la zone. La résolution du modèle peut être plus grossière. Le rendu interpole les nuages horaires au milieu de chaque intervalle et lisse les valeurs spatialement. Le gris indique les nuages, les plages cyan, bleues et violettes l’intensité moyenne en mm/h et le brun une pluie inconnue. Les contours peuvent changer d’une échelle à l’autre. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets.
 
+### Étude du 21 décembre 2026 · piste à valider avant intégration
+
+À Bezons, [AROME France HD via Open-Meteo](https://api.open-meteo.com/v1/forecast?bounding_box=48.84,2.09,49.01,2.34&models=meteofrance_arome_france_hd&hourly=precipitation&forecast_hours=26&timeformat=unixtime) a fourni 425 points (25 × 17 à 0,01°) et 26 cumuls horaires complets. Couverture locale d’environ 18 km de côté. Utiliser les horodatages de fin de cumul, conserver les nuages séparément et mettre en cache la grille par cycle. Le modèle HD 15 min testé s’arrêtait à +4 h 45. La version 0.1.4 reste inchangée.
+
+En usage personnel, 425 unités par grille sur [600/min](https://open-meteo.com/en/pricing). Pour le commercial, étudier les [fichiers spatiaux CC BY 4.0](https://github.com/open-meteo/open-data) partagés par zone, vérifier le flux et mesurer le coût de décodage. La licence des fichiers ne couvre pas l’API hébergée. RainViewer historique nécessite un accord commercial.
+
 ### Compiler et contrôler
 
 JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Depuis la racine du dépôt, exécuter
