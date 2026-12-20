@@ -12,6 +12,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -176,25 +183,53 @@ private fun DeparturePicker(hours: List<Hour>, zone: ZoneId, initial: Int, choos
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = 64.dp
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(width).fillMaxHeight().background(Ink, pill).testTag("departureFocus"))
+        }
         HorizontalPager(
             state = pager, modifier = Modifier.fillMaxWidth().testTag("departures"),
             pageSize = PageSize.Fixed(width), pageSpacing = 4.dp,
             contentPadding = PaddingValues(horizontal = ((maxWidth - width) / 2).coerceAtLeast(0.dp))
         ) { index ->
             val item = hours[index]
-            val active = pager.currentPage == index
-            val color = if (active) Color.White else Ink
-            Column(Modifier.fillMaxWidth().clip(pill).background(if (active) Ink else Color.White)
-                .semantics { selected = active }
-                .clickable { scope.launch { pager.animateScrollToPage(index) } }
-                .padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(time(item.time, zone, "HH'h'mm"), fontSize = 12.sp, color = color)
-                Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
-                Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
-                Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
-                    color = if (active) Color(0xffb4d9ff) else Color(0xff28599f))
+            val label = time(item.time, zone, "HH'h'mm")
+            Box(Modifier.fillMaxWidth()
+                .semantics { selected = pager.currentPage == index }
+                .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
+                DepartureHour(item, label, false, Modifier.fillMaxWidth())
+                // Seule la partie du texte qui traverse le cadre fixe devient claire.
+                DepartureHour(item, label, true, Modifier.matchParentSize().clearAndSetSemantics {}
+                    .drawWithCache {
+                        val mask = Path().apply { addOutline(pill.createOutline(size, layoutDirection, this@drawWithCache)) }
+                        val direction = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+                        onDrawWithContent {
+                            val offset = pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == index }?.offset
+                                ?: return@onDrawWithContent
+                            val left = -offset.toFloat() * direction
+                            if (left > -size.width && left < size.width) {
+                                translate(left) {
+                                    clipPath(mask) {
+                                        translate(-left) { this@onDrawWithContent.drawContent() }
+                                    }
+                                }
+                            }
+                        }
+                    })
             }
         }
+    }
+}
+
+@Composable
+private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: Modifier) {
+    val color = if (light) Color.White else Ink
+    Column(modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 12.sp, color = color)
+        if (light) Spacer(Modifier.size(24.dp))
+        else Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
+        Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
+        Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
+            color = if (light) Color(0xffb4d9ff) else Color(0xff28599f))
     }
 }
 

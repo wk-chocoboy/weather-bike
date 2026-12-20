@@ -60,4 +60,31 @@ class RainForecastTest {
         assertNull(historyStep(listOf(t,t+600,t+1800)))
         assertEquals(10L, historyStep(listOf(t,t+600,t+1200)))
     }
+
+    private fun image(amount: (Int) -> Double?) =
+        RainInterval(t, t + 900, List(SIDE * SIDE, amount)).pixels()
+
+    @Test fun noGridOnDryOrUniformFrames() {
+        assertTrue(image { 0.0 }.all { it == 0 })
+        val wet = image { 0.25 }
+        val center = wet.size / 2
+        for (i in -IMAGE_SIDE / 3..IMAGE_SIDE / 3) {
+            assertEquals(rainColor(1.0, 60), wet[center + i])
+            assertEquals(rainColor(1.0, 60), wet[center + IMAGE_SIDE * i])
+        }
+        assertEquals(0, wet[IMAGE_SIDE / 2] ushr 24)
+        assertEquals(rainColor(null, 15), image { null }[center])
+    }
+
+    @Test fun rainIsSmoothAndKeepsNorthWestOrientation() {
+        val wet = image { if (it == 2 * SIDE + 2) 0.5 else 0.0 }
+        val x = (2.5 * IMAGE_SIDE / SIDE).toInt()
+        val peak = x * IMAGE_SIDE + x
+        val line = (0..2 * IMAGE_SIDE / SIDE).map { wet[peak + it] ushr 24 }
+        assertTrue(line.first() > 0 && line.last() == 0)
+        assertTrue(line.zipWithNext().all { (a,b) -> a >= b })
+        assertTrue(line.distinct().size > 15)
+        assertEquals(0, wet[wet.lastIndex - peak])
+        assertEquals(wet[peak + 10], wet[peak + 10 * IMAGE_SIDE])
+    }
 }

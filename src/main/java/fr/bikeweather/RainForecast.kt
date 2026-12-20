@@ -69,13 +69,3 @@ fun parseGrid(raw: String, area: Area, now: Long): RainGrid {
     require(points.any { point -> point.drop(1).any { it != null } })
     return RainGrid(area, first, points)
 }
-
-// Intensité moyenne en mm/h, pour garder la même échelle quand le pas change.
-fun rainColor(mm: Double?, minutes: Int): String = when {
-    mm == null -> "#848590"
-    mm <= 0 -> "#ffffff"
-    mm * 60 / minutes < 1 -> "#7bcdf9"
-    mm * 60 / minutes < 3 -> "#3387ed"
-    mm * 60 / minutes < 8 -> "#424cc8"
-    else -> "#8b258c"
-}

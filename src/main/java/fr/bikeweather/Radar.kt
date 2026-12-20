@@ -1,6 +1,8 @@
 package fr.bikeweather
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
@@ -10,10 +12,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import org.maplibre.android.style.expressions.Expression
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.Polygon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +25,7 @@ import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.geojson.Point
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLngQuad
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.*
 import org.maplibre.android.module.http.HttpRequestUtil
@@ -181,14 +180,14 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
         }
         if (interval == null) RainLegend() else {
             val amount = interval.localMm?.let { String.format(Locale.FRANCE, "%.2f mm", it) } ?: "inconnu"
-            Caption("Au repère · $amount · Grille 36 × 36 km")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Caption("mm/h")
-                listOf(0.5, 1.0, 3.0, 8.0).zip(listOf("<1", "1–3", "3–8", "≥8")).forEach { (rate, text) ->
-                    Box(Modifier.padding(start = 8.dp, end = 3.dp).size(10.dp)
-                        .background(Color(android.graphics.Color.parseColor(rainColor(rate,60)))))
-                    Caption(text)
+            Caption("Au repère · $amount · Prévision lissée sur 36 × 36 km")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Caption("0,1 mm/h")
+                val scale = remember {
+                    Brush.horizontalGradient(listOf(0.1, 0.4, 1.0, 3.0, 8.0, 15.0).map { Color(rainColor(it, 60)) })
                 }
+                Box(Modifier.weight(1f).height(9.dp).background(scale))
+                Caption("≥ 15 mm/h")
             }
             if (interval.amounts.any { it == null }) Caption("Gris · prévision manquante")
         }
@@ -221,21 +220,6 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
 
 fun historyStep(times: List<Long>): Long? = times.zipWithNext { a,b -> b-a }
     .distinct().singleOrNull()?.takeIf { it > 0 && it % 60 == 0L }?.div(60)
-
-private fun polygons(area: Area, interval: RainInterval): FeatureCollection {
-    val minutes = ((interval.end-interval.start)/60).toInt()
-    val cells = interval.amounts.mapIndexed { i, amount ->
-        val row = i / SIDE
-        val col = i % SIDE
-        fun point(dx: Double, dy: Double) = Point.fromLngLat(area.lon(col + dx), area.lat(row + dy))
-        val ring = listOf(point(-.5,-.5), point(-.5,.5), point(.5,.5), point(.5,-.5), point(-.5,-.5))
-        Feature.fromGeometry(Polygon.fromLngLats(listOf(ring))).apply {
-            addStringProperty("color",rainColor(amount, minutes))
-            addNumberProperty("opacity", if (amount == 0.0) 0.10 else 0.66)
-        }
-    }
-    return FeatureCollection.fromFeatures(cells)
-}
 
 // RainViewer Universal Blue, pluie de 15 à 55 dBZ par pas de 5.
 // Les échos neigeux ont leur propre palette, aussi affichée par l’option 1_1.
@@ -285,7 +269,8 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
             val base = TileSet("2.2.0", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
             m.setStyle(Style.Builder().fromJson("""{"version":8,"sources":{},"layers":[]}""")
                 .withSource(RasterSource("osm",base,256))
-                .withLayer(RasterLayer("streets","osm"))
+                .withLayer(RasterLayer("streets","osm").withProperties(
+                    PropertyFactory.rasterSaturation(-0.65f)))
                 .withSource(GeoJsonSource("place", Point.fromLngLat(place.lon,place.lat)))
                 .withLayer(CircleLayer("pin","place").withProperties(
                     PropertyFactory.circleRadius(7f), PropertyFactory.circleColor("#191826"),
@@ -302,16 +287,21 @@ private fun RainMap(place: Place, frame: Frame?, area: Area?, interval: RainInte
     LaunchedEffect(style, frame, interval) {
         val current = style ?: return@LaunchedEffect
         if (area != null && interval != null) {
-            val cells = polygons(area, interval)
-            val source = current.getSourceAs<GeoJsonSource>("forecast")
-            if (source != null) source.setGeoJson(cells)
+            val image = withContext(Dispatchers.Default) {
+                Bitmap.createBitmap(interval.pixels(), IMAGE_SIDE, IMAGE_SIDE, Bitmap.Config.ARGB_8888)
+            }
+            val source = current.getSourceAs<ImageSource>("forecast")
+            if (source != null) source.setImage(image)
             else {
-                current.addSource(GeoJsonSource("forecast", cells))
-                current.addLayerBelow(FillLayer("precipitation","forecast").withProperties(
-                    PropertyFactory.fillColor(Expression.toColor(Expression.get("color"))),
-                    PropertyFactory.fillOpacity(Expression.get("opacity")),
-                    PropertyFactory.fillOutlineColor("rgba(70,62,107,0.28)")
-                ),"pin")
+                val north = area.lat(-0.5)
+                val south = area.lat(SIDE - 0.5)
+                val west = area.lon(-0.5)
+                val east = area.lon(SIDE - 0.5)
+                val bounds = LatLngQuad(LatLng(north, west), LatLng(north, east),
+                    LatLng(south, east), LatLng(south, west))
+                current.addSource(ImageSource("forecast", bounds, image))
+                current.addLayerBelow(RasterLayer("precipitation","forecast").withProperties(
+                    PropertyFactory.rasterFadeDuration(0f)), "pin")
             }
             return@LaunchedEffect
         }

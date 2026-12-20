@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -46,10 +47,13 @@ class AppTest {
         start()
         ui.waitUntil(5000) { ui.onAllNodesWithText("Coupe-vent").fetchSemanticsNodes().isNotEmpty() }
         val picker = ui.onNodeWithTag("departures")
+        fun focus() = ui.onNodeWithTag("departureFocus").fetchSemanticsNode().boundsInRoot
+        val fixed = focus()
         fun checkCenter() {
             ui.waitForIdle()
             val active = ui.onNode(isSelected()).fetchSemanticsNode().boundsInRoot.center.x
-            Assert.assertEquals(picker.fetchSemanticsNode().boundsInRoot.center.x, active, 2f)
+            Assert.assertEquals(fixed.center.x, active, 2f)
+            Assert.assertEquals(fixed.center.x, focus().center.x, 0f)
         }
         checkCenter()
         ui.onNodeWithText("85 %").performClick()
@@ -59,7 +63,16 @@ class AppTest {
         ui.onNodeWithText("Léger").performClick()
         ui.onNodeWithText("Appliquer").performClick()
         ui.onNodeWithText("Froid").assertExists()
-        picker.performTouchInput { swipeLeft() }
+        picker.performTouchInput {
+            down(center)
+            moveBy(Offset(-fixed.width * 0.45f, 0f))
+        }
+        Assert.assertEquals(fixed, focus())
+        picker.performTouchInput {
+            moveBy(Offset(-fixed.width * 0.65f, 0f))
+        }
+        Assert.assertEquals(fixed, focus())
+        picker.performTouchInput { up() }
         checkCenter()
         ui.onNodeWithText("Imperméable").assertDoesNotExist()
         picker.performScrollToIndex(23)

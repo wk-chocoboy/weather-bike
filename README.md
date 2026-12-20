@@ -1,4 +1,4 @@
-# Bike Weather · Android 0.1.2
+# Bike Weather · Android 0.1.3
 
 **Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
 
@@ -6,11 +6,11 @@
 
 Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
-- **Aujourd’hui** — balayer les heures ou toucher un créneau. La sélection se cale au centre et actualise la tenue. Vérifier la première et la dernière heure ainsi que le retour de la carte.
+- **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
 - **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Le bouton « Pas » alterne entre 15 min, 30 min et 1 h sans appel réseau. La carte montre la date, l’intervalle local, le numéro d’image et le cumul au repère. « Début » revient au quart d’heure en cours.
 - **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. Le pas est mesuré entre les images. Il est indiqué comme variable en cas de trou dans la série. La lecture se suspend quand on sort de l’écran.
 
-**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les cumuls de précipitations à 81 points espacés de 4 km, autour du lieu choisi. La grille de 36 km de côté reste centrée sur ce lieu même si on déplace la carte. La résolution du modèle peut être plus grossière et les valeurs au quart d’heure interpolées. Le gris indique des données manquantes. Hors grille, aucune prévision affichée. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets. La couleur exprime une intensité moyenne en mm/h. Aucune extrapolation des images radar.
+**Carte prévisionnelle** — [Open-Meteo](https://open-meteo.com/en/docs) fournit les cumuls de précipitations à 81 points espacés de 4 km, autour du lieu choisi. La carte de 36 km de côté reste centrée sur ce lieu. Un lissage radial local colore la carte avec un fondu sur les 2 km du bord. Le cumul au repère conserve sa valeur brute. Le lissage ne donne aucune précision supplémentaire. La résolution du modèle peut être plus grossière et les valeurs au quart d’heure interpolées. Le gris indique des données manquantes. Hors de cette zone, aucune prévision affichée. Les 96 intervalles commencent au dernier quart d’heure entamé. Les pas de 30 et 60 min additionnent respectivement 2 et 4 cumuls complets. La couleur exprime une intensité moyenne en mm/h. Aucune extrapolation des images radar.
 
 ### Compiler et contrôler
 
@@ -104,13 +104,13 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 
 À usage personnel, objectif de 0 $ récurrent sous réserve du radar. À 100 et 1 000, météo à 0 $ si non commerciale et sous tous les plafonds, pics inclus. Dès diffusion, radar et capacité du fond à renégocier ou revérifier. À 10 000, l’hypothèse dépasse même le forfait météo 1 M, étudier 5 M. Montants Stripe non vérifiés. Six images multiplient par six les tuiles radar. À titre d’hypothèse, 50 ko par PNG radar et 30 ko par tuile de fond donnent 660 ko par vue fixe et 2,16 Mo pour six images hors manifeste. Mesurer avant d’activer l’animation.
 
-**Contrôles du 20 décembre 2026** — compilation de l’APK et des deux tests instrumentés, 15 tests JVM réussis sur données de test, Android Lint sans erreur, un conseil de style sur la conversion de couleur, signature APK vérifiée. Version 0.1.1 essayée sur téléphone par le propriétaire. Version 0.1.2 non exécutée sur appareil. Pas d’émulateur ni de Platform-Tools dans ce cloud. Les tests instrumentés couvrent la recherche sans permission et le départ sur données locales.
+**Contrôles 0.1.3** — 17 tests JVM réussis, Android Lint sans alerte, ZIP vérifié et signature identique à la 0.1.2. Les deux tests instrumentés sont compilés, dont le contrôle du cadre pendant le geste et du centrage après relâchement. Pas d’émulateur ni de téléphone dans ce cloud pour les exécuter. Vérifier le geste lent et la carte animée sur le téléphone de test.
 
 **Accès du cloud confirmé le 20 décembre 2026 à 20 h 48 UTC.** Cinq tests en direct réussis depuis la JVM. Recherche de Bezons, Marseille et Montréal, fuseaux locaux, valeurs actuelles, unités, décalage des cumuls et probabilités de pluie et 24 conseils par ville. Une tuile OpenStreetMap et 13 images RainViewer distinctes de 512 px reçues pour Bezons, de 19 h 40 à 21 h 40 heure de Paris. Dernière image vieille de huit minutes lors de l’essai. Raccord entre les deux tuiles radar adjacentes vérifié séparément sur fond OSM hors Android. Aucun résultat de ces tests ne garantit le rendu MapLibre sur téléphone.
 
-**Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés.
+**Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés. Avec le rendu 0.1.3, les mêmes données produisent 61 images transparentes et 35 images avec pluie, contrôlées hors Android.
 
-Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 15 tests unitaires restent indépendants des services externes.
+Pour refaire ces essais ponctuellement, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest'`. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 17 tests unitaires restent indépendants des services externes.
 
 - Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
 - Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`
