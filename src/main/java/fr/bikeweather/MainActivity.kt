@@ -1,0 +1,317 @@
+package fr.bikeweather
+
+import android.Manifest
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+val Ink = Color(0xff191826)
+val Purple = Color(0xff6041bc)
+val Muted = Color(0xff606276)
+val Lavender = Color(0xfff1eeff)
+private val pill = RoundedCornerShape(28.dp)
+
+class MainActivity : ComponentActivity() {
+    private val weather by viewModels<WeatherModel>()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = Purple, surface = Color.White,
+                background = Color.White, onSurface = Ink, onBackground = Ink)) {
+                Surface(Modifier.fillMaxSize()) { App(weather) }
+            }
+        }
+    }
+}
+
+@Composable
+fun Caption(value: String, modifier: Modifier = Modifier) {
+    Text(value, modifier, fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
+}
+
+@Composable
+internal fun App(model: WeatherModel) {
+    var radar by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
+    val place = model.place
+    val forecast = model.forecast
+    var chosen by rememberSaveable(place) { mutableLongStateOf(0) }
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) model.locate() else model.message = "Localisation refusée. Recherche une ville."
+    }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        onPauseOrDispose { resumed = false; model.stopLocation() }
+    }
+    LaunchedEffect(resumed) {
+        if (resumed) {
+            if (!model.loading) model.load()
+            while (true) {
+                delay(60000)
+                val age = now() - model.updated
+                val hourChanged = model.forecast?.hours?.firstOrNull()?.let { now()-it.time >= 3600 } == true
+                val expired = age > 21600 && model.forecast != null
+                if (!model.loading && (hourChanged || expired || age >= 1800 && model.message.isEmpty())) {
+                    model.load()
+                }
+            }
+        }
+    }
+    if (settings) Settings(model.ride, { settings = false }) { model.settings(it); settings = false }
+    if (search || place == null) {
+        CitySearch(model.message, model.place != null, { search = false }, {
+            search = false
+            location.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }) { model.stopLocation(); chosen = 0; model.select(it); search = false }
+        return
+    }
+    BackHandler(radar) { radar = false }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().widthIn(max = 600.dp).padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable { search = true }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.pin), "Changer de ville", Modifier.size(23.dp), tint = Purple)
+                Column {
+                    Text(place.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Caption(when {
+                        radar -> "Observations radar"
+                        model.loading -> "Actualisation…"
+                        forecast == null -> "Choisir un lieu"
+                        else -> "Reçu le " + time(model.updated, forecast.zone, "dd/MM à HH:mm")
+                    })
+                }
+            }
+            if (!radar) IconButton(onClick = { model.load(true) }, enabled = !model.loading) {
+                Text("↻", fontSize = 26.sp)
+            }
+            IconButton(onClick = { settings = true }) {
+                Icon(painterResource(R.drawable.sliders), "Réglages du trajet", Modifier.size(23.dp))
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (radar) Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed)
+            else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
+                if (forecast != null) {
+                    Today(forecast, chosen, model.ride, { chosen = it }, { radar = true })
+                } else if (!model.loading) {
+                    Button(onClick = { model.load(true) }) { Text("Réessayer") }
+                    TextButton(onClick = { search = true }) { Text("Changer de ville") }
+                }
+            }
+        }
+        HorizontalDivider()
+        Row(Modifier.padding(vertical = 7.dp)) {
+            listOf("Aujourd’hui" to R.drawable.bike, "Radar" to R.drawable.rad).forEachIndexed { index, item ->
+                val selected = radar == (index == 1)
+                Button({ radar = index == 1 }, Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) Ink else Color.White,
+                        contentColor = if (selected) Color.White else Muted)) {
+                    Icon(painterResource(item.second), null, Modifier.size(23.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(item.first)
+                }
+            }
+        }
+    }
+}
+
+fun time(epoch: Long, zone: ZoneId, format: String = "HH:mm"): String =
+    Instant.ofEpochSecond(epoch).atZone(zone).format(DateTimeFormatter.ofPattern(format))
+
+private fun Hour.icon(): Int = when {
+    precipitation -> R.drawable.wet
+    code == null || code >= 2 -> R.drawable.cloud
+    daylight == true -> R.drawable.sun
+    daylight == false -> R.drawable.moon
+    else -> R.drawable.cloud
+}
+
+@Composable
+private fun Today(f: Forecast, chosen: Long, ride: Ride, choose: (Long) -> Unit, openRadar: () -> Unit) {
+    val h = f.hours.find { it.time == chosen } ?: f.hours.first()
+    val zone = f.zone
+    val advice = recommend(h, ride)
+    val image = when (h.icon()) {
+        R.drawable.wet -> R.drawable.ride_wet
+        R.drawable.cloud -> R.drawable.ride_cloud
+        R.drawable.moon -> R.drawable.ride_cloud
+        else -> R.drawable.ride_dry
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(h.icon()), null, Modifier.size(22.dp))
+                Text(h.description, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 46.sp, fontWeight = FontWeight.Bold)
+            Caption("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "inconnu"))
+        }
+        Image(painterResource(image), null, Modifier.weight(1.35f).aspectRatio(1.21f))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(if (h == f.hours.first()) "Maintenant" else time(h.time, zone, "dd/MM · HH:mm z"), color = Purple)
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        itemsIndexed(f.hours, key = { _, item -> item.time }) { index, item ->
+            val selected = h.time == item.time
+            Column(Modifier.clip(pill).background(if (selected) Ink else Color.White)
+                .clickable { choose(if (index == 0) 0 else item.time) }.widthIn(min = 57.dp)
+                .padding(vertical = 9.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val color = if (selected) Color.White else Ink
+                Text(time(item.time, zone, "HH'h'mm"), fontSize = 12.sp, color = color)
+                Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
+                Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
+                Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
+                    color = if (selected) Color(0xffb4d9ff) else Color(0xff28599f))
+            }
+        }
+    }
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Ma tenue à vélo", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Caption("${ride.speed} km/h · ${ride.effort.title}")
+    }
+    if (advice == null) Text("Température manquante, tenue indisponible.")
+    else {
+        Column {
+            Text(advice.comfort, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Purple)
+            Caption(advice.air)
+        }
+        Row(Modifier.fillMaxWidth()) {
+            val top = when {
+                advice.waterproof -> R.drawable.coat_wet
+                advice.top == "Maillot léger" -> R.drawable.shirt
+                else -> R.drawable.coat_dry
+            }
+            listOfNotNull(top to advice.top, (if (advice.legs == "Short") R.drawable.shorts else R.drawable.pants) to advice.legs,
+                advice.hands?.let { R.drawable.gloves to it }).forEach { (id, name) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(id), null, Modifier.height(60.dp))
+                    Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Text(advice.reason, fontSize = 14.sp, lineHeight = 20.sp)
+    }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
+        .clickable(onClick = openRadar).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(R.drawable.wet), null, Modifier.size(26.dp))
+        Column(Modifier.weight(1f)) {
+            val risk = h.risk?.let { "$it %" } ?: "inconnue"
+            Text("Pluie · $risk · ${time(h.time, zone)}–${time(h.time+3600,zone)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir le radar actuel")
+        }
+        Text("›", fontSize = 26.sp)
+    }
+    val dir = h.direction?.let { "N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO".split(" ")[(it/22.5).roundToInt()%16] }.orEmpty()
+    Caption("Vent $dir ${h.wind ?: "—"} km/h · Rafales ${h.gust ?: "—"} km/h · Humidité ${h.humidity ?: "—"} %")
+    Caption("Heures locales · ${zone.id}. Conseils indicatifs selon le vent, la pluie et l’effort.")
+    val uri = LocalUriHandler.current
+    TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text("Météo adaptée d’Open-Meteo · CC BY 4.0") }
+}
+
+@Composable
+private fun Settings(ride: Ride, dismiss: () -> Unit, save: (Ride) -> Unit) {
+    var value by remember { mutableStateOf(ride) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Mon trajet") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Vitesse moyenne · ${value.speed} km/h")
+            Slider(value.speed.toFloat(), { value = value.copy(speed = it.roundToInt()) },
+                valueRange = 10f..35f, steps = 24)
+            Text("Effort")
+            Effort.entries.forEach { effort ->
+                Row(Modifier.fillMaxWidth().clickable { value = value.copy(effort = effort) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(value.effort == effort, { value = value.copy(effort = effort) })
+                    Text(effort.title)
+                }
+            }
+            Caption("Sur un vélo électrique, estime ton effort avec assistance.")
+        }
+    }, confirmButton = { Button({ save(value) }) { Text("Appliquer") } },
+        dismissButton = { TextButton(dismiss) { Text("Annuler") } })
+}
+
+@Composable
+private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
+                       locate: () -> Unit, choose: (Place) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var results by remember { mutableStateOf(emptyList<Place>()) }
+    var busy by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val uri = LocalUriHandler.current
+    fun search() {
+        if (busy || query.trim().length < 2) return
+        val term = query
+        busy = true
+        feedback = ""
+        results = emptyList()
+        scope.launch {
+            try {
+                results = withContext(Dispatchers.IO) { cities(term) }
+                if (results.isEmpty()) feedback = "Aucune ville trouvée."
+            } catch (e: Exception) { feedback = networkError(e) }
+            finally { busy = false }
+        }
+    }
+    BackHandler(canClose) { close() }
+    Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (canClose) TextButton(close) { Text("‹ Retour") }
+        Image(painterResource(R.drawable.ride_dry), null, Modifier.fillMaxWidth().height(150.dp))
+        Text("D’où pars-tu ?", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
+            Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Ville") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() }))
+        Button(::search, Modifier.fillMaxWidth(), enabled = !busy && query.trim().length >= 2) {
+            Text(if (busy) "Recherche…" else "Rechercher")
+        }
+        if (feedback.isNotBlank()) Text(feedback)
+        results.forEach { city ->
+            TextButton({ choose(city) }, Modifier.fillMaxWidth()) { Text(city.name) }
+        }
+        OutlinedButton(locate, Modifier.fillMaxWidth()) { Text("Utiliser ma position approximative") }
+        if (message.isNotBlank()) Text(message)
+        Caption("Le dernier lieu reste sur cet appareil. Open-Meteo reçoit la recherche et les coordonnées pour la météo. Ouvrir le radar transmet la zone visible aux fournisseurs de cartes. Aucun suivi en arrière-plan.")
+        TextButton({ uri.openUri("https://www.geonames.org/") }) { Text("Villes · GeoNames via Open-Meteo") }
+    }
+}

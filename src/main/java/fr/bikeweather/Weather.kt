@@ -1,0 +1,74 @@
+package fr.bikeweather
+
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URL
+import java.net.URLEncoder
+import java.time.ZoneId
+import javax.net.ssl.HttpsURLConnection
+
+data class Place(val name: String, val lat: Double, val lon: Double)
+data class Forecast(val zone: ZoneId, val hours: List<Hour>)
+class Unavailable(val status: Int) : IOException()
+
+fun fetch(url: String): String {
+    val connection = URL(url).openConnection() as HttpsURLConnection
+    return try {
+        connection.connectTimeout = 8000
+        connection.readTimeout = 12000
+        connection.instanceFollowRedirects = false
+        connection.setRequestProperty("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)")
+        if (connection.responseCode != 200) throw Unavailable(connection.responseCode)
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally { connection.disconnect() }
+}
+
+fun cities(query: String): List<Place> {
+    val name = URLEncoder.encode(query.trim(), "UTF-8")
+    val data = JSONObject(fetch("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=fr&count=8"))
+    val results = data.optJSONArray("results") ?: return emptyList()
+    return List(results.length()) {
+        val city = results.getJSONObject(it)
+        val label = listOf("name", "admin1", "country").map { key -> city.optString(key) }
+            .filter { s -> s.isNotBlank() }.distinct().joinToString(", ")
+        Place(label, city.getDouble("latitude"), city.getDouble("longitude"))
+    }
+}
+
+private const val fields = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
+    "wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day"
+
+fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
+    "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
+    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=26&past_hours=1"
+
+private fun Any?.number() = (this as? Number)?.toDouble()?.takeIf { it.isFinite() }
+
+fun parseForecast(raw: String, now: Long): Forecast {
+    val json = JSONObject(raw)
+    val zone = ZoneId.of(json.getString("timezone"))
+    val data = json.getJSONObject("hourly")
+    val stamps = data.getJSONArray("time")
+    val current = json.optJSONObject("current")?.takeIf { now - it.optLong("time") in 0..1800 }
+    val start = (0 until stamps.length()).lastOrNull { now - stamps.getLong(it) in 0..3599 }
+        ?: throw IOException("Période expirée")
+    fun hourly(key: String, index: Int) = data.optJSONArray(key)?.opt(index).number()
+    val hours = (start until minOf(start + 24, stamps.length())).map { i ->
+        val time = stamps.getLong(i)
+        require(time == stamps.getLong(start) + (i-start)*3600L)
+        val actual = current.takeIf { i == start }
+        fun field(key: String) = actual?.opt(key).number() ?: hourly(key, i)
+        // Les cumuls, probabilités et maxima horaires décrivent l'intervalle qui se termine à l'heure indiquée.
+        val next = i + 1
+        val valid = stamps.optLong(next) == time + 3600
+        fun after(key: String) = if (valid) hourly(key, next) else null
+        Hour(time, field("temperature_2m"), field("apparent_temperature"),
+            field("relative_humidity_2m")?.toInt(), field("wind_speed_10m")?.toInt(),
+            field("wind_direction_10m")?.toInt(), after("wind_gusts_10m")?.toInt(),
+            after("precipitation_probability")?.toInt()?.takeIf { it in 0..100 },
+            after("precipitation"), (actual?.opt("weather_code").number() ?: after("weather_code"))?.toInt(),
+            (actual?.opt("precipitation").number() ?: 0.0) > 0, field("is_day")?.let { it == 1.0 })
+    }
+    require(hours.any { it.temp != null })
+    return Forecast(zone, hours)
+}

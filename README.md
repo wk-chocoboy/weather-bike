@@ -1,16 +1,30 @@
-# Bike Weather · cadrage du 20 décembre 2026
+# Bike Weather · Android 0.1.0
 
-**Phase 2 · conception.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
+**Phase 3 · première version Android personnelle.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
+
+### Installation et essai
+
+Sur Android 8 ou plus récent, ouvrir l’APK de débogage depuis le téléphone. Si Android demande l’autorisation d’installer depuis cette source, la limiter à cette installation. Choisir une ville ou autoriser une position approximative ponctuelle. Tester 8 h et 18 h si disponibles, les réglages, puis Radar → Lire. Aucun compte ni clé nécessaire pour cet essai personnel. Les données de la maquette ne sont jamais injectées dans l’APK.
+
+Les appels directs sont expérimentaux. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache privé conserve le dernier lieu et sa réponse, actualisée après 30 min au premier plan. Si le réseau échoue, elle reste consultable avec avertissement pendant 6 h au maximum. Le radar demande le manifeste RainViewer et les tuiles de la zone affichée aux fournisseurs. Il lit au plus 13 observations des trois dernières heures, aux dates fournies. Pas de données futures extrapolées. Une zone vide ne garantit pas l’absence de pluie.
+
+### Compiler et contrôler
+
+JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Depuis la racine du dépôt, exécuter
+
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest
+```
+
+L’APK est dans `build/outputs/apk/debug/BikeWeather-debug.apk`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
 
 ### Essayer la [maquette interactive](maquette.html)
 
 Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 18 h, consulter le radar puis revenir et changer la vitesse ou l’effort en haut à droite. Les données, les seuils et la carte sont fictifs. Aucun appel réseau. La sélection de ville reste à développer.
 
-**Nouvelle direction demandée** — interface minimaliste claire et carte animée. La vidéo de référence montre un fond stable, des précipitations qui évoluent et une barre de lecture. La maquette propose une boucle de 13 images simulées sur deux heures, de 05 h 55 à 07 h 55. Ce pas de dix minutes illustre l’interaction. En production, utiliser les dates et intervalles effectivement disponibles, ne lire que les observations reçues et signaler les lacunes. Ne pas extrapoler une prévision. Suspendre la lecture hors écran.
+**Direction validée** — interface minimaliste claire et carte animée. La vidéo de référence montre un fond stable, des précipitations qui évoluent et une barre de lecture. La maquette propose une boucle de 13 images simulées sur deux heures, de 05 h 55 à 07 h 55. Ce pas de dix minutes illustre l’interaction. En production, utiliser les dates et intervalles effectivement disponibles, ne lire que les observations reçues et signaler les lacunes. Ne pas extrapoler une prévision. Suspendre la lecture hors écran.
 
 **Vérifié dans Chromium** — sélection des 24 créneaux, imperméable à 18 h, conservation du départ en revenant du radar, modification des réglages et largeur de page à 320, 360 et 412 px. Le test du radar couvre les 13 images en ordre, le retour en boucle, la pause, les trois vitesses, le curseur, la dernière image, le zoom, le déplacement, le recentrage et l’arrêt en changeant d’onglet. Les essais ne couvrent ni l’APK ni les fournisseurs réels.
-
-**À valider avant la phase 3** — hiérarchie visuelle, Kotlin/Compose et essais d’intégration avec Open-Meteo, RainViewer personnel et fond OSM via MapLibre. Le choix final du radar dépend des droits et d’un essai réel. Les critères Android incluent aussi la conservation du dernier lieu, le refus de localisation, les changements de jour et d’heure, la distinction observation/prévision et le signalement des données trop anciennes.
 
 ## La décision à faciliter
 
@@ -82,8 +96,12 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 
 À usage personnel, objectif de 0 $ récurrent sous réserve du radar. À 100 et 1 000, météo à 0 $ si non commerciale et sous tous les plafonds, pics inclus. Dès diffusion, radar et capacité du fond à renégocier ou revérifier. À 10 000, l’hypothèse dépasse même le forfait météo 1 M, étudier 5 M. Montants Stripe non vérifiés. Six images multiplient par six les tuiles radar. À titre d’hypothèse, 50 ko par PNG radar et 30 ko par tuile de fond donnent 660 ko par vue fixe et 2,16 Mo pour six images hors manifeste. Mesurer avant d’activer l’animation.
 
-**Tests effectués** — Git, écriture, commandes, installation temporaire du SDK Python Open-Meteo et présence de neuf familles de variables, six calculs de vent (face, travers, arrière, calme, compensation, dépassement). Métadonnées Gradle, Maven Central et catalogue SDK Google accessibles. Java 21 présent, aucun javac, Gradle, SDK Android ou émulateur détecté, pas de /dev/kvm. Aucune compilation Android, aucun APK ni essai sur téléphone. Aucune installation demandée sur le poste utilisateur.
+**Contrôles du 20 décembre 2026** — compilation de l’APK et des deux tests instrumentés, 11 tests JVM réussis sur données de test, Android Lint sans problème signalé, signature APK vérifiée. Aucune exécution sur appareil. Pas d’émulateur ni de Platform-Tools dans ce cloud. Les tests instrumentés couvrent la recherche sans permission et le départ sur données locales.
 
-**Blocage réseau du cloud** — tunnel HTTP 403 pour météo (Bezons et Marseille), recherche et manifeste radar. Aucune réponse métier ni latence vérifiée. Pour reprendre, autoriser dans le cloud api.open-meteo.com, geocoding-api.open-meteo.com, www.rainviewer.com, api.rainviewer.com, le domaine de tuiles confirmé par le manifeste et tile.openstreetmap.org. Refaire les essais de fraîcheur, unités, décalage horaire, champs absents, images et animation. Les sites directs de documentation Android, NWS et PubMed étaient aussi filtrés.
+**Accès du cloud** — le proxy renvoie HTTP 403 avant les réponses des services. Dans les paramètres de l’environnement Codex de weather-bike, conserver le réseau restreint et les gestionnaires de paquets. Vérifier les six domaines du brouillon, enregistrer puis publier l’environnement. Cette opération est indépendante de Google Play.
 
-**Suite sous validation** — 2. Appliquer le brouillon réseau du cloud puis vérifier le manifeste, les tuiles, les licences et la chaîne Android. Les métadonnées de Compose, Gradle Android et MapLibre sont accessibles. Les appels météo et radar sont toujours bloqués par le proxy au dernier essai. 3. Météo, ville, confort et tenue avec tests des seuils, rafales, pluie, chaleur et pannes. 4. Carte, horaires, accessibilité et tests d’intégration. 5. APK de test, notices et contrôle sur smartphone. Les itérations visuelles et la mise au point de la carte sont les principaux risques de consommation de tokens. Une seule piste à la fois, enveloppe indicative de 60 $ sur 250 $ mensuels globaux. Coût réel non accessible. Aucune dépense, infrastructure, création de compte ou publication sans accord.
+- Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
+- Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`
+- Fond de carte — `tile.openstreetmap.org`
+
+**Suite** — vérifier la recherche, la fraîcheur, le fuseau, les unités et les réponses incomplètes sur données réelles. Confirmer l’hôte et le format du radar, la couverture, la légende, la fluidité et le respect des conditions d’utilisation. Tester les permissions, le mode avion et le retour depuis l’arrière-plan sur Android. Les fournisseurs sont à confirmer avant intégration définitive et toute commercialisation. Budget indicatif OpenAI de 60 $ sur 250 $ mensuels globaux, consommation inaccessible.
