@@ -4,9 +4,11 @@
 
 ### Essayer la [maquette interactive](maquette.html)
 
-Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 18 h, consulter le radar puis revenir et changer la vitesse ou l’effort en haut à droite. Les données, les seuils et la carte sont illustratifs. Aucun appel réseau. La sélection de ville et les gestes cartographiques restent à développer.
+Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 18 h, consulter le radar puis revenir et changer la vitesse ou l’effort en haut à droite. Les données, les seuils et la carte sont fictifs. Aucun appel réseau. La sélection de ville reste à développer.
 
-**Vérifié dans Chromium** — sélection des 24 créneaux, imperméable à 18 h, conservation du départ en revenant du radar, modification des réglages et absence de débordement horizontal de la page à 320, 360 et 412 px. Les essais ne couvrent ni l’APK ni les fournisseurs réels.
+**Nouvelle direction demandée** — interface minimaliste claire et carte animée. La vidéo de référence montre un fond stable, des précipitations qui évoluent et une barre de lecture. La maquette propose une boucle de 13 images simulées sur deux heures, de 05 h 55 à 07 h 55. Ce pas de dix minutes illustre l’interaction. En production, utiliser les dates et intervalles effectivement disponibles, ne lire que les observations reçues et signaler les lacunes. Ne pas extrapoler une prévision. Suspendre la lecture hors écran.
+
+**Vérifié dans Chromium** — sélection des 24 créneaux, imperméable à 18 h, conservation du départ en revenant du radar, modification des réglages et largeur de page à 320, 360 et 412 px. Le test du radar couvre les 13 images en ordre, le retour en boucle, la pause, les trois vitesses, le curseur, la dernière image, le zoom, le déplacement, le recentrage et l’arrêt en changeant d’onglet. Les essais ne couvrent ni l’APK ni les fournisseurs réels.
 
 **À valider avant la phase 3** — hiérarchie visuelle, Kotlin/Compose et essais d’intégration avec Open-Meteo, RainViewer personnel et fond OSM via MapLibre. Le choix final du radar dépend des droits et d’un essai réel. Les critères Android incluent aussi la conservation du dernier lieu, le refus de localisation, les changements de jour et d’heure, la distinction observation/prévision et le signalement des données trop anciennes.
 
@@ -14,7 +16,7 @@ Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 1
 
 Avant de partir au travail, de rentrer ou de sortir à vélo, savoir **quoi porter maintenant et quoi emporter**. La météo explique les choix. La carte permet de situer la pluie autour de la ville. Première cible proposée — trajets quotidiens en France métropolitaine, vélo classique ou électrique, français, unités métriques, usage personnel sans publicité.
 
-Le cahier des charges impose trois piliers, la confidentialité et des règles locales explicables. Le schéma fourni s’y prête. Il manque le fournisseur du fond de carte, distinct des images radar. La maquette sombre donne une bonne place aux vêtements et au ressenti. Je conserverais les teintes bleu nuit et menthe et les illustrations légendées. Je remonterais la pluie et l’heure de départ, agrandirais les petits libellés, afficherais l’âge des données et éviterais le « 3 °C » sans hypothèses vérifiables. Une flèche de direction du vent doit préciser sa provenance.
+Le cahier des charges impose trois piliers, la confidentialité et des règles locales explicables. Le schéma fourni s’y prête. Il manque le fournisseur du fond de carte, distinct des images radar. La version claire donne la priorité aux informations de départ et à la tenue avec une illustration originale de cycliste, des pictogrammes légendés et des séparateurs fins. Une flèche de direction du vent doit préciser sa provenance.
 
 ## Complément de cadrage · archives XD et UAT
 
@@ -38,7 +40,7 @@ Sur 19 descriptions, 8 portent « No » et 11 ont un statut vide. Aucune validat
 ## MVP validé et détails proposés
 
 - **Aujourd’hui** — ville et actualisation, « Maintenant » ou départ choisi sur 24 h glissantes, tenue illustrée, protection à emporter et raison courte. Température de l’air, ressenti météo, confort à vélo, pluie en % et mm avec intervalle. Vent, rafales, humidité et détails accessibles en dépliant. Changer d’heure recalcule tout localement et distingue clairement le futur du présent.
-- **Radar** — fond interactif, repère, déplacement, zoom, recentrage, dernière observation datée et légende vérifiée. Afficher l’observation récente même si le départ sélectionné est futur, avec mention explicite. Lecture/pause de quelques images passées en priorité suivante si licence et performances le permettent. Pas de prévision déduite du déplacement des images.
+- **Radar** — fond interactif, repère, déplacement, zoom, recentrage, dernière observation datée et légende vérifiée. Afficher l’observation récente même si le départ sélectionné est futur, avec mention explicite. Lecture animée demandée dès le MVP, avec pause, curseur, vitesse et retour à la dernière image. Vérifier licence et performances avant intégration. Pas de prévision déduite du déplacement des images.
 - **Localisation** — recherche de ville sur validation, désambiguïsation, dernier lieu mémorisé. Position approximative sur demande au premier plan uniquement. Si refus, recherche toujours accessible. Aucun géocodage inverse indispensable.
 - **Ensuite** — essayer 48–60 h si le besoin dépasse le retour du soir, puis favoris et vue journalière si demandés. Dix jours sont possibles chez certains modèles, peu utiles pour choisir une veste. Reporter l’air (indice européen CAMS, date et source visibles, maille régionale). Écarter du MVP comptes, publicité, suivi de trajet, serveur, IA à l’usage, avatars et profil physiologique.
 

@@ -4,57 +4,149 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bike Weather · Maquette interactive</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#07101d;color:#f5fbff;font:15px/1.35 system-ui,sans-serif;--mint:#73f2cf;--soft:#bad0e0;--blue:#8ed6ff}
-main,nav{width:min(100%,460px);margin:auto;background:#0d1929}main{min-height:100dvh;padding:14px 16px 98px}button,select{background:none;color:inherit;border:0;font:inherit;cursor:pointer;padding:0;min-height:46px}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffc760;outline-offset:-2px}svg{display:block}button svg,header svg,h2 svg,small svg{width:21px;height:21px;flex-shrink:0}header,.row,button,h2,small,nav{display:flex;align-items:center;gap:8px}header,.row{justify-content:space-between}header b{font-size:18px;letter-spacing:-.4px}header>svg{color:var(--mint);width:29px;height:29px}header button{justify-content:center;width:46px;background:#1a2c41;border-radius:50%}header span{margin-left:auto;color:var(--soft);font-size:11px;letter-spacing:.6px}
-small,.soft{color:var(--soft);font-size:13px}small{gap:4px}small svg{width:16px;height:16px}h1,h2,p{margin:0}h2{font-size:17px;letter-spacing:-.3px}h2 svg,.mint{color:var(--mint)}h1{font-size:24px;letter-spacing:-.8px}
-.location{margin:12px 0}.location small{font-size:12px}.location b{font-size:15px}
-.hero{background:linear-gradient(115deg,#203f60,#245472);border-radius:23px;position:relative;overflow:hidden;padding:15px 16px}.hero>svg{position:absolute;right:0;bottom:0;width:58%;height:100%;pointer-events:none}.hero>div{position:relative}.hero strong{font-size:49px;letter-spacing:-2px;line-height:1.13}.hero small{color:#dcf2ff}.hero b{font-weight:550;font-size:14px}
-section{margin-top:16px}.rail{display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#36546c transparent;margin:9px -16px 0;padding:0 16px 4px;scroll-snap-type:x proximity;scroll-padding:16px}.rail button{scroll-snap-align:start;flex:0 0 62px;background:#192a3f;border:1px solid transparent;border-radius:16px;flex-direction:column;gap:4px;padding:8px 0;font-size:13px}.rail button[aria-pressed=true]{background:#173e40;color:var(--mint);border-color:var(--mint)}.rail svg{width:24px;height:24px}.rail b{font-size:16px}.rail span{color:var(--blue);font-size:12px}.rail em{font-size:10px;font-style:normal}.rail button:has(em){justify-content:center}
-.card{background:#153635;border:1px solid #27504b;border-radius:21px;padding:15px}.card small{color:#c1dfd9}.gear{display:grid;grid-template-columns:repeat(3,1fr);margin:14px -6px;font-size:13px;text-align:center;gap:4px}.gear svg{height:74px;width:100%;margin-bottom:6px}.gear b{font-weight:550}.card p{border-top:1px solid #31534f;padding-top:11px;font-size:14px;color:#dcf8ef}.card h1{margin-top:9px;color:var(--mint)}
-.rain{display:flex;align-items:center;text-align:left;background:#192d46;border-radius:18px;padding:14px;width:100%;margin-top:12px;gap:11px}.rain>svg{color:var(--blue);width:26px;height:26px}.rain small{margin-top:3px}.rain strong{margin-left:auto;font-size:22px;color:var(--blue)}
-details{margin-top:12px;color:var(--soft);font-size:14px}summary{cursor:pointer;padding:12px 2px;color:white}details p{margin:6px 0}
-nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid #24384c;background:#101e30;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}nav button{flex:1;flex-direction:column;gap:4px;font-size:13px;color:var(--soft);padding:3px}nav button[aria-pressed=true]{color:var(--mint);font-weight:650}nav svg{width:24px;height:24px}
-dialog{background:#182c40;color:white;border:1px solid #34516a;border-radius:22px;width:min(92%,400px);padding:22px}dialog::backdrop{background:#030912ba}dialog label{display:block;margin:20px 0}input,select{width:100%;accent-color:var(--mint);margin:10px 0}select{background:#102135;padding:10px;border-radius:12px}.apply{background:var(--mint);color:#082e2a;width:100%;justify-content:center;border-radius:14px;font-weight:bold}
-#radar p{margin:10px 0;color:var(--soft)}.map{border-radius:22px;overflow:hidden;background:#1c3143;position:relative;margin:15px 0}.map>svg{width:100%}.legend{display:flex;align-items:center;gap:6px;font-size:13px}.legend i{width:17px;height:12px;border-radius:4px}.notice{font-size:13px;border-left:3px solid var(--blue);padding-left:12px}
-[hidden]{display:none!important}@media(max-width:365px){main{padding-inline:11px}.rail{margin-inline:-11px;padding-inline:11px}header b{font-size:16px}.location small{font-size:11px}.hero strong{font-size:43px}.gear{font-size:12px}.card{padding:12px}h2{font-size:16px}}
+*{box-sizing:border-box}
+body{margin:0;color:#171726;background:#eeedf4;font:15px/1.4 system-ui,sans-serif;--muted:#606276;--ink:#191826;--accent:#6041bc;--line:#e7e6ee}
+[hidden]{display:none!important}
+main,nav{max-width:460px;margin:auto;background:white}
+main{min-height:100dvh;padding:0 20px 91px}
+button,input,select{cursor:pointer;font:inherit;color:inherit;accent-color:var(--accent)}
+button{border:none;background:none;min-height:46px;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff8565;outline-offset:-2px}
+svg{display:block}
+header,button,.row,small,nav,.legend,.controls{display:flex;align-items:center;gap:7px}
+header,.row{justify-content:space-between}
+header{height:72px}
+header>svg{width:24px;color:var(--accent)}
+header div{flex:1}
+header b{font-size:19px;letter-spacing:-.7px}
+header button,.tools button{background:#f5f4fa;border-radius:50%;width:46px;justify-content:center}
+button svg,small svg{width:22px;height:22px}
+small,.soft,#when,.notice{font-size:13px;color:var(--muted)}
+header small{font-size:12px}
+h1,h2,p{margin:0}
+h1{font-size:24px;letter-spacing:-.8px}
+h2{font-size:18px;letter-spacing:-.6px}
+.hero{position:relative;display:flex;align-items:center;min-height:178px;padding-bottom:8px}
+.hero>svg{position:absolute;right:-12px;width:62%;max-height:194px;pointer-events:none}
+.hero>div{position:relative}
+#temp{font-size:clamp(54px,16vw,68px);line-height:1.13;font-weight:690;letter-spacing:-4px}
+#temp sup{font-size:.46em;letter-spacing:-1px;vertical-align:top;line-height:1.7}
+#condition{font-weight:600;color:var(--ink);gap:5px}
+#felt{font-size:13px;color:var(--muted);font-weight:450}
+section{margin-top:16px}
+#when{color:var(--accent);font-weight:600}
+.rail{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:20px;margin:10px -20px 0;padding:0 20px}
+.rail button{scroll-snap-align:start;flex:0 0 57px;flex-direction:column;gap:3px;padding:9px 0;font-size:13px;border-radius:28px}
+.rail button[aria-pressed=true],.apply,#play{background:var(--ink);color:white}
+.rail b{font-size:16px}
+.rail span{font-size:12px;color:#28599f}
+.rail button[aria-pressed=true] span{color:#b4d9ff}
+.card{border-top:1px solid var(--line);padding-top:15px}
+#comfort{margin:5px 0 1px;color:var(--accent);font-weight:700;font-size:21px}
+.gear{display:grid;grid-template-columns:repeat(3,1fr);margin:14px -5px 12px;text-align:center;font-size:13px}
+.gear svg{width:100%;height:62px;margin-bottom:5px}
+.gear b{font-weight:600}
+.card p{font-size:14px;color:#424256}
+.rain{margin-top:15px;background:#f1eeff;border-radius:18px;padding:12px 15px;text-align:left;width:100%;gap:11px}
+.rain>svg{width:27px;height:27px;flex-shrink:0}
+.rain strong{margin-left:auto;font-size:24px}
+.rain b{font-size:14px}
+details{font-size:14px;color:var(--muted)}
+summary{cursor:pointer;padding:14px 0}
+details p{margin:6px 0}
+nav{position:fixed;bottom:0;left:0;right:0;border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:3}
+nav button{flex:1;justify-content:center;gap:9px;font-weight:600;font-size:14px;color:var(--muted);border-radius:26px}
+nav button[aria-pressed=true]{color:white;background:var(--ink)}
+dialog{background:white;color:var(--ink);border:0;border-radius:24px;width:min(92%,400px);padding:22px}
+dialog::backdrop{background:#19162a77}
+dialog label{display:block;margin:20px 0}
+input,select{width:100%;margin:10px 0}
+select{background:#f5f4fa;padding:10px;border:0;border-radius:12px}
+.apply{width:100%;justify-content:center;border-radius:24px;font-weight:650}
+.map{position:relative;overflow:hidden;border-radius:22px;background:#f0ede6;margin:11px -8px;isolation:isolate}
+#scene{width:100%;height:clamp(300px,calc(100dvh - 380px),560px);display:block;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+.tools{position:absolute;bottom:12px;right:10px;display:grid;gap:6px}
+.tools button{background:white;box-shadow:0 1px 5px #31284122;font-size:24px}
+.map span{position:absolute;top:12px;left:10px;background:white;padding:6px 11px;border-radius:22px;font-size:13px;font-weight:600}
+.legend{font-size:12px;gap:6px;justify-content:center;color:#44455a;margin-bottom:12px}
+.legend i{height:8px;flex:1;max-width:180px;background:linear-gradient(90deg,#9eeafc,#45b3f3,#2864dd,#6345d3,#ae459b);border-radius:10px}
+#play{width:50px;height:50px;border-radius:50%;justify-content:center;flex:none}
+.controls{gap:12px}
+.controls div{flex:1;min-width:0}
+#timeline{margin:0;display:block;height:32px}
+#rate{background:#f1eeff;border-radius:24px;width:46px;justify-content:center;font-size:14px;font-weight:600}
+#stamp{font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+#radarInfo{margin:9px 0}
+#latest{color:var(--accent);font-weight:600;font-size:13px}
+@media(max-width:365px){main{padding-inline:13px}.rail{margin-inline:-13px;padding-inline:13px}h2{font-size:16px}.gear,#profile,#felt{font-size:12px}.hero{min-height:151px}.hero>svg{right:-6px}.rain{padding:10px}.map{margin-inline:-4px}}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="bike" viewBox="0 0 24 24"><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="M5 16l5-8h6l-5 8H5m6 0L9 6H7m12 10L15 4h3"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
 <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
 <symbol id="sun" viewBox="0 0 24 24" stroke="#ffd170"><circle cx="12" cy="12" r="5" fill="#ffbf48"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
-<symbol id="moon" viewBox="0 0 24 24"><path fill="#ffe5ae" stroke="none" d="M13 2a10 10 0 109 13A9 9 0 0113 2Z"/></symbol>
-<symbol id="cloud" viewBox="0 0 24 24"><path fill="#d3e6f4" stroke="none" d="M6 17a5 5 0 01-1-10 7 7 0 0113 2 4 4 0 010 8Z"/></symbol>
-<symbol id="wet" viewBox="0 0 24 24"><use href="#cloud"/><path stroke="#78cdff" d="M7 19l-1 2m6-2-1 3m6-3-1 2"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path fill="#a791f9" stroke="none" d="M13 2a10 10 0 109 13A9 9 0 0113 2Z"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path fill="#a2b9db" stroke="none" d="M6 17a5 5 0 01-1-10 7 7 0 0113 2 4 4 0 010 8Z"/></symbol>
+<symbol id="wet" viewBox="0 0 24 24"><use href="#cloud"/><path stroke="#3995ee" d="M7 19l-1 2m6-2-1 3m6-3-1 2"/></symbol>
 <symbol id="rad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M18 12a6 6 0 11-6-6m0 6 7-7"/><circle cx="12" cy="12" r="1"/></symbol>
 <symbol id="shirt" viewBox="0 0 24 24"><path d="M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3a4 4 0 01-8 0Z"/></symbol>
-<symbol id="jacket" viewBox="0 0 100 100" stroke="#a9f5de" stroke-width="1.6" stroke-linejoin="round">
+<symbol id="jacket" viewBox="0 0 100 100" stroke="#372746" stroke-width="1.6" stroke-linejoin="round">
 <path fill="currentColor" d="m41 7 18 0 3 7 16 7 15 55-12 5-13-36 2 47H30l2-47-13 36-12-5 15-55 16-7Z"/>
-<path fill="#123d42" d="m41 7 9 13 9-13Zm-9 38-2 47h8l1-40Zm36 0 2 47h-8l-1-40Z"/>
+<path fill="#ab443b" d="m41 7 9 13 9-13Zm-9 38-2 47h8l1-40Zm36 0 2 47h-8l-1-40Z"/>
 <path fill="none" d="M50 20v72M38 14l12 9 12-9M22 22l10 23m46-23L68 45M36 64l6-4m22 4-6-4M7 73l13 5m60 0 13-5M31 87h38"/>
 <path d="M55 35h9" stroke="#fff" stroke-width="3"/></symbol>
-<symbol id="pants" viewBox="0 0 100 100" stroke="#acced9" stroke-width="1.7" fill="#304e64"><path d="M28 8h44l4 32-8 53H54l-4-55-4 55H32l-8-53Z"/><path d="M27 17h46m-47 8 10-3-2 42-4 19m44-58-10-3 2 42 4 19M31 87h15m8 0h15" fill="#1e3c4c"/><path d="M32 79h14m8 0h14" stroke="#78e4ce" stroke-width="3"/></symbol>
-<symbol id="gloves" viewBox="0 0 100 100" fill="#2a5962" stroke="#a6e7dc" stroke-width="1.7">
+<symbol id="pants" viewBox="0 0 100 100" stroke="#29233c" stroke-width="1.7" fill="#494071"><path d="M28 8h44l4 32-8 53H54l-4-55-4 55H32l-8-53Z"/><path d="M27 17h46m-47 8 10-3-2 42-4 19m44-58-10-3 2 42 4 19M31 87h15m8 0h15" fill="#211e3a"/><path d="M32 79h14m8 0h14" stroke="#beafff" stroke-width="3"/></symbol>
+<symbol id="gloves" viewBox="0 0 100 100" fill="#8672e7" stroke="#221e39" stroke-width="1.7">
 <g transform="translate(9 -6) rotate(14 54 50)"><path d="M39 87 27 59l-5-15q2-9 9-3l8 9-1-27q5-9 9 0l2 18 1-26q5-7 9 1l1 24 3-21q5-6 8 2l-1 22 5-14q6-5 7 3l-5 32-11 23Z"/></g>
-<path fill="#387a7e" d="M24 91 9 54q0-9 8-5l10 12-4-30q2-9 9-3l6 22-1-30q5-7 9 0l3 28 2-23q4-8 9 0v26l4-15q6-6 8 3l-5 31-13 21Z"/><path d="m21 79 38 3-4 11-30-2Z"/><path d="m29 64 28-5" stroke="#83ffce" stroke-width="4"/></symbol>
+<path fill="#6051c2" d="M24 91 9 54q0-9 8-5l10 12-4-30q2-9 9-3l6 22-1-30q5-7 9 0l3 28 2-23q4-8 9 0v26l4-15q6-6 8 3l-5 31-13 21Z"/><path d="m21 79 38 3-4 11-30-2Z"/><path d="m29 64 28-5" stroke="#ffdb77" stroke-width="4"/></symbol>
 </defs></svg>
 <main>
-<header><i data-icon="bike" class="mint"></i><b>Bike Weather</b><span>DÉMO</span><button aria-label="Réglages du trajet" id="settings"><i data-icon="sliders"></i></button></header>
-<div class="row location"><small><i data-icon="pin"></i><b>Bezons, France</b></small><small>Données fictives · 08 h 00</small></div>
+<header><i data-icon="pin"></i><div><b>Bezons, France</b><small>Démo · Données fictives à 08 h</small></div><button aria-label="Réglages du trajet" id="settings"><i data-icon="sliders"></i></button></header>
 <div id="today">
 <div class="hero">
-<svg viewBox="0 0 210 137" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-<g id="sky"></g>
-<path fill="#487699" d="M0 140 70 91l28 9 50-25 62 22v43"/>
-<path fill="#28536d" d="M0 140Q82 107 125 110T210 77v63"/>
-<path fill="#163249" d="M0 140Q66 124 105 121T210 99v41"/>
-<g stroke="#86f2d5" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(113 75) rotate(-8 26 30)">
-<circle cx="12" cy="32" r="11"/><circle cx="52" cy="32" r="11"/><path d="m12 32 12-17 8 17H12l12-17 21-1-13 18M52 32 43 9h6M24 15l-2-4h-5"/>
-</g></svg>
+<svg viewBox="0 0 245 202" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="130" cy="184" rx="108" ry="7" fill="#e0def6"/>
+<path fill="#f3f0ff" d="M22 157C-4 107 49 97 55 68S97 11 151 36s100 88 71 125Z"/>
+<circle id="disc" cx="184" cy="51" r="26" fill="#ffca55"/>
+<path fill="#e2dcfa" d="M13 144v-32h18V89h20v42h17V80h25v63h63v-42h27V72h16v47h11V89h17v66H13"/>
+<path stroke="#fff" stroke-width="3" d="M38 99v5m6-5v5m150-22v9m-6-9v9m29 11v9m5-9v9M60 75h25m-35 5h20"/>
+<g id="drops" stroke="#7193ee" stroke-width="2.4"><path d="M45 37l-6 10m18-6-6 10m20-28-6 10m117 23-6 10m30-13-6 10m19 4-6 10M98 11l-6 10"/></g>
+<g fill="#292448"><path d="M32 166q-28-5-26-26 15 1 21 14-13-31-1-37 12 13 6 49"/><path fill="#8a76da" d="M21 166q0-24 19-33-2 23-19 33M211 162q6-28 25-26-1 16-25 26"/></g>
+<!-- Vélo de ville, pédalier et garde-boue -->
+<g fill="none" stroke="#1c1d34">
+<g stroke-width="5"><circle cx="59" cy="148" r="35"/><circle cx="190" cy="148" r="35"/></g>
+<g stroke-width="1" opacity=".3"><path id="spokes" d="M26 148h66m-33-33v66m-23-56 46 46m0-46-46 46"/><use href="#spokes" x="131"/></g>
+<path stroke-width="2" d="M23 130q20-38 59-15m77 9q28-35 62 0M28 105h42l-11 43Z"/>
+<path stroke-width="4" d="M80 89l28 61m82-2-29-69h12"/>
+<path stroke="#6853d3" stroke-width="6" d="M59 148l28-44 21 46-49-2m49 2 61-52-82 6m82-6 21 50"/>
+<path stroke-width="2" d="M59 142l49-2a10 10 0 010 20l-49-6a6 6 0 010-12Z"/>
+<path stroke-width="7" d="M69 88h24m64-9h9"/>
+</g>
+<path fill="#f5a745" d="M28 103h30l-4 29-20-2Z"/><path fill="#ffcd60" d="M26 103h34l-3 10H29Z"/><path stroke="#372542" stroke-width="3" d="M43 110v6"/>
+<!-- Cycliste -->
+<path fill="#474176" d="M86 78q14-5 24 6l32 12q10 3 6 14l-19 33-11-3 9-30-36-5Z"/>
+<path fill="#24233c" d="M120 133l10 4 14 2q6 4-3 6h-25Z"/>
+<path fill="#17192f" d="M79 72q-12 21 10 29l26 14-12 46 12 2q17-28 20-50 1-7-8-14l-24-21Z"/>
+<path fill="#ffbb65" d="M103 156l12 3-2 7-11-2Z"/>
+<path fill="#23213b" d="M102 163l11 1 12 6q4 5-6 5l-20-2Z"/>
+<path stroke="#6853d3" stroke-width="3" d="M98 174h23"/>
+<path fill="#191732" d="M136 28q-13-18-29-4t-31-1q8 25 36 13t24-8"/>
+<path fill="#bc6251" d="M130 32l-11 12 16 11 5-14Z"/>
+<path fill="#ff966f" d="M131 23q-5 14 11 22 5 2 7-6l4-1-4-14Z"/>
+<path fill="#211f3a" d="M127 21q-5 9 5 17l3-10 14 1 2-6Z"/>
+<path fill="#6251cc" d="M124 27c-2-19 25-25 31-4l-7 3-3-1-18 6Z"/>
+<path fill="none" stroke="#231f3c" stroke-width="1.7" d="M134 29l9 15m-4-29 5 4m-12-2 5 4m8 10 4-1"/>
+<path fill="var(--coat)" d="M70 73q8-15 32-27l14-6 5-6 18 12-10 9-25 29Z"/>
+<path fill="#23203c" opacity=".2" d="M82 78l38-25-10 24-6 7Z"/>
+<path fill="none" stroke="var(--coat)" stroke-width="13" d="M122 50l11 23 30 6"/>
+<path fill="none" stroke="#fff" stroke-width="3.5" d="M92 59l6 9m54 5-1 8"/>
+<path fill="#201e36" d="M158 73l11 2q9 3 6 10l-8-3-10 1Z"/>
+</svg>
 <div><small id="condition"></small><strong id="temp"></strong><br><b id="felt"></b></div></div>
 <section><div class="row"><h2>Départ</h2><span id="when" class="mint" aria-live="polite"></span></div><div class="rail" id="hours" aria-label="Heure de départ sur 24 heures"></div></section>
 <section class="card" aria-live="polite">
-<div class="row"><h2><i data-icon="shirt"></i>Ma tenue à vélo</h2><small id="profile"></small></div>
+<div class="row"><h2>Ma tenue à vélo</h2><small id="profile"></small></div>
 <h1 id="comfort"></h1><small id="air"></small>
 <div class="gear" id="kit"></div><p id="advice"></p>
 </section>
@@ -62,22 +154,22 @@ dialog{background:#182c40;color:white;border:1px solid #34516a;border-radius:22p
 <details><summary id="wind"></summary><p id="more"></p><p>Le vent apparent varie selon ton cap. L’effort réchauffe le corps. Le niveau de confort reste indicatif.</p></details>
 </div>
 <div id="radar" hidden>
-<h1>Radar de pluie</h1>
-<p>Dernière observation simulée · 07 h 55</p>
+<div class="row"><h1>Radar de pluie</h1><button id="latest">Dernière image</button></div>
 <div class="map">
-<svg viewBox="0 0 350 392" role="img" aria-label="Schéma fictif de pluie à l’ouest de Bezons">
-<defs><pattern id="grid" width="38" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)"><path stroke="#304758" fill="none" d="M0 0H38V26H0Z"/></pattern></defs>
-<rect width="350" height="392" fill="url(#grid)"/>
-<path fill="#244c46" d="M0 301 75 277l62 39-12 77H0ZM218 0l-32 58 45 12 62-70"/>
-<g stroke="#4e6475" stroke-width="4" fill="none"><path d="M0 212 99 167l54-86L260 0M18 0l78 160 99 52 155 18M0 368l108-99 69-72 173-92M88 392l82-84 72-44 108-3M289 392l-45-131-65-65-18-119"/><path stroke="#417ea1" stroke-width="14" d="M110 392C151 305 31 214 155 219S244 41 350 81"/></g>
-<path fill="#64c8fd" opacity=".54" d="M0 0H79Q50 26 101 46T123 102Q180 117 137 156T100 208Q109 252 63 265T0 309"/>
-<path fill="#227be5" opacity=".78" d="M0 37Q120 44 89 94Q149 109 84 163T21 240L0 251"/>
-<path fill="#4144bc" d="M0 88Q92 45 64 125L0 186"/>
-<g fill="white" text-anchor="middle" font-size="13" stroke="#102534" stroke-width="3" paint-order="stroke"><text x="192" y="106">Argenteuil</text><text x="277" y="195">Colombes</text><text x="174" y="173" font-weight="bold" font-size="17">Bezons</text><text x="169" y="300">Nanterre</text><text x="58" y="194">Houilles</text></g>
-<circle cx="175" cy="195" r="24" fill="#65ffce44"/><circle cx="175" cy="195" r="8" fill="#61f7cc" stroke="white" stroke-width="3"/>
-<text x="175" y="373" text-anchor="middle" fill="white" font-size="12">SCHÉMA FICTIF · HORS ÉCHELLE</text>
-</svg></div>
-<div class="legend"><i style="background:#64c8fd"></i>Faible　<i style="background:#227be5"></i>Modérée　<i style="background:#4144bc"></i>Forte</div>
+<canvas id="scene" role="img" aria-label="Carte fictive des précipitations autour de Bezons"></canvas>
+<span>Historique simulé</span>
+<div class="tools">
+<button id="plus" aria-label="Zoom avant">+</button>
+<button id="minus" aria-label="Zoom arrière">−</button>
+<button id="center" aria-label="Recentrer"><i data-icon="pin"></i></button>
+</div></div>
+<div class="legend">Pluie faible<i></i>Forte</div>
+<div class="row"><b id="stamp"></b><small>Passé · 2 dernières heures</small></div>
+<div class="controls">
+<button id="play" aria-label="Lire"></button>
+<div><input type="range" min="0" max="12" value="12" id="timeline" aria-label="Heure du radar"><small class="row"><span>05 h 55</span><span>07 h 55</span></small></div>
+<button id="rate" aria-label="Vitesse de lecture">1×</button>
+</div>
 <p class="notice" id="radarInfo"></p>
 </div>
 <nav><button id="home" aria-pressed="true"><i data-icon="bike"></i>Aujourd’hui</button><button id="mapTab" aria-pressed="false"><i data-icon="rad"></i>Radar</button></nav>
@@ -101,7 +193,7 @@ const intensity=i=>risk[i]>=60?((risk[i]-50)/20).toLocaleString('fr-FR'):'0'
 let chosen=0,v=20,level=1
 const cards=degrees.map((t,i)=>{
  const b=document.createElement('button')
- b.innerHTML=(i===0?'Maint.':hh(i))+icon(symbol(i))+'<b>'+t+'°</b><span>'+risk[i]+' %</span>'
+ b.innerHTML=(i===0?'08 h':hh(i))+icon(symbol(i))+'<b>'+t+'°</b><span>'+risk[i]+' %</span>'
  b.setAttribute('aria-label',label(i)+', '+t+' degrés, pluie '+risk[i]+' %')
  b.onclick=()=>{chosen=i;render();b.scrollIntoView({block:'nearest',inline:'nearest'})}
  el('hours').append(b);return b
@@ -111,26 +203,156 @@ function render(){
  const put=(id,value)=>el(id).textContent=value
  cards.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
  put('when',label(i))
- put('condition',({sun:'Ensoleillé',wet:'Pluie prévue',cloud:'Nuageux',moon:'Nuit claire'})[symbol(i)])
- put('temp',t+' °C')
+ el('condition').innerHTML=icon(symbol(i))+(({sun:'Ensoleillé',wet:'Pluie prévue',cloud:'Nuageux',moon:'Nuit claire'})[symbol(i)])
+ el('temp').innerHTML=t+'<sup>°C</sup>'
  put('felt','Ressenti météo '+(t-3)+' °C')
- el('sky').innerHTML='<use href="#'+symbol(i)+'" x="112" y="17" width="54" height="54" stroke-width="1.4" stroke-linecap="round"/>'
+ const coat=rain?'#4168d7':'#fc6448'
+ el('today').style.setProperty('--coat',coat)
+ el('drops').style.display=rain?'':'none'
+ el('disc').setAttribute('fill',({wet:'#aea9e5',sun:'#ffca55',moon:'#b8a5f8',cloud:'#c9c4df'})[symbol(i)])
  put('profile',v+' km/h · '+['Léger','Modéré','Intense'][level])
  const cold=t<=6||t<=9&&level===0||t<=8&&v>=30&&level!==2
  put('comfort',cold?'Froid':t<=9&&level!==2?'Frais à froid':t>=12&&level===2?'Doux':'Frais')
  put('air','Vent apparent de '+Math.abs(w-v)+' à '+(w+v)+' km/h selon le cap')
  const gear=[['jacket',rain?'Imperméable':level===2&&t>=10?'Veste légère':'Coupe-vent'],['pants','Pantalon long'],['gloves',cold?'Gants chauds':'Gants longs']]
- el('kit').innerHTML=gear.map(([id,n])=>'<div><svg aria-hidden="true" viewBox="0 0 100 100" style="color:'+(rain?'#397db0':'#278978')+'"><use href="#'+id+'"/></svg><b>'+n+'</b></div>').join('')
+ el('kit').innerHTML=gear.map(([id,n])=>'<div><svg aria-hidden="true" viewBox="0 0 100 100" style="color:'+coat+'"><use href="#'+id+'"/></svg><b>'+n+'</b></div>').join('')
  put('advice',[(rain?'La pluie est probable. Privilégie une veste imperméable respirante.':risk[i]>=30?'Averses possibles. Emporte une veste imperméable.':'Le vent peut te refroidir, surtout de face.'),cold?'Ajoute une sous-couche thermique.':level===2?'Prévois une couche facile à retirer.':t<10?'Protège aussi tes oreilles.':'Préfère une sous-couche légère.'].join(' '))
  put('rainLabel','Pluie · '+risk[i]+' % de '+hh(i)+' à '+hh(i+1))
- put('rainInfo',intensity(i)+' mm prévus · Voir le radar actuel')
+ put('rainInfo',intensity(i)+' mm prévus · Voir l’animation')
  put('wind','Vent ESE '+w+' km/h · Rafales '+(w+10)+' km/h')
  put('more','Humidité '+(rain?91:78)+' % · Vent venant de l’est-sud-est.')
- put('radarInfo',(i?'Départ choisi · '+label(i)+'. ':'')+'Le radar montre la pluie passée. Il ne prévoit pas la pluie à ton départ.')
+ put('radarInfo',(i?'Départ choisi · '+label(i)+'. ':'')+'Simulation du passé uniquement, sans prévision.')
 }
+// Démonstration hors ligne. La chronologie contient 13 scènes de pluie fictives.
+// Les futures images du fournisseur devront conserver leurs horodatages réels.
+const scene=el('scene'),ctx=scene.getContext('2d'),timeline=el('timeline')
+let zoom=1,panX=0,panY=0,drag,frame=12,playing=false,rate=1,started=0,animation
+const frames=[],size=540
+const noise=Array.from({length:256},(_,i)=>Math.sin(i*527.16)*.5+.5)
+function sample(x,y){
+ const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b
+ const line=j=>noise[(a+j*37)&255]*(1-u)+noise[(a+1+j*37)&255]*u
+ return (1-v)*line(b)+v*line(b+1)
+}
+function rainFrame(k){
+ if(frames[k])return frames[k]
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=size
+ const c=tile.getContext('2d'),img=c.createImageData(size,size)
+ const colors=[[151,228,251,168],[72,182,251,181],[38,125,236,191],[58,84,219,192],[103,64,205,202],[170,58,150,210]]
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const y=j-size/2+k*4, x=i-size/2-k*15
+  const n=sample(x/33,y/42+k*.05)*.42+sample(x/13,y/14)*.23+sample(i/5,j/5+k*.25)*.1
+  const west=1-Math.abs(x+232+y*.24+24*Math.sin(y*.025))/(120+33*Math.sin(y*.04))
+  const east=1-Math.hypot((x-40+y*.32)/157,(y+59)/180)
+  const value=Math.max(west,east)+n-.87
+  if(value>0)img.data.set(colors[Math.min(5,Math.floor(value*7))],(j*size+i)*4)
+ }
+ c.putImageData(img,0,0)
+ frames[k]=tile
+ return tile
+}
+function drawMap(){
+ const w=scene.width,h=scene.height,s=Math.max(w,h)/size*zoom
+ const limit=(v,total)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,(size-total/s)/2))
+ panX=limit(panX,w);panY=limit(panY,h)
+ ctx.setTransform(s,0,0,s,w/2+panX*s,h/2+panY*s)
+ ctx.fillStyle='#efece6';ctx.fillRect(-270,-270,size,size)
+ function path(d,color,width){
+  const p=new Path2D(d)
+  if(width){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(p)}
+  else{ctx.fillStyle=color;ctx.fill(p)}
+ }
+ path('M-270 -270H-80L-120 -190L-88 -151L-128 -97L-248 -138L-270 -92Z M76 -270L161 -134L259 -160L270 -270Z M-270 34L-168 102L-171 142L-69 167L-100 270H-270Z M70 174L121 112L166 149L200 229L122 233Z','#c6dfbd')
+ ctx.save()
+ for(let n=0;n<16;n++){
+  ctx.save()
+  ctx.translate(n%4*135-270,Math.floor(n/4)*135-270)
+  ctx.beginPath();ctx.rect(0,0,135,135);ctx.clip()
+  ctx.rotate(noise[n]*1.3-.85)
+  ctx.strokeStyle='#ffffff88';ctx.lineWidth=1.1;ctx.beginPath()
+  for(let i=-190;i<200;i+=7+noise[n]*5){
+   ctx.moveTo(-190,i);ctx.lineTo(200,i+5);ctx.moveTo(i,-180);ctx.lineTo(i,200)
+  }
+  ctx.stroke();ctx.restore()
+ }
+ ctx.restore()
+ path('M-125 -270C-173 -71 -260 -132 -134 -39S-191 98 -102 173S-23 92 -60 49S21 50 68 -43S242 -32 155 43S38 151 218 278','#8bcade',10)
+ const roads='M-268 135L-121 70L-16 8L78 43L131 66L196 219L220 270 M-240 -270L-121 -121L-75 -94L-16 8L-26 82L78 178L270 206 M-270 34L-120 -3L-38 -81L21 -96L134 -115L270 -164 M-90 -270L-65 -176L21 -96L67 -9L143 36L234 22L270 -45 M-149 270L-26 82L58 46L131 66L270 68 M-264 -64L-168 -55L-111 61L-121 134L-88 219 M-9 -270L-18 -199L-67 -128L-16 8L39 0L53 -53L194 -177 M-270 216L-95 110L3 105L62 99L122 113L270 87'
+ path(roads,'#d7cdbf',5);path(roads,'#fff',3.3)
+ path('M-224 270L-133 219Q-47 169 -17 118L16 47Q19 27 60 15L164 -19L270 8 M-270 -200Q-166 -155 -134 -124L-42 -84L36 -69L143 -100L270 -65','#efc783',4)
+ ctx.drawImage(rainFrame(frame),-270,-270)
+ ctx.textAlign='center';ctx.lineJoin='round'
+ const labels=[['Bezons',0,-20],['Argenteuil',38,-84],['Colombes',95,9],['Houilles',-87,1],['Nanterre',-32,105],['Sartrouville',-120,-68],['Courbevoie',102,79],['Cormeilles',-35,-150],['Sannois',75,-154],['Rueil-Malmaison',-53,160],['Asnières',170,14],['La Défense',54,116],['Maisons-Laffitte',-176,-110],['Ermont',59,-212],['Chatou',-141,122],['Suresnes',60,191],['Puteaux',75,151],['Montesson',-172,41],['Gennevilliers',152,-51],['Franconville',-83,-196]]
+ for(const [name,x,y] of labels){
+  ctx.font=(x===0?'700 17':'550 13')+'px system-ui'
+  const px=(x+panX)*s+w/2,py=(y+panY)*s+h/2
+  const half=ctx.measureText(name).width*s/2
+  if(px-half<6||px+half>w-6||py<14*s||py>h-6)continue
+  if(py<110&&px-half<315||py>h-315&&px+half>w-125)continue
+  ctx.strokeStyle='#fffffff0';ctx.lineWidth=3.5;ctx.strokeText(name,x,y)
+  ctx.fillStyle='#272440';ctx.fillText(name,x,y)
+ }
+ for(const [r,color] of [[17,'#5d3ec733'],[10,'white'],[7,'#171629']]){
+  ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()
+ }
+}
+function resizeMap(){
+ if(el('radar').hidden)return
+ scene.width=scene.clientWidth*2;scene.height=scene.clientHeight*2;drawMap()
+}
+function showFrame(k){
+ frame=k;timeline.value=k
+ const minutes=355+k*10
+ const time='0'+Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0')
+ el('stamp').textContent=time
+ timeline.setAttribute('aria-valuetext',time)
+ if(!el('radar').hidden)drawMap()
+}
+function tick(now){
+ if(!playing)return
+ // Marquer une pause sur la dernière image avant de reprendre au début.
+ if(now-started>=(frame===12?1300:540)/rate){
+  showFrame((frame+1)%13);started=now
+ }
+ animation=requestAnimationFrame(tick)
+}
+function play(on){
+ playing=on;cancelAnimationFrame(animation)
+ el('play').setAttribute('aria-label',on?'Pause':'Lire')
+ el('play').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="'+(on?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3l15 9-15 9Z')+'"/></svg>'
+ if(on){
+  if(frame===12)showFrame(0)
+  started=performance.now();animation=requestAnimationFrame(tick)
+ }
+}
+timeline.oninput=()=>{play(false);showFrame(+timeline.value)}
+el('latest').onclick=()=>{play(false);showFrame(12)}
+el('play').onclick=()=>play(!playing)
+el('rate').onclick=()=>{rate=rate===1?2:rate===2 ? 0.5 : 1;el('rate').textContent=String(rate).replace('.',',')+'×'}
+el('center').onclick=()=>{panX=panY=0;zoom=1;drawMap()}
+el('plus').onclick=()=>{zoom=Math.min(zoom*1.35,2.4);drawMap()}
+el('minus').onclick=()=>{zoom=Math.max(zoom/1.35,1);drawMap()}
+scene.onpointerdown=e=>{
+ scene.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,dx:panX,dy:panY}
+}
+scene.onpointermove=e=>{
+ if(!drag)return
+ const factor=size/Math.max(scene.clientWidth,scene.clientHeight)/zoom
+ panX=drag.dx+(e.clientX-drag.x)*factor;panY=drag.dy+(e.clientY-drag.y)*factor
+ drawMap()
+}
+scene.onlostpointercapture=()=>drag=null
+window.addEventListener('resize',resizeMap)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)})
+play(false)
+
 function showRadar(active){
  el('today').hidden=active; el('radar').hidden=!active
  el('home').setAttribute('aria-pressed',!active);el('mapTab').setAttribute('aria-pressed',active)
+ play(false)
+ if(active){resizeMap();showFrame(frame)}
  window.scrollTo(0,0)
 }
 el('openRadar').onclick=el('mapTab').onclick=()=>showRadar(true)
