@@ -299,7 +299,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
                 scope.launch { rainDetails.bringIntoView() }
             }, openAir = { airOpen = true })
         }
-        Image(painterResource(image), null, Modifier.weight(1.08f).aspectRatio(1.21f))
+        AnimatedRide(h, advice, image, Modifier.weight(1.08f).aspectRatio(1.21f))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)

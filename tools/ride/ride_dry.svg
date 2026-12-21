@@ -1,0 +1,56 @@
+<svg viewBox="0 0 245 202" xmlns="http://www.w3.org/2000/svg" width="723" height="582" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round">
+<title>Bike Weather · Cycliste par beau temps</title>
+<ellipse id="ground_shadow" cx="130" cy="184" rx="108" ry="7" fill="#e0def6"/>
+<path id="sky" fill="#f3f0ff" d="M22 157C-4 107 49 97 55 68S97 11 151 36s100 88 71 125Z"/>
+<circle id="sun" cx="184" cy="51" r="26" fill="#ffca55"/>
+<g id="city">
+<path fill="#e2dcfa" d="M13 144v-32h18V89h20v42h17V80h25v63h63v-42h27V72h16v47h11V89h17v66H13"/>
+<path stroke="#fff" stroke-width="3" d="M38 99v5m6-5v5m150-22v9m-6-9v9m29 11v9m5-9v9M60 75h25m-35 5h20"/>
+</g>
+<g id="plants" fill="#292448"><path d="M32 166q-28-5-26-26 15 1 21 14-13-31-1-37 12 13 6 49"/><path fill="#8a76da" d="M21 166q0-24 19-33-2 23-19 33M211 162q6-28 25-26-1 16-25 26"/></g>
+<g id="bike" fill="none" stroke="#1c1d34">
+<g id="rear_wheel">
+<g stroke-width="5"><circle cx="59" cy="148" r="35"/></g>
+<g stroke-width="1" opacity=".3"><path id="rear_spokes" d="M26 148h66m-33-33v66m-23-56 46 46m0-46-46 46"/></g>
+</g>
+<g id="front_wheel">
+<g stroke-width="5"><circle cx="190" cy="148" r="35"/></g>
+<g stroke-width="1" opacity=".3"><path id="front_spokes" transform="translate(131 0)" d="M26 148h66m-33-33v66m-23-56 46 46m0-46-46 46"/></g>
+</g>
+<path id="guards_and_rack" stroke-width="2" d="M23 130q20-38 59-15m77 9q28-35 62 0M28 105h42l-11 43Z"/>
+<path id="seatpost_and_fork" stroke-width="4" d="M80 89l28 61m82-2-29-69h12"/>
+<path id="frame" stroke="#6853d3" stroke-width="6" d="M59 148l28-44 21 46-49-2m49 2 61-52-82 6m82-6 21 50"/>
+<path id="drivetrain" stroke-width="2" d="M59 142l49-2a10 10 0 010 20l-49-6a6 6 0 010-12Z"/>
+<path id="saddle_and_bars" stroke-width="7" d="M69 88h24m64-9h9"/>
+</g>
+<g id="bag">
+<path fill="#f5a745" d="M28 103h30l-4 29-20-2Z"/><path fill="#ffcd60" d="M26 103h34l-3 10H29Z"/><path stroke="#372542" stroke-width="3" d="M43 110v6"/>
+</g>
+<g id="far_leg">
+<path id="far_leg_shape" fill="#474176" d="M86 78q14-5 24 6l32 12q10 3 6 14l-19 33-11-3 9-30-36-5Z"/>
+<path id="far_shoe" fill="#24233c" d="M120 133l10 4 14 2q6 4-3 6h-25Z"/>
+</g>
+<g id="near_leg">
+<path id="near_leg_shape" fill="#17192f" d="M79 72q-12 21 10 29l26 14-12 46 12 2q17-28 20-50 1-7-8-14l-24-21Z"/>
+<path id="sock" fill="#ffbb65" d="M103 156l12 3-2 7-11-2Z"/>
+<g id="near_shoe">
+<path fill="#23213b" d="M102 163l11 1 12 6q4 5-6 5l-20-2Z"/>
+<path stroke="#6853d3" stroke-width="3" d="M98 174h23"/>
+</g>
+</g>
+<path id="ponytail" fill="#191732" d="M136 28q-13-18-29-4t-31-1q8 25 36 13t24-8"/>
+<g id="head_and_helmet">
+<path fill="#bc6251" d="M130 32l-11 12 16 11 5-14Z"/>
+<path fill="#ff966f" d="M131 23q-5 14 11 22 5 2 7-6l4-1-4-14Z"/>
+<path fill="#211f3a" d="M127 21q-5 9 5 17l3-10 14 1 2-6Z"/>
+<path fill="#6251cc" d="M124 27c-2-19 25-25 31-4l-7 3-3-1-18 6Z"/>
+<path fill="none" stroke="#231f3c" stroke-width="1.7" d="M134 29l9 15m-4-29 5 4m-12-2 5 4m8 10 4-1"/>
+</g>
+<g id="upper_body">
+<path id="jacket" fill="#fc6448" d="M70 73q8-15 32-27l14-6 5-6 18 12-10 9-25 29Z"/>
+<path id="jacket_shadow" fill="#23203c" opacity=".2" d="M82 78l38-25-10 24-6 7Z"/>
+<path id="arm" fill="none" stroke="#fc6448" stroke-width="13" d="M122 50l11 23 30 6"/>
+<path id="reflectors" fill="none" stroke="#fff" stroke-width="3.5" d="M92 59l6 9m54 5-1 8"/>
+<path id="glove" fill="#201e36" d="M158 73l11 2q9 3 6 10l-8-3-10 1Z"/>
+</g>
+</svg>

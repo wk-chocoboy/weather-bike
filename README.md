@@ -1,9 +1,19 @@
-# Bike Weather · Android 0.1.9
+# Bike Weather · Android 0.1.10
 
-**Version validée sur téléphone · ARM64 · code 13.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à suivre la qualité de l’air, à comparer les sept prochains jours et à consulter le radar animé.
+**Version validée sur téléphone · ARM64 · code 15.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à suivre la qualité de l’air, à comparer les sept prochains jours et à consulter le radar animé.
 
-- [Suivi des user stories et recette 0.1.9 (Excel)](docs/BikeWeather-0.1.9-UAT.xlsx)
-- [Guide technique](docs/technique-0.1.9.md) · [PDF](docs/technique-0.1.9.pdf) · [Explorateur des 13 fichiers Kotlin](docs/technique-0.1.9.html)
+- [Suivi des user stories et recette 0.1.10 (Excel)](docs/BikeWeather-0.1.10-UAT.xlsx)
+- [Guide technique](docs/technique-0.1.10.md) · [PDF](docs/technique-0.1.10.pdf) · [Explorateur des 15 fichiers Kotlin](docs/technique-0.1.10.html)
+
+### Cycliste animée · 0.1.10
+
+Dans Aujourd’hui, la cycliste pédale en continu. Le haut et le bas reprennent les recommandations « À porter ». Le ciel, les précipitations et le vent suivent le créneau choisi. Modifier le profil peut changer la tenue. Les détails de l’équipement restent dans la liste.
+
+**Correctif validé sur téléphone** — lors d’un balayage entre deux heures, la cycliste continue de pédaler jusqu’à ce que le dessin suivant soit prêt. Le passage fugitif à l’illustration statique a disparu. Le numéro de version interne 15 identifie cette mise à jour de la première 0.1.10 (code 14).
+
+- [Sélection des calques](src/main/java/fr/bikeweather/RideScene.kt) · [Chargement et rendu Lottie](src/main/java/fr/bikeweather/AnimatedRide.kt) · [Génération des 41 fichiers](tools/ride/README.md).
+- [Test Android de transition](src/androidTest/java/fr/bikeweather/RideTransitionTest.kt) · [Test en direct à Marseille](src/liveTest/java/fr/bikeweather/LiveRideTest.kt).
+- À compléter côté illustration, les accessoires détaillés, la neige et un décor nocturne dédié.
 
 ### Qualité de l’air et pluie
 
@@ -21,7 +31,7 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 **Rappel des changements de la 0.1.8** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
 
-**Contrôles** — 47 tests JVM réussis, deux tests en direct à Bezons (météo et AQI) et analyse Android sans anomalie. Les six tests Android ont été compilés sans exécution instrumentée. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
+**Contrôles** — 51 tests JVM réussis et analyse Android sans anomalie. Les essais en direct ont couvert la météo et l’AQI à Bezons ainsi que les scènes à Marseille. Les sept tests Android ont été compilés sans exécution instrumentée. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
 
 ### Installation et essai
 
@@ -73,7 +83,7 @@ L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debu
 
 ## Archives et cadrage initial
 
-Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.9](docs/technique-0.1.9.md). Versions précédentes du guide [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
+Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.10](docs/technique-0.1.10.md). Versions précédentes du guide [0.1.9](docs/technique-0.1.9.md), [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
 
 ### Ancienne [maquette interactive](maquette.html) · référence graphique
 
