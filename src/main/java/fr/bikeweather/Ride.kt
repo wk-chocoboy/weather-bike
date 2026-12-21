@@ -23,7 +23,7 @@ data class Ride(
 data class Hour(
     val time: Long, val temp: Double?, val feels: Double?, val humidity: Int?,
     val wind: Int?, val direction: Int?, val gust: Int?, val risk: Int?,
-    val mm: Double?, val code: Int?, val wetNow: Boolean = false, val daylight: Boolean? = null
+    val mm: Double?, val code: Int?, val wetNow: Boolean = false, val daylight: Boolean? = null, val clouds: Int? = null
 ) {
     val precipitation get() = wetNow || code in 51..99 || (mm ?: 0.0) >= 0.2
     val description get() = weatherDescription(code)

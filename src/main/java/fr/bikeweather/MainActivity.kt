@@ -279,7 +279,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, choo
             Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 46.sp, fontWeight = FontWeight.Bold)
             Caption("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "inconnu"))
         }
-        Image(painterResource(image), null, Modifier.weight(1.35f).aspectRatio(1.21f))
+        AnimatedRide(h, advice, image, Modifier.weight(1.35f).aspectRatio(1.21f))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)

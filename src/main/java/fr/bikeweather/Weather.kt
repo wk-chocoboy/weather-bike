@@ -51,7 +51,7 @@ fun cities(query: String): List<Place> {
 }
 
 private const val fields = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
-    "wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day"
+    "wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day,cloud_cover"
 
 /**
  * Les heures supplémentaires couvrent les bords de la fenêtre glissante.
@@ -93,7 +93,8 @@ fun parseForecast(raw: String, now: Long): Forecast {
             field("wind_direction_10m")?.toInt(), after("wind_gusts_10m")?.toInt(),
             after("precipitation_probability")?.toInt()?.takeIf { it in 0..100 },
             after("precipitation"), (actual?.opt("weather_code").number() ?: after("weather_code"))?.toInt(),
-            (actual?.opt("precipitation").number() ?: 0.0) > 0, field("is_day")?.let { it == 1.0 })
+            (actual?.opt("precipitation").number() ?: 0.0) > 0, field("is_day")?.let { it == 1.0 },
+            field("cloud_cover")?.toInt()?.takeIf { it in 0..100 })
     }
     require(hours.any { it.temp != null })
     val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()

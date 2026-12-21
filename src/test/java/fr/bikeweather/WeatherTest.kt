@@ -21,6 +21,16 @@ class WeatherTest {
             .put("precipitation", JSONArray("[1.2,0.0,5.0]"))
             .put("wind_gusts_10m", JSONArray("[60,18,24]")))
 
+    @Test fun cloudsFollowDeparture() {
+        val raw = data()
+        raw.getJSONObject("hourly").put("cloud_cover", JSONArray("[6,82]"))
+        val f = parseForecast(raw.toString(), t+1200)
+        val scenes = f.hours.take(2).map { it.scene(f.outfit(it, Ride(), t+1200)!!.wear) }
+        assertEquals(0, scenes[0].sky)
+        assertEquals(82, f.hours[1].clouds)
+        assertEquals(3, scenes[1].rain)
+        assertEquals(RAIN, scenes[1].top)
+    }
     @Test fun windDirections() {
         assertEquals(37.0, apparentWind(20,17,0.0), 0.001)
         assertEquals(3.0, apparentWind(20,17,180.0), 0.001)
