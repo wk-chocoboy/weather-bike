@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -75,34 +76,33 @@ internal val tileClient by lazy {
     }.build()
 }
 
-/**
- * Pilote les vues 2 h et 24 h. [active] suit le cycle de vie de l’activité.
- * Le curseur conserve un instant, car le nombre et la durée des images peuvent changer
- * lors d’une actualisation ou d’un changement de pas. [departure] initialise la vue 24 h.
- */
+/** Le choix de départ de l’onglet Aujourd’hui ne décale jamais la frise radar. */
 @Composable
-fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: WeatherModel) {
-    val short = model.shortRadar
-    var minutes by rememberSaveable { mutableIntStateOf(15) }
-    var target by rememberSaveable(short) { mutableStateOf<Long?>(if (short) null else departure) }
-    var playing by remember { mutableStateOf(false) }
+fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
+    var window by rememberSaveable { mutableStateOf(RadarWindow.HALF_HOUR) }
+    val short = window != RadarWindow.DAY
+    var index by rememberSaveable(window) { mutableIntStateOf(RadarWindow.NOW) }
+    var playing by rememberSaveable(window) { mutableStateOf(true) }
     var grid by remember { mutableStateOf<RainGrid?>(null) }
     var hd by remember { mutableStateOf<AromeForecast?>(null) }
     var history by remember { mutableStateOf(emptyList<Frame>()) }
     var projection by remember { mutableStateOf<Projection?>(null) }
-    var center by remember { mutableLongStateOf(now() / 60 * 60) }
+    var center by remember(window) { mutableLongStateOf(now() / 60 * 60) }
     var retry by remember { mutableIntStateOf(0) }
     var forecastError by remember { mutableStateOf("") }
-    var measuring by remember { mutableStateOf(false) }
     var radarError by remember { mutableStateOf(false) }
     val failed by tileError.collectAsState()
     val uri = LocalUriHandler.current
 
-    LaunchedEffect(active, short, retry) {
-        playing = false
-        if (!active) return@LaunchedEffect
-        tileError.value = false
-        if (!short) return@LaunchedEffect
+    LaunchedEffect(active, retry) {
+        if (active) {
+            tileError.value = false
+            center = now() / 60 * 60
+        }
+    }
+    // Ne pas décaler une séquence d’une minute en cours de lecture.
+    LaunchedEffect(active, playing, index == RadarWindow.NOW, window) {
+        if (!active || playing || index != RadarWindow.NOW) return@LaunchedEffect
         while (true) {
             center = now() / 60 * 60
             delay((center + 60 - now()).coerceAtLeast(1L) * 1000)
@@ -119,14 +119,12 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
                 history = frames
                 radarError = false
                 if (projection?.frame != frames.last()) projection = null
-                measuring = true
                 projection = try {
                     model.radarData.motion.estimate(place, frames)
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { null }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { radarError = true }
-            measuring = false
             val age = history.lastOrNull()?.let { now() - it.time } ?: 1200
             delay(if (radarError) 120_000L else (900 - age).coerceIn(120, 600) * 1000)
         }
@@ -140,6 +138,8 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
                 hd = try { model.radarData.local(place, data.first) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { null }
+                // Après une longue pause, l’ancienne origine peut sortir de la grille.
+                if (center < data.first && !playing) center = now() / 60 * 60
                 grid = data
                 delay((data.first + 900 - now()).coerceAtLeast(1L) * 1000)
             } catch (e: CancellationException) { throw e }
@@ -170,73 +170,50 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
             catch (_: Exception) { zoomError = true }
         }
     }
-    val detail = remember(grid, hd, minutes, short) {
-        if (short) emptyList() else grid?.let { hd?.frames(it.first, minutes) }.orEmpty()
+    val weather = remember(displayed, hd, short) {
+        if (short) displayed?.nearRadar(hd).orEmpty() else displayed?.dayRadar(hd).orEmpty()
     }
-    val weather = remember(displayed, hd, minutes, detail, short) {
-        if (short) displayed?.nextHour(hd).orEmpty()
-        else displayed?.intervals(minutes, detail).orEmpty()
+    val steps = remember(window, center, history, projection, weather) {
+        window.timeline(center, history, projection?.frame?.time, weather)
     }
-    val steps = remember(short, center, history, projection, weather) {
-        if (short) twoHours(center, history, projection?.frame?.time, weather)
-        else weather.mapIndexed { i, interval -> RadarStep.Model(interval.start, i) }
-    }
-    val times = remember(steps) { steps.map { it.time } }
-    val index = if (short) {
-        val selected = target
-        if (selected == null) {
-            val current = steps.indexOfLast { it is RadarStep.Observed }
-            if (current >= 0 && center - steps[current].time <= 1200) current
-            else steps.indexOfFirst { it is RadarStep.Model }.takeIf { it >= 0 } ?: current.coerceAtLeast(0)
-        }
-        else times.indices.minByOrNull { kotlin.math.abs(times[it] - selected) } ?: 0
-    } else times.indexOfLast { it <= (target ?: departure) }.coerceAtLeast(0)
-    val tick = steps.getOrNull(index)
-    // La boucle de lecture doit voir le dernier index sans redémarrer à chaque image.
-    val currentIndex by rememberUpdatedState(index)
-    LaunchedEffect(playing, active, times, failed) {
-        if (!active || times.size < 2 || failed) playing = false
-        while (playing) {
-            val current = currentIndex
-            delay(if (current == times.lastIndex) 1800 else 950)
-            target = times[(current + 1) % times.size]
-        }
+    val tick = steps[index]
+    val next = window.next(index)
+    // Au changement de grille, l’ancien cran historique peut avoir expiré.
+    // Le retour au début recale toute la boucle sur la minute courante.
+    val canPlay = tick != null && (steps[next] != null || next == 0 && weather.isNotEmpty())
+    LaunchedEffect(window, playing, active, canPlay, index) {
+        if (!playing || !active || !canPlay) return@LaunchedEffect
+        delay(if (index == window.lastIndex) 1800 else 950)
+        if (next == 0) center = now() / 60 * 60
+        index = next
     }
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("2 h", "24 h").forEachIndexed { i, label ->
-                FilterChip(selected = short == (i == 0), onClick = {
-                    playing = false
-                    model.selectRadar(i == 0)
-                }, label = { Text(label) })
+            RadarWindow.entries.forEach { option ->
+                FilterChip(selected = window == option, onClick = { window = option },
+                    label = { Text(option.label) })
             }
             if (failed || forecastError.isNotEmpty() || short && radarError) {
-                TextButton({ retry++ }) { Text("Réessayer") }
-            } else if (short && history.isNotEmpty() && !measuring && steps.none { it is RadarStep.Projected }) {
-                Caption("Sans extrapolation")
+                TextButton({ retry++ }, contentPadding = PaddingValues(2.dp)) { Text("Réessayer") }
             }
         }
         if (tick == null || !active) {
             if (forecastError.isNotEmpty()) Text(forecastError)
             else LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (index != RadarWindow.NOW) TextButton({
+                index = RadarWindow.NOW
+            }) { Text("Maintenant") }
             return@Column
         }
-        val interval = (tick as? RadarStep.Model)?.let { weather[it.index] }
+        val interval = remember(tick, weather, short) {
+            (tick as? RadarStep.Model)?.let { if (short) it.estimate(weather) else weather[it.index] }
+        }
         val duration = interval?.let { ((it.end - it.start) / 60).toInt() }
-        val period = if (short || interval == null) time(tick.time, zone)
-            else "${time(interval.start, zone)} – ${time(interval.end, zone)}"
+        val period = time(tick.time, zone)
         val kind = when (tick) {
             is RadarStep.Observed -> "Observé"
             is RadarStep.Projected -> "Extrapolé +${tick.minutes} min"
-            is RadarStep.Model -> if (short && interval != null)
-                "Prévu · ${time(interval.start, zone)} – ${time(interval.end, zone)}" else "Prévu"
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(period, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Caption(if (short && interval != null) kind else "$kind · ${time(tick.time, zone, "dd/MM z")}")
-            }
-            Text("${index + 1} / ${times.size}", color = Purple, fontWeight = FontWeight.Bold)
+            is RadarStep.Model -> if (short) "Estimé · modèle 15 min" else "Modèle horaire"
         }
         when {
             failed -> Caption("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
@@ -271,7 +248,10 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
             else TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text("© Open-Meteo") }
         }
         if (interval == null) RainLegend() else {
-            val amount = interval.localMm?.let { String.format(Locale.FRANCE, "%.2f mm", it) } ?: "inconnu"
+            val amount = interval.localMm?.let {
+                if (short) String.format(Locale.FRANCE, "≈ %.2f mm/h", it * 4)
+                else String.format(Locale.FRANCE, "%.2f mm", it)
+            } ?: "inconnu"
             val source = when {
                 interval.hd == null -> "Régional · ${displayed?.area?.stepKm} km"
                 duration == 60 -> "AROME HD · Météo-France"
@@ -293,61 +273,63 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, departure: Long, model: W
             }
             if (interval.amounts.any { it == null }) Caption("Brun · pluie inconnue")
         }
-        val slider = Modifier.semantics {
-            contentDescription = "Heure de la carte"
-            stateDescription = "$kind · $period"
-        }
-        if (short) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Slider((tick.time - center).toFloat(), { delta ->
-                    playing = false
-                    target = times.minBy { kotlin.math.abs(it - center - delta.roundToInt()) }
-                }, modifier = slider, valueRange = -3600f..3600f, enabled = times.size > 1)
-                Box(Modifier.width(2.dp).height(24.dp).background(Ink))
-            }
-            Box(Modifier.fillMaxWidth()) {
-                Caption(time(center - 3600, zone), Modifier.align(Alignment.CenterStart))
-                Caption("Maintenant · ${time(center, zone)}", Modifier.align(Alignment.Center))
-                Caption(time(center + 3600, zone), Modifier.align(Alignment.CenterEnd))
-            }
-        } else {
-            Slider(index.toFloat(), { playing = false; target = times[it.roundToInt()] },
-                modifier = slider, valueRange = 0f..times.lastIndex.coerceAtLeast(1).toFloat(),
-                steps = (times.size - 2).coerceAtLeast(0), enabled = times.size > 1)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Caption(time(times.first(), zone, "dd/MM HH:mm"))
-                Caption(time(weather.last().end, zone, "dd/MM HH:mm"))
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Button({
-                if (!playing && index == times.lastIndex) target = times.first()
+        RadarControls(window, index, period, kind, tick.time, zone, playing, canPlay,
+            if (!short && interval != null) "${time(interval.start, zone)} – ${time(interval.end, zone)}"
+            else null,
+            onSeek = { playing = false; index = it },
+            onToggle = {
+                if (!playing && index == window.lastIndex) {
+                    center = now() / 60 * 60
+                    index = window.next(index)
+                }
                 playing = !playing
-            }, enabled = times.size > 1 && !failed) { Text(if (playing) "Pause" else "Lire") }
-            if (short) {
-                val step = duration?.toLong() ?: historyStep(history.map { it.time })
-                Caption(step?.let { "Pas · $it min" } ?: "Pas variable")
-            } else TextButton({
-                playing = false
-                target = tick.time
-                minutes = when (minutes) { 15 -> 30; 30 -> 60; else -> 15 }
-            }) {
-                Text(when {
-                    duration != 60 -> "Pas · $duration min"
-                    minutes != 60 && interval?.hd != null -> "$minutes min → 1 h"
-                    else -> "Pas · 1 h"
-                })
-            }
-            TextButton({ playing = false; target = if (short) null else times.first() }) {
-                Text(if (short) "Actuel" else "Début")
-            }
-        }
+            })
     }
 }
 
-fun historyStep(times: List<Long>): Long? = times.zipWithNext { a,b -> b-a }
-    .distinct().singleOrNull()?.takeIf { it > 0 && it % 60 == 0L }?.div(60)
+/** Le curseur est discret. Le premier cran (historique) reste accessible au toucher. */
+@Composable
+internal fun RadarControls(window: RadarWindow, index: Int, period: String, kind: String,
+                           stamp: Long, zone: ZoneId, playing: Boolean, canPlay: Boolean,
+                           accumulation: String?, onSeek: (Int) -> Unit, onToggle: () -> Unit) {
+    val offset = index - RadarWindow.NOW
+    val position = when (offset) {
+        -1 -> "−${window.stepLabel}"
+        0 -> "Maintenant"
+        else -> if (window == RadarWindow.DAY) "+$offset h" else "+${offset * window.minutes} min"
+    }
+    Slider(index.toFloat(), { onSeek(it.roundToInt()) },
+        modifier = Modifier.semantics {
+            contentDescription = "Heure de la carte"
+            stateDescription = "$position · $period · $kind"
+        },
+        valueRange = 0f..window.lastIndex.toFloat(), steps = window.lastIndex - 1)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Caption("−${window.stepLabel}")
+        Caption("Pas · ${window.stepLabel}")
+        Caption("+${window.label}")
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledIconButton(onClick = onToggle, enabled = canPlay) {
+            Icon(painterResource(if (playing && canPlay) R.drawable.pause else R.drawable.play),
+                if (playing && canPlay) "Pause" else "Lire")
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(period, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(position, color = Purple, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Caption(if (accumulation == null) kind else "Modèle · $accumulation")
+        }
+        Text("${index + 1} / ${window.lastIndex + 1}", color = Purple, fontWeight = FontWeight.Bold)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        Caption(time(stamp, zone, "dd/MM z"))
+        TextButton({ onSeek(RadarWindow.NOW) }) { Text("Maintenant") }
+    }
+}
 
 // RainViewer Universal Blue, pluie de 15 à 55 dBZ par pas de 5.
 // Les échos neigeux ont leur propre palette, aussi affichée par l’option 1_1.
@@ -444,7 +426,7 @@ private fun RainMap(place: Place, tick: RadarStep, projection: Projection?, area
         }
     }
     val frame = (tick as? RadarStep.Observed)?.frame
-    val shift = (tick as? RadarStep.Projected)?.minutes?.div(10)
+    val shift = (tick as? RadarStep.Projected)?.minutes?.div(10.0)
     val projected = projection?.takeIf { shift != null }
     val shiftedBounds = remember(projected, shift) {
         if (projected == null || shift == null) null else {

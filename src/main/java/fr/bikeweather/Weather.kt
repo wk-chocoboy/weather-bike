@@ -4,12 +4,22 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import javax.net.ssl.HttpsURLConnection
 
 data class Place(val name: String, val lat: Double, val lon: Double)
 /** Créneaux ordonnés par instant UTC. [zone] sert à afficher l’heure locale du départ. */
-data class Forecast(val zone: ZoneId, val hours: List<Hour>)
+data class Forecast(val zone: ZoneId, val hours: List<Hour>, val days: List<Day> = emptyList())
+
+/** Synthèse fournie pour un jour civil du lieu. Le risque est le maximum horaire. */
+data class Day(
+    val date: LocalDate, val code: Int?, val low: Int?, val high: Int?,
+    val risk: Int?, val mm: Double?, val wind: Int?, val gust: Int?
+)
+
 class Unavailable(val status: Int) : IOException()
 
 /**
@@ -49,7 +59,9 @@ private const val fields = "temperature_2m,apparent_temperature,relative_humidit
  */
 fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
     "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
-    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=26&past_hours=1"
+    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=26&past_hours=1" +
+    "&forecast_days=7&daily=weather_code,temperature_2m_min,temperature_2m_max," +
+    "precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max"
 
 private fun Any?.number() = (this as? Number)?.toDouble()?.takeIf { it.isFinite() }
 
@@ -84,5 +96,29 @@ fun parseForecast(raw: String, now: Long): Forecast {
             (actual?.opt("precipitation").number() ?: 0.0) > 0, field("is_day")?.let { it == 1.0 })
     }
     require(hours.any { it.temp != null })
-    return Forecast(zone, hours)
+    val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
+    return Forecast(zone, hours, parseDays(json.optJSONObject("daily"), zone, today))
+}
+
+/**
+ * Les résumés sont indépendants des 24 départs. Un ancien cache reste utilisable.
+ * On vise le milieu du jour pour absorber un décalage d’une heure autour du passage
+ * à l’heure d’été ou d’hiver si le fournisseur conserve un décalage UTC fixe.
+ */
+internal fun parseDays(data: JSONObject?, zone: ZoneId, today: LocalDate): List<Day> {
+    val stamps = data?.optJSONArray("time") ?: return emptyList()
+    val from = today.atStartOfDay(zone).toEpochSecond()
+    val end = today.plusDays(7).atStartOfDay(zone).toEpochSecond()
+    return (0 until stamps.length()).mapNotNull { i ->
+        val noon = stamps.opt(i).number()?.toLong()?.plus(12 * 3600) ?: return@mapNotNull null
+        if (noon !in from until end) return@mapNotNull null
+        val date = Instant.ofEpochSecond(noon).atZone(zone).toLocalDate()
+        fun value(key: String) = data.optJSONArray(key)?.opt(i).number()
+        fun speed(key: String) = value(key)?.takeIf { it >= 0 }?.roundToInt()
+        Day(date, value("weather_code")?.toInt(),
+            value("temperature_2m_min")?.roundToInt(), value("temperature_2m_max")?.roundToInt(),
+            value("precipitation_probability_max")?.takeIf { it in 0.0..100.0 }?.roundToInt(),
+            value("precipitation_sum")?.takeIf { it >= 0 },
+            speed("wind_speed_10m_max"), speed("wind_gusts_10m_max"))
+    }.distinctBy { it.date }.sortedBy { it.date }
 }

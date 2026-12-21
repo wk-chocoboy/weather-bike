@@ -90,7 +90,9 @@ class AromeForecast(
     private val hourly: Map<Long, DoubleArray>,
     private val quarters: Map<Long, DoubleArray>
 ) {
-    // La vue 2 h ne fractionne jamais un cumul horaire en quarts d’heure.
+    // Séries natives uniquement. Les créneaux manquants utilisent la grille régionale.
+    fun hour(start: Long) = hourly[start + 3600]?.let { AromeFrame(box, start, start + 3600, it) }
+
     fun quarter(start: Long) = quarters[start + 900]?.let { AromeFrame(box, start, start + 900, it) }
 
     // Les cumuls sont horodatés à la fin de chaque intervalle. Basculer à l'heure
@@ -127,6 +129,14 @@ class AromeForecast(
 
 class AromeFrame(val box: AromeBox, val start: Long, val end: Long, private val values: DoubleArray) {
     val localMm get() = values[HD_POINTS / 2]
+
+    // Conserver la maille locale courante si la voisine manque ou change de zone.
+    fun interpolate(other: AromeFrame?, fraction: Double): AromeFrame {
+        if (other == null || other.box != box) return this
+        return AromeFrame(box, start, end, DoubleArray(HD_POINTS) { i ->
+            values[i] + (other.values[i] - values[i]) * fraction
+        })
+    }
 
     // Le raccord progressif avec la prévision régionale conserve les valeurs
     // HD dans le disque central et reste ancré au sol pendant le zoom.

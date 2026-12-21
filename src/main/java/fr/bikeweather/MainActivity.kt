@@ -69,14 +69,19 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
     Text(value, modifier, fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
 }
 
+private enum class Tab(val title: String, val icon: Int) {
+    TODAY("Aujourd’hui", R.drawable.bike), WEEK("Semaine", R.drawable.calendar), RADAR("Radar", R.drawable.rad)
+}
+
 /**
- * Racine Compose des deux onglets. Le choix du départ dépend du lieu.
+ * Racine Compose des trois onglets. Le choix du départ dépend du lieu.
  * La reprise réactive le contrôle de fraîcheur. La pause arrête la localisation
  * et signale au radar de suspendre la lecture.
  */
 @Composable
 internal fun App(model: WeatherModel) {
-    var radar by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    val radar = tab == Tab.RADAR
     var settings by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
@@ -114,7 +119,7 @@ internal fun App(model: WeatherModel) {
         }) { model.stopLocation(); chosen = 0; model.select(it); search = false }
         return
     }
-    BackHandler(radar) { radar = false }
+    BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
     Column(Modifier.fillMaxSize().safeDrawingPadding().widthIn(max = 600.dp).padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable { search = true }.padding(vertical = 10.dp),
@@ -139,30 +144,34 @@ internal fun App(model: WeatherModel) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, chosen, model) }
-            else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
-                if (forecast != null) {
-                    Today(forecast, chosen, model.ride, currentTime, { chosen = it }, { radar = true })
-                } else if (!model.loading) {
-                    Button(onClick = { model.load(true) }) { Text("Réessayer") }
-                    TextButton(onClick = { search = true }) { Text("Changer de ville") }
+            if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, model) }
+            else key(tab, place) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
+                    if (forecast != null) {
+                        if (tab == Tab.WEEK) Week(forecast)
+                        else Today(forecast, chosen, model.ride, currentTime, { chosen = it }, { tab = Tab.RADAR })
+                    } else if (!model.loading) {
+                        Button(onClick = { model.load(true) }) { Text("Réessayer") }
+                        TextButton(onClick = { search = true }) { Text("Changer de ville") }
+                    }
                 }
             }
         }
         HorizontalDivider()
         Row(Modifier.padding(vertical = 7.dp)) {
-            listOf("Aujourd’hui" to R.drawable.bike, "Radar" to R.drawable.rad).forEachIndexed { index, item ->
-                val selected = radar == (index == 1)
-                Button({ radar = index == 1 }, Modifier.weight(1f).heightIn(min = 48.dp),
+            Tab.entries.forEach { item ->
+                val selected = tab == item
+                Button({ tab = item }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
                         containerColor = if (selected) Ink else Color.White,
                         contentColor = if (selected) Color.White else Muted)) {
-                    Icon(painterResource(item.second), null, Modifier.size(23.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(item.first)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(painterResource(item.icon), null, Modifier.size(21.dp))
+                        Text(item.title, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
                 }
             }
         }

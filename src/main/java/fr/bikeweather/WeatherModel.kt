@@ -21,21 +21,13 @@ fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
 }
 
 /**
- * État partagé des deux onglets. Le ViewModel survit à la rotation de l’écran.
+ * État partagé des trois onglets. Le ViewModel survit à la rotation de l’écran.
  * [store] sépare les préférences de l’application de celles des tests Android.
  * La fiche météo et les grilles de [RadarData] ont des durées de validité distinctes.
  */
 class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, "weather")
     private val prefs = app.getSharedPreferences(store, 0)
-    var shortRadar by mutableStateOf(prefs.getBoolean("shortRadar", true))
-        private set
-
-    fun selectRadar(short: Boolean) {
-        shortRadar = short
-        prefs.edit { putBoolean("shortRadar", short) }
-    }
-
     var ride by mutableStateOf(Ride(
         speed = prefs.getInt("speed", 20),
         effort = Effort.entries[prefs.getInt("effort", 1)],
@@ -107,7 +99,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             else null
             forecast = cached
             updated = saved
-            if (cached == null || age >= 1800 || force) {
+            if (cached == null || cached.days.isEmpty() || age >= 1800 || force) {
                 try {
                     if (now() < retryAt) throw Unavailable(429)
                     val (text, result) = withContext(Dispatchers.IO) {

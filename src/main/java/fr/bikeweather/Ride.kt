@@ -26,18 +26,20 @@ data class Hour(
     val mm: Double?, val code: Int?, val wetNow: Boolean = false, val daylight: Boolean? = null
 ) {
     val precipitation get() = wetNow || code in 51..99 || (mm ?: 0.0) >= 0.2
-    val description get() = when (code) {
-        0 -> "Ciel dégagé"
-        1, 2 -> "Éclaircies"
-        3 -> "Couvert"
-        45, 48 -> "Brouillard"
-        56, 57, 66, 67 -> "Pluie verglaçante"
-        in 71..77, 85, 86 -> "Neige"
-        in 95..99 -> "Orage"
-        in 51..55 -> "Bruine"
-        in 61..65, in 80..82 -> "Pluie"
-        else -> "Météo partielle"
-    }
+    val description get() = weatherDescription(code)
+}
+
+fun weatherDescription(code: Int?) = when (code) {
+    0 -> "Ciel dégagé"
+    1, 2 -> "Éclaircies"
+    3 -> "Couvert"
+    45, 48 -> "Brouillard"
+    56, 57, 66, 67 -> "Pluie verglaçante"
+    in 71..77, 85, 86 -> "Neige"
+    in 95..99 -> "Orage"
+    in 51..55 -> "Bruine"
+    in 61..65, in 80..82 -> "Pluie"
+    else -> "Météo partielle"
 }
 
 /**

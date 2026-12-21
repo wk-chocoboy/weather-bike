@@ -5,6 +5,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import android.app.Application
+import java.time.Instant
+import java.time.ZoneId
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.*
@@ -27,13 +29,15 @@ class AppTest {
         ui.setContent { App(model) }
     }
 
-    @Test fun radarDefaultsToTwoHoursAndRemembersChoice() {
+    @Test fun radarStartsAtThirtyMinutesEvenAfterUpgrade() {
+        prefs.edit().putBoolean("shortRadar", false).commit()
         val model = WeatherModel(app, "test-weather")
-        Assert.assertTrue(model.shortRadar)
-        model.selectRadar(false)
-        Assert.assertFalse(WeatherModel(app, "test-weather").shortRadar)
-        model.selectRadar(true)
-        Assert.assertTrue(WeatherModel(app, "test-weather").shortRadar)
+        // En arrière-plan, les sélecteurs restent testables sans carte ni accès réseau.
+        ui.setContent { Radar(Place("Bezons", 48.93, 2.21), ZoneId.of("Europe/Paris"), false, model) }
+        ui.onNodeWithText("30 min").assertIsSelected()
+        for (window in listOf("1 h", "24 h", "30 min")) {
+            ui.onNodeWithText(window).performClick().assertIsSelected()
+        }
     }
 
     @Test fun rideSettingsSurviveRestartAndUpgrade() {
@@ -53,16 +57,43 @@ class AppTest {
         ui.onNodeWithText("Rechercher").assertIsEnabled()
     }
 
+    @Test fun weekOpensDetailsAndPreservesDeparture() {
+        seedForecast()
+        start()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("85 %").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("85 %").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("Semaine").performClick()
+        ui.onNodeWithText("Tendance sur 7 jours").assertIsDisplayed()
+        ui.onNodeWithText("Demain").performClick()
+        ui.onNodeWithText("Cumul 2,1 mm  ·  Rafales max. 34 km/h").assertIsDisplayed()
+        ui.onNodeWithTag("tab-TODAY").performClick()
+        ui.onNodeWithText("85 %").assertIsSelected()
+    }
+
     @Test fun offlineDepartureAndSettings() {
+        seedForecast()
+        start()
+        checkDeparture()
+    }
+
+    private fun seedForecast() {
         val start = now() / 3600 * 3600
         val data = JSONObject().put("timezone","Europe/Paris").put("hourly",JSONObject()
             .put("time",JSONArray((0..24).map { start+it*3600 }))
             .put("temperature_2m",JSONArray((0..24).map { 8 }))
             .put("precipitation_probability",JSONArray("[0,5,85]")))
+        val first = Instant.ofEpochSecond(start).atZone(ZoneId.of("Europe/Paris")).toLocalDate()
+        data.put("daily", JSONObject()
+            .put("time", JSONArray((0L..6).map { first.plusDays(it).atStartOfDay(ZoneId.of("Europe/Paris")).toEpochSecond() }))
+            .put("precipitation_sum", JSONArray("[0,2.1]"))
+            .put("wind_gusts_10m_max", JSONArray("[10,34]")))
         prefs.edit().putString("name","Bezons")
             .putString("lat","48.93").putString("lon","2.21")
             .putString("raw",data.toString()).putLong("time",now()).commit()
-        start()
+    }
+
+    private fun checkDeparture() {
         ui.waitUntil(5000) { ui.onAllNodesWithText("Coupe-vent").fetchSemanticsNodes().isNotEmpty() }
         listOf("À porter", "À emporter", "Facultatif").forEach { ui.onNodeWithText(it).assertExists() }
         val picker = ui.onNodeWithTag("departures")

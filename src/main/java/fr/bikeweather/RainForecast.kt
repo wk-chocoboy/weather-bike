@@ -34,7 +34,7 @@ class Area(val place: Place, val stepKm: Int = coverageSteps.first()) {
         val regional = if (lat(0.0) <= 55.4 && lat(8.0) >= 37.5 && lon(0.0) >= -12 && lon(8.0) <= 16)
             "&models=meteofrance_arome_seamless&cell_selection=nearest" else ""
         return "https://api.open-meteo.com/v1/forecast?latitude=$lats&longitude=$lons" +
-            "&minutely_15=precipitation&past_minutely_15=3&forecast_minutely_15=101" +
+            "&minutely_15=precipitation&past_minutely_15=6&forecast_minutely_15=101" +
             "&hourly=cloud_cover&forecast_hours=26&timeformat=unixtime&precipitation_unit=mm$regional"
     }
 }
@@ -60,13 +60,18 @@ class RainGrid(val area: Area, val first: Long, private val points: List<List<Do
         return List(1440 / minutes) { i -> interval(first + i * step, first + (i + 1) * step, null) }
     }
 
-    /**
-     * Cinq quarts couvrent l’heure à venir, même si le premier quart a déjà commencé.
-     * Une échéance locale absente conserve son équivalent régional.
-     */
-    fun nextHour(hd: AromeForecast?): List<RainInterval> = List(5) { i ->
+    // Un quart précédent et un suivant supplémentaire pour interpoler même
+    // à la fin de la vue 1 h. Les données manquantes restent inconnues.
+    fun nearRadar(hd: AromeForecast?): List<RainInterval> = (-1..5).map { i ->
         val start = first + i * QUARTER
         interval(start, start + QUARTER, hd?.quarter(start))
+    }
+
+    // À 14 h 37, le repère +24 h correspond au cumul de demain de 14 h à 15 h.
+    // Les heures pleines préservent les cumuls HD, sans découpage artificiel.
+    fun dayRadar(hd: AromeForecast?): List<RainInterval> = (-1..24).map { i ->
+        val start = first / 3600 * 3600 + i * 3600L
+        interval(start, start + 3600, hd?.hour(start))
     }
 
     private fun interval(from: Long, to: Long, hd: AromeFrame?): RainInterval {
@@ -77,10 +82,10 @@ class RainGrid(val area: Area, val first: Long, private val points: List<List<Do
             if (values.any { it == null }) null else values.sumOf { it!! }
         }
         val hour = ((from + to) / 2 - first / 3600 * 3600) / 3600.0
-        val h = hour.toInt()
+        val h = floor(hour).toInt()
         val sky = clouds.map { values ->
-            val a = values[h]
-            val b = values[h + 1]
+            val a = values.getOrNull(h)
+            val b = values.getOrNull(h + 1)
             if (a == null || b == null) null else a + (b - a) * (hour % 1)
         }
         return RainInterval(from, to, totals, sky, hd)
@@ -94,11 +99,11 @@ class RainGrid(val area: Area, val first: Long, private val points: List<List<Do
 fun parseGrid(raw: String, area: Area, now: Long): RainGrid {
     val rows = JSONArray(raw)
     require(rows.length() == POINTS)
-    // Trois quarts d'heure avant et quatre après la fenêtre permettent de
-    // comparer les cumuls régionaux et locaux sur les mêmes heures entières.
+    // À HH:45, les quatre cumuls de l’heure précédente se terminent aux
+    // positions -6, -5, -4 et -3. À HH:00, la dernière heure se termine à +100.
     val stamps = rows.getJSONObject(0).getJSONObject("minutely_15").getJSONArray("time")
-    require(stamps.length() == 104)
-    val offset = 3
+    val offset = 6
+    require(stamps.length() == offset + 101)
     val first = stamps.getLong(offset)
     require(now - first in 0 until QUARTER)
     val clouds = mutableListOf<List<Double?>>()

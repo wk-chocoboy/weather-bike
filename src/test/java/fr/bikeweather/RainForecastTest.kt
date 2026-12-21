@@ -10,9 +10,9 @@ class RainForecastTest {
     private val area = Area(Place("Bezons",48.92426,2.2128))
 
     private fun fixture(missing: Boolean = false): JSONArray {
-        val times = JSONArray((-3..100).map { t + 900L*it })
-        val values = JSONArray((-3..100).map { if (it <= 0) 99.0 else it / 10.0 })
-        if (missing) values.put(6, JSONObject.NULL)
+        val times = JSONArray((-6..100).map { t + 900L*it })
+        val values = JSONArray((-6..100).map { if (it <= 0) 99.0 else it / 10.0 })
+        if (missing) values.put(9, JSONObject.NULL)
         return JSONArray(List(SIDE*SIDE) { id ->
             JSONObject().put("location_id",id)
                 .put("minutely_15_units",JSONObject().put("precipitation","mm"))
@@ -34,19 +34,39 @@ class RainForecastTest {
         assertEquals(1.0,grid.intervals(60).first().localMm!!,1e-6)
     }
 
-    @Test fun twoHourViewUsesOnlyRealQuartersOrRegionalFallback() {
+    @Test fun nearRadarUsesOnlyRealQuartersOrRegionalFallback() {
         val grid = parseGrid(fixture().toString(), area, t + 899)
         val model = AromeForecast(AromeBox.around(area.place)!!,
             mapOf(t + 3600 to DoubleArray(HD_POINTS) { 12.0 }),
             mapOf(t + 900 to DoubleArray(HD_POINTS) { 1.5 }))
-        val near = grid.nextHour(model)
-        assertEquals(5, near.size)
+        val near = grid.nearRadar(model).drop(1)
+        assertEquals(6, near.size)
         assertEquals(1.5, near.first().localMm!!, 0.0001)
         assertNull(near[1].hd)
         assertEquals(0.2, near[1].localMm!!, 0.0001)
         assertEquals(0.4, near[3].localMm!!, 0.0001)
         assertTrue(near.all { it.end - it.start == 900L })
         assertTrue(near.last().end >= t + 899 + 3600)
+    }
+
+    @Test fun hourlyRadarCoversPreviousAndLastHourAtEveryQuarter() {
+        for (q in 0..3) {
+            val hour = t / 3600 * 3600
+            val start = hour + q * 900L
+            val data = fixture()
+            val stamps = JSONArray((-6..100).map { start + 900L * it })
+            for (i in 0 until data.length()) data.getJSONObject(i).getJSONObject("minutely_15").put("time", stamps)
+            val grid = parseGrid(data.toString(), area, start + 899)
+            val hourly = grid.dayRadar(null)
+            assertEquals(26, hourly.size)
+            assertEquals(hour - 3600, hourly.first().start)
+            assertEquals(396.0, hourly.first().localMm!!, 0.001)
+            assertEquals(hour + 86400, hourly.last().start)
+            assertTrue(hourly.all { it.localMm != null && it.end-it.start == 3600L })
+            val hd = AromeForecast(AromeBox.around(area.place)!!,
+                mapOf(hour + 25*3600 to DoubleArray(HD_POINTS) { 2.5 }), emptyMap())
+            assertEquals(2.5, grid.dayRadar(hd).last().localMm!!, 0.001)
+        }
     }
 
     @Test fun missingIsNotDry() {
@@ -72,8 +92,6 @@ class RainForecastTest {
         assertTrue(runCatching { parseGrid(data.toString(),area,t+900) }.isFailure)
         data.getJSONObject(2).put("location_id",5)
         assertTrue(runCatching { parseGrid(data.toString(),area,t) }.isFailure)
-        assertNull(historyStep(listOf(t,t+600,t+1800)))
-        assertEquals(10L, historyStep(listOf(t,t+600,t+1200)))
     }
 
     private fun image(amount: (Int) -> Double?) =

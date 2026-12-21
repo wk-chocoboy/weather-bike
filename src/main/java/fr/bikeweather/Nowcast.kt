@@ -7,35 +7,63 @@ import kotlin.math.*
 sealed class RadarStep(val time: Long) {
     class Observed(val frame: Frame) : RadarStep(frame.time)
     class Projected(val frame: Frame, val minutes: Int) : RadarStep(frame.time + minutes * 60L) {
-        init { require(minutes == 10 || minutes == 20) }
+        init { require(minutes in 1..20) }
     }
     class Model(time: Long, val index: Int) : RadarStep(time)
 }
 
 /**
- * Fusionne des observations triées et des cumuls de modèle autour de [center].
- * [motionFrom] doit identifier la dernière observation. Les échéances +10 et +20 min
- * partent de cette observation. Le délai de publication réduit donc le temps restant.
+ * L’index 0 correspond au premier cran de chaque boucle. Les indices suivants sont des
+ * décalages depuis maintenant, indépendants du nombre de mesures reçues.
  */
-fun twoHours(center: Long, history: List<Frame>, motionFrom: Long?,
-             forecast: List<RainInterval>): List<RadarStep> = buildList {
-    val latest = history.lastOrNull { it.time <= center }
-    history.filter { it.time in center - 3600..center }.forEach { add(RadarStep.Observed(it)) }
-    var cutoff = center
-    if (latest != null && motionFrom == latest.time) {
-        for (minutes in listOf(10, 20)) {
-            val projection = RadarStep.Projected(latest, minutes)
-            if (projection.time > center) {
-                add(projection)
-                cutoff = projection.time
+internal enum class RadarWindow(val label: String, val minutes: Int, val lastIndex: Int) {
+    HALF_HOUR("30 min", 5, 7), HOUR("1 h", 10, 7), DAY("24 h", 60, 25);
+
+    val stepLabel get() = if (minutes == 60) "1 h" else "$minutes min"
+    fun timeAt(center: Long, index: Int) = center + (index - NOW) * minutes * 60L
+    fun next(index: Int) = if (index >= lastIndex) 0 else index + 1
+
+    // Une mesure n’est affichée que sous son heure réelle. Sinon on utilise
+    // le modèle couvrant le repère, sans déplacer les autres crans du curseur.
+    fun timeline(center: Long, history: List<Frame>, motionFrom: Long?,
+                 forecast: List<RainInterval>): List<RadarStep?> {
+        val latest = history.lastOrNull { it.time <= center }
+        return List(lastIndex + 1) { index ->
+            val time = timeAt(center, index)
+            val observed = if (this != DAY && time <= center) history.find { it.time == time } else null
+            val age = latest?.let { time - it.time }
+            when {
+                observed != null -> RadarStep.Observed(observed)
+                this != DAY && index >= NOW && latest != null && latest.time == motionFrom &&
+                    age != null && age in 60..1200 && age % 60 == 0L ->
+                    RadarStep.Projected(latest, (age / 60).toInt())
+                else -> forecast.indexOfFirst { time in it.start until it.end }
+                    .takeIf { it >= 0 }?.let { RadarStep.Model(time, it) }
             }
         }
     }
-    forecast.forEachIndexed { index, interval ->
-        if (interval.end > cutoff && interval.start < center + 3600) {
-            add(RadarStep.Model(minOf(interval.end, center + 3600), index))
-        }
+
+    companion object { const val NOW = 1 }
+}
+
+/**
+ * Estimation visuelle entre les milieux de deux quarts d’heure voisins.
+ * On conserve l’unité des grilles (mm par 15 min) pour la palette et on affiche
+ * une intensité en mm/h. Aucun cumul à 5 min n’est déduit de ces images.
+ */
+fun RadarStep.Model.estimate(quarters: List<RainInterval>): RainInterval {
+    val current = quarters[index]
+    val offset = time - (current.start + current.end) / 2
+    if (offset == 0L) return current
+    val other = quarters.getOrNull(index + offset.sign) ?: return current
+    if (abs(other.start - current.start) != 900L) return current
+    val fraction = abs(offset) / 900.0
+    fun blend(a: List<Double?>, b: List<Double?>) = a.zip(b) { x, y ->
+        if (x == null || y == null) null else x + (y - x) * fraction
     }
+    return current.copy(amounts = blend(current.amounts, other.amounts),
+        clouds = blend(current.clouds, other.clouds),
+        hd = current.hd?.interpolate(other.hd, fraction))
 }
 
 const val PATCH = 192
@@ -50,8 +78,8 @@ class RadarPatch(place: Place) {
     private val top = floor((1 - asinh(tan(Math.toRadians(place.lat))) / PI) * WORLD / 2).toInt() - PATCH / 2
     private val metersPerPixel = 40075016.68 * cos(Math.toRadians(place.lat)) / WORLD
 
-    fun lon(x: Int) = (left + x) * 360.0 / WORLD - 180
-    fun lat(y: Int) = Math.toDegrees(atan(sinh(PI * (1 - 2.0 * (top + y) / WORLD))))
+    fun lon(x: Number) = (left + x.toDouble()) * 360.0 / WORLD - 180
+    fun lat(y: Number) = Math.toDegrees(atan(sinh(PI * (1 - 2.0 * (top + y.toDouble()) / WORLD))))
 
     /**
      * Assemble un extrait ARGB continu à partir des tuiles de 512 px demandées à [tile].

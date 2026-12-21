@@ -1,26 +1,42 @@
-# Bike Weather · Android 0.1.7
+# Bike Weather · Android 0.1.8
 
-[Guide technique 0.1.7](docs/technique-0.1.7.md) · architecture, arborescence, responsabilités, compilation, tests et maintenance.
+**Version 0.1.8 validée sur téléphone · code Android 12.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à comparer les sept prochains jours et à suivre les précipitations sur une carte animée.
 
-[Tenues 0.1.7](docs/tenues-0.1.7.md) · réglages, couches et protections pour la durée du trajet.
+- [Suivi des user stories et recette 0.1.8 (Excel)](docs/BikeWeather-0.1.8-UAT.xlsx) · périmètre retenu, demandes d’origine, tests et points en attente.
+- [Guide technique](docs/technique-0.1.8.md) · [PDF](docs/technique-0.1.8.pdf) · [Explorateur des 11 fichiers Kotlin](docs/technique-0.1.8.html).
+- [Règles vestimentaires](docs/tenues-0.1.7.md) · [Simulateur de tenue](docs/tenues-0.1.7.html). Les règles de la 0.1.7 restent en vigueur. Télécharger les fichiers HTML pour les consulter hors ligne.
 
-[Guide technique en PDF](docs/technique-0.1.7.pdf) · [Explorateur du code commenté](docs/technique-0.1.7.html) · [Simulateur de tenue](docs/tenues-0.1.7.html). Pour les deux outils interactifs, télécharger le fichier HTML et l’ouvrir dans un navigateur. Ils fonctionnent hors ligne.
+**Évolutions depuis la 0.1.7** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
 
-[Guide historique de la version 0.1.6](docs/guide-0.1.6.md) · données, calculs, seuils vestimentaires, radar et API.
-
-**Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
+**Contrôles** — 42 tests JVM réussis et analyse Android sans anomalie. Les cinq tests Android ont été compilés. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
 
 ### Installation et essai
 
 Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
-- **Radar → 2 h** — vue initiale, puis dernier mode mémorisé. La frise couvre une heure avant et après le repère « Maintenant ». « Actuel » revient à la dernière observation récente ou au modèle. Tester « Lire », « Pause » et le curseur.
-- **Radar → 24 h** — départ au créneau choisi, sans extrapolation. Les pas de 15 et 30 min passent à 1 h à la dernière heure pleine disponible en haute fréquence. « 1 h » force les cumuls horaires. Vérifier la mention AROME-PI puis AROME HD et le repli régional.
+- **Semaine** — comparer aujourd’hui et les six jours suivants dans le fuseau du lieu. Toucher une ligne pour le temps prévu, le cumul de précipitations (mm) et la rafale maximale (km/h). Vérifier que le départ sélectionné reste le même au retour.
+- **Radar** — la vue 30 min s’ouvre par défaut. Chaque vue commence à « Maintenant », indépendamment du départ sélectionné dans Aujourd’hui. Le premier cran montre le pas précédent.
 
-**Extrapolation locale expérimentale** — le téléphone mesure le déplacement par corrélation des opacités sur les deux dernières images RainViewer à 10 min d’intervalle. La dernière zone de 192 × 192 pixels au zoom 7 est déplacée à vitesse constante à +10 et +20 min au maximum, en ignorant les échéances déjà passées. Le retard de diffusion réduit donc la durée projetée. Un champ uniforme, une corrélation insuffisante ou des tuiles manquantes donnent « Sans extrapolation ». La projection ignore l’évolution de l’intensité et la formation de nouveaux échos. Les prévisions prennent ensuite le relais par quarts d’heure, avec le créneau du cumul indiqué sous l’heure. Les deux sources peuvent diverger au raccord.
+| Vue | Unique cran passé | Dernier cran | Pas fixe | Positions |
+|---|---|---|---|---|
+| 30 min | −5 min | +30 min | 5 min | 8 |
+| 1 h | −10 min | +1 h | 10 min | 8 |
+| 24 h | −1 h | +24 h | 1 h | 26 |
+
+**Lecture** — les trois vues démarrent sur « Maintenant » à l’ouverture. Après la dernière image, la lecture reprend au tout début de la barre (−5 min, −10 min ou −1 h selon la vue) puis repasse par « Maintenant ». Le curseur suspend la lecture. Le bouton « Maintenant » permet de revenir à l’heure actuelle. L’heure de l’image, sa position relative et le compteur sont sous la barre. Délais de 950 ms par image et 1,8 s en fin de boucle. Une pause choisie manuellement est conservée au retour du premier plan.
+
+**Sources** — [Nowcast.kt](src/main/java/fr/bikeweather/Nowcast.kt) réserve la mention « Observé » aux images RainViewer correspondant exactement à l’heure du cran. Pour les deux vues courtes, le téléphone peut déplacer l’extrait local de 192 × 192 pixels au zoom 7 selon le mouvement mesuré sur deux observations voisines espacées de dix minutes. L’extrapolation est limitée à 20 minutes depuis l’observation, retard de publication compris. Si la mesure est incertaine, elle est ignorée.
+
+**Estimations** — pour les autres positions des vues courtes, l’intensité en mm/h est estimée entre les milieux des quarts d’heure voisins. Les pas de 5 et 10 min concernent l’affichage. La vue 24 h indique l’heure du repère et la tranche horaire du modèle qui le contient. À 14 h 37, le cran +24 h représente le cumul de demain entre 14 h et 15 h. La grille régionale complète les heures manquantes du modèle HD, y compris le créneau passé. Les données manquantes ne doivent pas être interprétées comme une absence de pluie.
 
 **Zoom** — pincer ou utiliser + et − pendant la lecture. « Recentrer » revient au départ et au zoom initial. La prévision HD reste centrée sur le départ. La carte régionale s’élargit par paliers, sans changer le cumul au repère. Un chargement peut être différé pour respecter le quota.
+
+### Données de la semaine
+
+[Weather.kt](src/main/java/fr/bikeweather/Weather.kt) demande à Open-Meteo sept journées civiles dans la requête météo existante. Les champs `daily` couvrent toute la journée, y compris les heures déjà passées aujourd’hui. Le code météo résume le phénomène le plus marqué. La goutte indique la plus forte probabilité horaire de précipitations, distincte du cumul journalier. Le vent est le maximum horaire à 10 m. Les rafales sont séparées.
+
+[Week.kt](src/main/java/fr/bikeweather/Week.kt) place les minima et maxima arrondis sur une échelle commune en °C. Un tiret indique une valeur inconnue. Après minuit, les journées passées du cache disparaissent. Une série courte est signalée. [WeekTest.kt](src/test/java/fr/bikeweather/WeekTest.kt) couvre aussi les changements d’heure et la compatibilité avec le cache horaire de la 0.1.7.
 
 ### Carte prévisionnelle
 
@@ -42,6 +58,10 @@ Pour la variante de test compacte ARM64, utiliser `./gradlew -I gradle/compact.g
 
 L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debug.apk`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
 
+## Archives et cadrage initial
+
+Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.8](docs/technique-0.1.8.md). Versions précédentes du guide [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
+
 ### Ancienne [maquette interactive](maquette.html) · référence graphique
 
 Ouvrir le fichier HTML autonome dans un navigateur. À Bezons, comparer 8 h et 18 h, consulter le radar puis revenir et changer la vitesse ou l’effort en haut à droite. Les données, les seuils et la carte sont fictifs. Aucun appel réseau. La sélection de ville reste à développer.
@@ -60,11 +80,11 @@ Le cahier des charges impose trois piliers, la confidentialité et des règles l
 
 **Historique lu le 20/12/2026.** Les trois plans XD de 375 × 812 reprennent les données de l’accueil. Analyse des calques et de l’aperçu intégré, sans parcours interactif défini. L’aperçu présente un vélo illustré, un verdict, les trois températures, le vent, la pluie, l’air et trois onglets (aujourd’hui, heures, jours). Les captures concurrentes restent absentes. Le cahier des charges actuel ajoute explicitement la tenue et la carte, absentes des 17 descriptions météo du classeur.
 
-| Feuil1 · lignes | Demandes historiques | Proposition à valider |
+| Feuil1 · lignes | Demandes historiques | Décision ou piste |
 |---|---|---|
 | 2–7 | Aujourd’hui, air, vent, température, deux ressentis, pluie | Garder les informations météo, reporter l’air et qualifier le confort cycliste. |
-| 8–12 | Température, deux ressentis, pluie et air sur 60 h | Commencer par 24 h avec départ sélectionnable. Ajouter le vent horaire nécessaire au calcul. |
-| 13–18 | Vent, température, deux ressentis et pluie sur 10 jours, air sur 4 jours | Reporter. Éviter un ressenti vélo unique pour une journée entière. |
+| 8–12 | Température, deux ressentis, pluie et air sur 60 h | Maintenir les 24 h et abandonner les 60 h. |
+| 13–18 | Vent, température, deux ressentis et pluie sur 10 jours, air sur 4 jours | Afficher vent, température et précipitations sur 7 jours. Ressentis journaliers et air hors version. |
 | 19–22 | Deux codes sans description, gestion de dossiers hors connexion et changement de langue | Écarter la gestion de dossiers étrangère au produit. Conserver un état hors ligne météo et le français initial. |
 
 Sur 19 descriptions, 8 portent « No » et 11 ont un statut vide. Aucune validation positive consignée. Le code US-case-06 est réutilisé pour la pluie du jour et la pollution journalière. Les lignes servent donc de repères. Les documents originaux restent hors dépôt.
@@ -80,7 +100,7 @@ Sur 19 descriptions, 8 portent « No » et 11 ont un statut vide. Aucune validat
 - **Aujourd’hui** — ville et actualisation, « Maintenant » ou départ choisi sur 24 h glissantes, tenue illustrée, protection à emporter et raison courte. Température de l’air, ressenti météo, confort à vélo, pluie en % et mm avec intervalle. Vent, rafales, humidité et détails accessibles en dépliant. Changer d’heure recalcule tout localement et distingue clairement le futur du présent.
 - **Radar** — prévisions par défaut, historique distinct, zoom, déplacement, recentrage, animation, curseur, progression et pas de temps.
 - **Localisation** — recherche de ville sur validation, désambiguïsation, dernier lieu mémorisé. Position approximative sur demande au premier plan uniquement. Si refus, recherche toujours accessible. Aucun géocodage inverse indispensable.
-- **Ensuite** — essayer 48–60 h si le besoin dépasse le retour du soir, puis favoris et vue journalière si demandés. Dix jours sont possibles chez certains modèles, peu utiles pour choisir une veste. Reporter l’air (indice européen CAMS, date et source visibles, maille régionale). Écarter du MVP comptes, publicité, suivi de trajet, serveur, IA à l’usage, avatars et profil physiologique.
+- **Ensuite** — Reporter l’air (indice européen CAMS, date et source visibles, maille régionale). Écarter du MVP comptes, publicité, suivi de trajet, serveur, IA à l’usage, avatars et profil physiologique.
 
 ## Sources et arbitrages
 
