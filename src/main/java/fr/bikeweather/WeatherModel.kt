@@ -21,7 +21,7 @@ fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
 }
 
 /**
- * État partagé des trois onglets. Le ViewModel survit à la rotation de l’écran.
+ * État partagé des quatre onglets. Le ViewModel survit à la rotation de l’écran.
  * [store] sépare les préférences de l’application de celles des tests Android.
  * La fiche météo et les grilles de [RadarData] ont des durées de validité distinctes.
  */
@@ -54,6 +54,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     private var airRequest: Job? = null
     private var airRetryAt = 0L
     val radarData = RadarData(app.cacheDir)
+    internal val trip = TripModel(TripKey(app, store), viewModelScope)
     private var request: Job? = null
     private var retryAt = 0L
 

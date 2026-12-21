@@ -50,7 +50,7 @@ fun cities(query: String): List<Place> {
     }
 }
 
-private const val fields = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
+internal const val fields = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
     "wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day,cloud_cover"
 
 /**
@@ -66,11 +66,11 @@ fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude
 private fun Any?.number() = (this as? Number)?.toDouble()?.takeIf { it.isFinite() }
 
 /**
- * Construit jusqu’à 24 départs à partir de [now] en secondes Unix.
+ * Construit jusqu’à [limit] départs (24 par défaut) à partir de [now] en secondes Unix.
  * Seul le premier peut utiliser les conditions actuelles de 30 min au plus.
  * Un champ absent reste inconnu. Une rupture horaire dans la série de départs est rejetée.
  */
-fun parseForecast(raw: String, now: Long): Forecast {
+fun parseForecast(raw: String, now: Long, limit: Int = 24): Forecast {
     val json = JSONObject(raw)
     val zone = ZoneId.of(json.getString("timezone"))
     val data = json.getJSONObject("hourly")
@@ -79,7 +79,7 @@ fun parseForecast(raw: String, now: Long): Forecast {
     val start = (0 until stamps.length()).lastOrNull { now - stamps.getLong(it) in 0..3599 }
         ?: throw IOException("Période expirée")
     fun hourly(key: String, index: Int) = data.optJSONArray(key)?.opt(index).number()
-    val hours = (start until minOf(start + 24, stamps.length())).map { i ->
+    val hours = (start until minOf(start + limit, stamps.length())).map { i ->
         val time = stamps.getLong(i)
         require(time == stamps.getLong(start) + (i-start)*3600L)
         val actual = current.takeIf { i == start }

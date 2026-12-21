@@ -29,6 +29,32 @@ class AppTest {
         ui.setContent { App(model) }
     }
 
+    @Test fun tripIsOptionalAndKeyDialogCanBeCancelled() {
+        seedForecast()
+        app.getSharedPreferences("test-weather.ors", 0).edit().clear().commit()
+        start()
+        ui.onNodeWithTag("tab-TRIP").performClick()
+        ui.onNodeWithText("Ajouter ma clé openrouteservice").performScrollTo().performClick()
+        ui.onNodeWithText("Enregistrer").assertIsNotEnabled()
+        ui.onNodeWithText("Annuler").performClick()
+        ui.onNodeWithTag("tab-TODAY").performClick()
+        ui.onNodeWithText("Départ").assertExists()
+    }
+
+    @Test fun personalKeyRoundTripAndRemoval() {
+        val storage = TripKey(app, "test-secret")
+        val value = java.util.UUID.randomUUID().toString()
+        try {
+            storage.save(value)
+            Assert.assertTrue(TripKey(app, "test-secret").read() == value)
+            Assert.assertFalse(app.getSharedPreferences("test-secret.ors", 0)
+                .all.values.any { it.toString().contains(value) })
+        } finally {
+            storage.save("")
+        }
+        Assert.assertFalse(storage.configured)
+    }
+
     @Test fun radarStartsAtThirtyMinutesEvenAfterUpgrade() {
         prefs.edit().putBoolean("shortRadar", false).commit()
         val model = WeatherModel(app, "test-weather")

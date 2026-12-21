@@ -1,9 +1,19 @@
-# Bike Weather · Android 0.1.10
+# Bike Weather · Android 0.1.11
 
-**Version validée sur téléphone · ARM64 · code 15.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à suivre la qualité de l’air, à comparer les sept prochains jours et à consulter le radar animé.
+**Version validée sur téléphone · ARM64 · code 16.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
 
-- [Suivi des user stories et recette 0.1.10 (Excel)](docs/BikeWeather-0.1.10-UAT.xlsx)
-- [Guide technique](docs/technique-0.1.10.md) · [PDF](docs/technique-0.1.10.pdf) · [Explorateur des 15 fichiers Kotlin](docs/technique-0.1.10.html)
+- [Suivi des user stories et recette 0.1.11 (Excel)](docs/BikeWeather-0.1.11-UAT.xlsx)
+- [Guide technique](docs/technique-0.1.11.md) · [PDF](docs/technique-0.1.11.pdf) · [Explorateur des 20 fichiers Kotlin](docs/technique-0.1.11.html)
+
+### Trajet · 0.1.11
+
+1. **Choisir les lieux.** Rechercher deux adresses ou réutiliser le lieu approximatif d’Aujourd’hui. Vérifier les libellés, puis consulter la carte zoomable. Inverser les lieux relance le calcul vélo.
+2. **Choisir le départ.** Les 24 créneaux partagent le même tracé. La vitesse moyenne détermine la durée et l’arrivée. La durée manuelle d’Aujourd’hui reste indépendante.
+3. **Préparer la tenue.** Consulter les prévisions horaires au départ, à mi-distance du tracé et à l’arrivée. Les trois catégories de vêtements tiennent compte de ces points et du profil vélo. Des averses restent possibles entre les points.
+
+**Accès aux itinéraires.** La version du dépôt demande une clé personnelle openrouteservice dans Trajet. Android Keystore protège la clé de chiffrement locale. Les autres onglets restent accessibles sans compte HeiGIT. Le ZIP et l’APK personnels sont exclus du dépôt. [Installation, données transmises et tests](docs/trajet-0.1.11.md).
+
+**Essai de référence du 21 décembre 2026.** Hôtel de ville de Bezons → Grande Arche de la Défense, 5 522,9 m et 17 minutes à 20 km/h. La recherche « Mairie de Bezons » peut proposer le centre de la commune avant la mairie.
 
 ### Cycliste animée · 0.1.10
 
@@ -31,13 +41,14 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 **Rappel des changements de la 0.1.8** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
 
-**Contrôles** — 51 tests JVM réussis et analyse Android sans anomalie. Les essais en direct ont couvert la météo et l’AQI à Bezons ainsi que les scènes à Marseille. Les sept tests Android ont été compilés sans exécution instrumentée. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
+**Contrôles 0.1.11** — 59 tests JVM réussis, analyse Android sans anomalie et neuf tests Android compilés sans exécution instrumentée. Validation globale sur téléphone. Les essais réseau ont couvert les adresses, le tracé et la météo du parcours. Le calcul a été vérifié sur 24 départs et cinq vitesses pour le trajet de référence.
 
 ### Installation et essai
 
-Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
+Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. HeiGIT reçoit les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
+- **Trajet** — vérifier la distance et l’arrivée, comparer deux heures et changer la vitesse. Tester le retour de la tenue à la carte, puis effacer le trajet.
 - **Semaine** — comparer aujourd’hui et les six jours suivants dans le fuseau du lieu. Toucher une ligne pour le temps prévu, le cumul de précipitations (mm) et la rafale maximale (km/h). Vérifier que le départ sélectionné reste le même au retour.
 - **Radar** — la vue 30 min s’ouvre par défaut. Chaque vue commence à « Maintenant », indépendamment du départ sélectionné dans Aujourd’hui. Le premier cran montre le pas précédent.
 
@@ -83,7 +94,7 @@ L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debu
 
 ## Archives et cadrage initial
 
-Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.10](docs/technique-0.1.10.md). Versions précédentes du guide [0.1.9](docs/technique-0.1.9.md), [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
+Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.11](docs/technique-0.1.11.md). Versions précédentes du guide [0.1.10](docs/technique-0.1.10.md), [0.1.9](docs/technique-0.1.9.md), [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
 
 ### Ancienne [maquette interactive](maquette.html) · référence graphique
 

@@ -5,3 +5,9 @@ local.properties
 .idea/
 *.jks
 *.keystore
+
+# Identifiants locaux et paquets de test personnels
+ors-personal.txt
+*.apk
+*.aab
+BikeWeather-*-personnel*.zip

@@ -73,17 +73,19 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
 }
 
 private enum class Tab(val title: String, val icon: Int) {
-    TODAY("Aujourd’hui", R.drawable.bike), WEEK("Semaine", R.drawable.calendar), RADAR("Radar", R.drawable.rad)
+    TODAY("Aujourd’hui", R.drawable.bike), TRIP("Trajet", R.drawable.route),
+    WEEK("Semaine", R.drawable.calendar), RADAR("Radar", R.drawable.rad)
 }
 
 /**
- * Racine Compose des trois onglets. Le choix du départ dépend du lieu.
+ * Racine Compose des quatre onglets. Le choix du départ dépend du lieu.
  * La reprise réactive le contrôle de fraîcheur. La pause arrête la localisation
  * et signale au radar de suspendre la lecture.
  */
 @Composable
 internal fun App(model: WeatherModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    val trip = tab == Tab.TRIP
     val radar = tab == Tab.RADAR
     var settings by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
@@ -114,7 +116,7 @@ internal fun App(model: WeatherModel) {
             }
         }
     }
-    if (settings) Settings(model.ride, { settings = false }) { model.settings(it); settings = false }
+    if (settings) Settings(model.ride, { settings = false }, trip, model.trip.route?.metres) { model.settings(it); settings = false }
     if (search || place == null) {
         CitySearch(model.message, model.place != null, { search = false }, {
             search = false
@@ -124,7 +126,7 @@ internal fun App(model: WeatherModel) {
     }
     BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
     Column(Modifier.fillMaxSize().safeDrawingPadding().widthIn(max = 600.dp).padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!trip) Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable { search = true }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.pin), "Changer de ville", Modifier.size(23.dp), tint = Purple)
@@ -147,7 +149,8 @@ internal fun App(model: WeatherModel) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, model) }
+            if (trip) TripScreen(model.trip, place, model.ride, currentTime, resumed) { settings = true }
+            else if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, model) }
             else key(tab, place) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll),
@@ -169,13 +172,16 @@ internal fun App(model: WeatherModel) {
         Row(Modifier.padding(vertical = 7.dp)) {
             Tab.entries.forEach { item ->
                 val selected = tab == item
-                Button({ tab = item }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
+                Button({
+                    if (item == Tab.TRIP && selected) model.trip.page = TripPage.EDIT
+                    tab = item
+                }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
                         containerColor = if (selected) Ink else Color.White,
                         contentColor = if (selected) Color.White else Muted)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(item.icon), null, Modifier.size(21.dp))
-                        Text(item.title, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(item.title, fontSize = if (item == Tab.TODAY) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
                     }
                 }
             }
@@ -186,7 +192,7 @@ internal fun App(model: WeatherModel) {
 fun time(epoch: Long, zone: ZoneId, format: String = "HH:mm"): String =
     Instant.ofEpochSecond(epoch).atZone(zone).format(DateTimeFormatter.ofPattern(format))
 
-private fun Hour.icon(): Int = when {
+internal fun Hour.icon(): Int = when {
     precipitation -> R.drawable.wet
     code == null || code >= 2 -> R.drawable.cloud
     daylight == true -> R.drawable.sun
@@ -200,7 +206,7 @@ private fun Hour.icon(): Int = when {
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
 @Composable
-private fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, choose: (Long) -> Unit) {
+internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
         snapshotFlow { pager.currentPage }.collect { index ->
@@ -342,7 +348,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
  * la couche extérieure, les jambes et les mains. Les autres pièces restent listées en texte.
  */
 @Composable
-private fun Outfit(advice: Advice) {
+internal fun Outfit(advice: Advice) {
     val worn = advice.wear
     val highlights = listOfNotNull(
         worn.lastOrNull { it in listOf(Gear.RAIN, Gear.SHELL, Gear.WINTER, Gear.LONG, Gear.LIGHT) },
@@ -401,17 +407,23 @@ private fun OutfitGroup(title: String, pieces: List<Gear>, empty: String) {
 
 /** Les changements restent locaux au dialogue jusqu’à la validation par « Appliquer ». */
 @Composable
-private fun Settings(ride: Ride, dismiss: () -> Unit, save: (Ride) -> Unit) {
+private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Double?, save: (Ride) -> Unit) {
     var value by remember { mutableStateOf(ride) }
     AlertDialog(onDismissRequest = dismiss, title = { Text("Mon trajet") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Vitesse moyenne · ${value.speed} km/h")
             Slider(value.speed.toFloat(), { value = value.copy(speed = it.roundToInt()) },
                 valueRange = 10f..35f, steps = 24)
-            Text("Durée · ${value.minutes} min")
-            Slider(value.minutes.toFloat(), { value = value.copy(minutes = (it / 15).roundToInt() * 15) },
-                valueRange = 15f..180f, steps = 10,
-                modifier = Modifier.semantics { contentDescription = "Durée du trajet" })
+            if (trip) {
+                Caption(metres?.let { "Durée estimée · ${rideMinutes(it, value.speed)} min" }
+                    ?: "La durée sera calculée à partir de la distance.")
+                Caption("Vitesse, effort et sensibilité partagés avec Aujourd’hui.")
+            } else {
+                Text("Durée · ${value.minutes} min")
+                Slider(value.minutes.toFloat(), { value = value.copy(minutes = (it / 15).roundToInt() * 15) },
+                    valueRange = 15f..180f, steps = 10,
+                    modifier = Modifier.semantics { contentDescription = "Durée du trajet" })
+            }
             Text("Effort", fontWeight = FontWeight.SemiBold)
             Effort.entries.forEach { effort ->
                 Row(Modifier.fillMaxWidth().clickable { value = value.copy(effort = effort) },
