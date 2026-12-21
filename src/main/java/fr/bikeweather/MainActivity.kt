@@ -9,8 +9,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -146,13 +149,15 @@ internal fun App(model: WeatherModel) {
         Box(Modifier.weight(1f)) {
             if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, model) }
             else key(tab, place) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxSize().verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
-                        if (tab == Tab.WEEK) Week(forecast)
-                        else Today(forecast, chosen, model.ride, currentTime, { chosen = it }, { tab = Tab.RADAR })
+                        if (tab == Tab.WEEK) Week(forecast, model.air, model.airStatus)
+                        else Today(forecast, chosen, model.ride, currentTime, model.air, model.airStatus,
+                            scroll, { chosen = it }, { tab = Tab.RADAR })
                     } else if (!model.loading) {
                         Button(onClick = { model.load(true) }) { Text("Réessayer") }
                         TextButton(onClick = { search = true }) { Text("Changer de ville") }
@@ -195,8 +200,7 @@ private fun Hour.icon(): Int = when {
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
 @Composable
-private fun DeparturePicker(hours: List<Hour>, zone: ZoneId, initial: Int, choose: (Long) -> Unit) {
-    val pager = rememberPagerState(initialPage = initial) { hours.size }
+private fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
         snapshotFlow { pager.currentPage }.collect { index ->
@@ -260,9 +264,21 @@ private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: M
  * La durée du trajet agit sur la tenue. L’encart pluie reste celui du créneau sélectionné.
  */
 @Composable
-private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, choose: (Long) -> Unit, openRadar: () -> Unit) {
+private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
+                  air: AirForecast?, airStatus: String, scroll: ScrollState,
+                  choose: (Long) -> Unit, openRadar: () -> Unit) {
     val h = f.hours.find { it.time == chosen } ?: f.hours.first()
     val zone = f.zone
+    val currentAir = air?.hours?.get(h.time)
+    val scope = rememberCoroutineScope()
+    val rainDetails = remember { BringIntoViewRequester() }
+    var airOpen by rememberSaveable { mutableStateOf(false) }
+    val pager = key(f.hours.first().time) {
+        rememberPagerState(initialPage = f.hours.indexOf(h)) { f.hours.size }
+    }
+    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }) { index ->
+        scope.launch { pager.scrollToPage(index) }
+    }
     val advice = remember(f, h, ride, currentTime) { f.outfit(h, ride, currentTime) }
     val image = when (h.icon()) {
         R.drawable.wet -> R.drawable.ride_wet
@@ -276,17 +292,21 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, choo
                 Image(painterResource(h.icon()), null, Modifier.size(22.dp))
                 Text(h.description, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
-            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 46.sp, fontWeight = FontWeight.Bold)
-            Caption("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "inconnu"))
+            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 44.sp, lineHeight = 49.sp, fontWeight = FontWeight.Bold)
+            Text("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "—"),
+                fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
+            Indicators(h.risk, currentAir, openRain = {
+                scope.launch { rainDetails.bringIntoView() }
+            }, openAir = { airOpen = true })
         }
-        Image(painterResource(image), null, Modifier.weight(1.35f).aspectRatio(1.21f))
+        Image(painterResource(image), null, Modifier.weight(1.08f).aspectRatio(1.21f))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text(if (h == f.hours.first()) "Maintenant" else time(h.time, zone, "dd/MM · HH:mm z"), color = Purple)
     }
     key(f.hours.first().time) {
-        DeparturePicker(f.hours, zone, f.hours.indexOf(h), choose)
+        DeparturePicker(f.hours, zone, pager, choose)
     }
     HorizontalDivider()
     Column {
@@ -295,20 +315,24 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, choo
     }
     if (advice == null) Text("Température manquante, tenue indisponible.")
     else Outfit(advice)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
-        .clickable(onClick = openRadar).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(R.drawable.wet), null, Modifier.size(26.dp))
-        Column(Modifier.weight(1f)) {
-            val risk = h.risk?.let { "$it %" } ?: "inconnue"
-            Text("Pluie · $risk · ${time(h.time, zone)}–${time(h.time+3600,zone)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir les prévisions")
+    Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
+            .clickable(onClick = openRadar).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Image(painterResource(R.drawable.wet), null, Modifier.size(26.dp))
+            Column(Modifier.weight(1f)) {
+                val risk = h.risk?.let { "$it %" } ?: "inconnue"
+                Text("Pluie · $risk · ${time(h.time, zone)}–${time(h.time+3600,zone)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir les prévisions")
+            }
+            Text("›", fontSize = 26.sp)
         }
-        Text("›", fontSize = 26.sp)
+        AirCard(currentAir, airStatus) { airOpen = true }
     }
     val dir = h.direction?.let { "N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO".split(" ")[(it/22.5).roundToInt()%16] }.orEmpty()
     Caption("Vent $dir ${h.wind ?: "—"} km/h · Rafales ${h.gust ?: "—"} km/h · Humidité ${h.humidity ?: "—"} %")
     Caption("Heures locales · ${zone.id}. Conseils indicatifs selon le vent, la pluie et l’effort.")
+    TextButton(onClick = { scope.launch { scroll.animateScrollTo(0) } }) { Text("↑ Revenir au départ") }
     val uri = LocalUriHandler.current
     TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text("Météo adaptée d’Open-Meteo · CC BY 4.0") }
 }

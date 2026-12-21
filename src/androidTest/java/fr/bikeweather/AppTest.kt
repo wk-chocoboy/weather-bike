@@ -77,6 +77,23 @@ class AppTest {
         checkDeparture()
     }
 
+    @Test fun airGraphAndRainFollowTheSameDeparture() {
+        seedForecast()
+        start()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("AQI 32 · Correcte").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Pluie 5 %").assertIsDisplayed()
+        ui.onNodeWithText("AQI 32 · Correcte").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("air-hour-1").performScrollTo().performClick()
+        ui.onNodeWithTag("air-hour-1").assertIsSelected()
+        ui.onNodeWithContentDescription("Fermer").performClick()
+        ui.onNodeWithText("AQI 67 · Mauvaise").assertIsDisplayed()
+        ui.onNodeWithText("85 %").assertIsSelected()
+        ui.onNodeWithText("Pluie 85 %").performClick()
+        ui.onNodeWithText("Pluie · 85 %", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("↑ Revenir au départ").performClick()
+        ui.onNodeWithText("Pluie 85 %").assertIsDisplayed()
+    }
+
     private fun seedForecast() {
         val start = now() / 3600 * 3600
         val data = JSONObject().put("timezone","Europe/Paris").put("hourly",JSONObject()
@@ -88,7 +105,11 @@ class AppTest {
             .put("time", JSONArray((0L..6).map { first.plusDays(it).atStartOfDay(ZoneId.of("Europe/Paris")).toEpochSecond() }))
             .put("precipitation_sum", JSONArray("[0,2.1]"))
             .put("wind_gusts_10m_max", JSONArray("[10,34]")))
+        val air = JSONObject().put("hourly", JSONObject()
+            .put("time", JSONArray((0..23).map { start+it*3600 }))
+            .put("european_aqi", JSONArray("[32,67]")))
         prefs.edit().putString("name","Bezons")
+            .putString("air",air.toString()).putLong("airTime",now())
             .putString("lat","48.93").putString("lon","2.21")
             .putString("raw",data.toString()).putLong("time",now()).commit()
     }

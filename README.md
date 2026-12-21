@@ -1,14 +1,27 @@
-# Bike Weather · Android 0.1.8
+# Bike Weather · Android 0.1.9
 
-**Version 0.1.8 validée sur téléphone · code Android 12.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à comparer les sept prochains jours et à suivre les précipitations sur une carte animée.
+**Version validée sur téléphone · ARM64 · code 13.** Bike Weather aide les cyclistes à choisir leur tenue pour un départ dans les 24 h, à suivre la qualité de l’air, à comparer les sept prochains jours et à consulter le radar animé.
 
-- [Suivi des user stories et recette 0.1.8 (Excel)](docs/BikeWeather-0.1.8-UAT.xlsx) · périmètre retenu, demandes d’origine, tests et points en attente.
-- [Guide technique](docs/technique-0.1.8.md) · [PDF](docs/technique-0.1.8.pdf) · [Explorateur des 11 fichiers Kotlin](docs/technique-0.1.8.html).
+- [Suivi des user stories et recette 0.1.9 (Excel)](docs/BikeWeather-0.1.9-UAT.xlsx)
+- [Guide technique](docs/technique-0.1.9.md) · [PDF](docs/technique-0.1.9.pdf) · [Explorateur des 13 fichiers Kotlin](docs/technique-0.1.9.html)
+
+### Qualité de l’air et pluie
+
+Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Toucher AQI pour comparer les heures et sélectionner un départ sur le graphique. Dans Semaine, ouvrir un jour pour lire l’heure du pic.
+
+[AirQuality.kt](src/main/java/fr/bikeweather/AirQuality.kt) lit l’[API Air Quality d’Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) pour les coordonnées du lieu. CAMS ENSEMBLE et CAMS Global fournissent des prévisions régionales. Les conditions peuvent varier au niveau de la rue. Usage personnel de l’API gratuite uniquement.
+
+- Le départ utilise l’indice européen à l’instant Unix choisi. La pluie couvre l’heure suivante. L’indice ne modifie pas les règles vestimentaires.
+- [AirUi.kt](src/main/java/fr/bikeweather/AirUi.kt) distingue six niveaux de qualité, avec les bornes supérieures incluses de 20, 40, 60, 80 et 100 puis les valeurs au-delà de 100. Le polluant dominant est celui dont le sous-indice égale l’indice global, ex æquo inclus. Les concentrations des cinq polluants sont en µg/m³.
+- Semaine affiche le premier maximum de chaque jour civil local sur quatre jours au plus. Un astérisque signale un jour partiel. Un tiret indique une valeur absente.
+- [WeatherModel.kt](src/main/java/fr/bikeweather/WeatherModel.kt) relit le cache indépendant de l’air à chaque chargement météo. Rafraîchissement après une heure ou sur demande, secours pendant six heures, remise à zéro au changement de lieu. Le téléphone contacte directement `air-quality-api.open-meteo.com`.
+- Test réel ciblé avec `./gradlew -PliveApis testDebugUnitTest --tests fr.bikeweather.LiveApiTest.airBezons`. Autoriser aussi `api.open-meteo.com` pour la correspondance avec les 24 départs météo.
+
 - [Règles vestimentaires](docs/tenues-0.1.7.md) · [Simulateur de tenue](docs/tenues-0.1.7.html). Les règles de la 0.1.7 restent en vigueur. Télécharger les fichiers HTML pour les consulter hors ligne.
 
-**Évolutions depuis la 0.1.7** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
+**Rappel des changements de la 0.1.8** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
 
-**Contrôles** — 42 tests JVM réussis et analyse Android sans anomalie. Les cinq tests Android ont été compilés. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
+**Contrôles** — 47 tests JVM réussis, deux tests en direct à Bezons (météo et AQI) et analyse Android sans anomalie. Les six tests Android ont été compilés sans exécution instrumentée. La validation sur téléphone est manuelle. L’APK ARM64 de test conserve la signature de la version précédente. Avant toute commercialisation, revoir les licences, quotas et coûts des services ainsi que la signature de production.
 
 ### Installation et essai
 
@@ -60,7 +73,7 @@ L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debu
 
 ## Archives et cadrage initial
 
-Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.8](docs/technique-0.1.8.md). Versions précédentes du guide [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
+Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.9](docs/technique-0.1.9.md). Versions précédentes du guide [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
 
 ### Ancienne [maquette interactive](maquette.html) · référence graphique
 

@@ -47,6 +47,12 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     var message by mutableStateOf("")
     var loading by mutableStateOf(false)
         private set
+    internal var air by mutableStateOf<AirForecast?>(null)
+        private set
+    var airStatus by mutableStateOf("")
+        private set
+    private var airRequest: Job? = null
+    private var airRetryAt = 0L
     val radarData = RadarData(app.cacheDir)
     private var request: Job? = null
     private var retryAt = 0L
@@ -69,11 +75,15 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
      */
     fun select(value: Place) {
         if (place != value) {
+            airRequest?.cancel()
+            air = null
+            airStatus = ""
             forecast = null
             updated = 0
             prefs.edit {
                 putString("name", value.name).putString("lat", value.lat.toString())
                 putString("lon", value.lon.toString()).remove("raw").remove("time")
+                    .remove("air").remove("airTime")
             }
             place = value
         }
@@ -87,6 +97,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
      */
     fun load(force: Boolean = false) {
         val target = place ?: return
+        loadAir(target, force)
         request?.cancel()
         request = viewModelScope.launch {
             loading = true
@@ -117,6 +128,39 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
                 }
             }
             loading = false
+        }
+    }
+
+    // L’air a son propre cache et son propre quota. Une panne ne bloque jamais la météo.
+    private fun loadAir(target: Place, force: Boolean) {
+        if (airRequest?.isActive == true) return
+        airRequest = viewModelScope.launch {
+            val saved = prefs.getLong("airTime", 0)
+            val age = now() - saved
+            val raw = prefs.getString("air", null)
+            val cached = if (raw != null && age in 0..21600) withContext(Dispatchers.Default) {
+                runCatching { parseAir(raw) }.getOrNull()
+            } else null
+            air = cached
+            airStatus = ""
+            if (!force && age < 3600 && cached?.covers(now()) == true) return@launch
+            airStatus = "Actualisation de l’air…"
+            try {
+                if (now() < airRetryAt) throw Unavailable(429)
+                val (text, result) = withContext(Dispatchers.IO) {
+                    val response = fetch(airUrl(target))
+                    response to parseAir(response)
+                }
+                air = result
+                airStatus = ""
+                prefs.edit { putString("air", text).putLong("airTime", now()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is Unavailable && e.status == 429) airRetryAt = now() + 1800
+                airStatus = if (cached != null) "Air en cache · actualisation impossible."
+                    else "Air indisponible. " + networkError(e)
+            }
         }
     }
 

@@ -13,6 +13,25 @@ class LiveApiTest {
     @Test fun marseille() = weather("Marseille", "Europe/Paris")
     @Test fun montreal() = weather("Montréal", "America/Toronto")
 
+    @Test fun airBezons() {
+        val place = Place("Bezons", 48.92426, 2.2128)
+        val f = parseForecast(fetch(forecastUrl(place)), now())
+        val raw = fetch(airUrl(place))
+        val air = parseAir(raw)
+        val data = JSONObject(raw).getJSONObject("hourly")
+        val stamps = data.getJSONArray("time")
+        for (h in f.hours) {
+            val i = (0 until stamps.length()).first { stamps.getLong(it) == h.time }
+            val a = air.hours.getValue(h.time)
+            check(a.index == data.getJSONArray("european_aqi").getDouble(i).roundToInt())
+            check(a.readings.values.all { it.concentration != null && it.index != null })
+            check(a.dominant.isNotEmpty())
+        }
+        val peaks = f.days.map { air.peak(it.date, f.zone)?.hour?.index }
+        println("AQI au départ · ${air.hours[f.hours.first().time]} · pics $peaks")
+        check(peaks.take(4).all { it != null } && peaks.drop(4).all { it == null })
+    }
+
     private fun weather(city: String, zone: String) {
         val place = cities(city).first { it.name.substringBefore(',') == city }
         val raw = fetch(forecastUrl(place))
