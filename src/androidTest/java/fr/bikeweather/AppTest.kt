@@ -116,8 +116,21 @@ class AppTest {
         ui.onNodeWithText("85 %").assertIsSelected()
         ui.onNodeWithText("Pluie 85 %").performClick()
         ui.onNodeWithText("Pluie · 85 %", substring = true).assertIsDisplayed()
-        ui.onNodeWithText("↑ Revenir au départ").performClick()
+        ui.onNodeWithText("↑ Revenir au départ").performScrollTo().performClick()
         ui.onNodeWithText("Pluie 85 %").assertIsDisplayed()
+    }
+
+    @Test fun windOpensFromTheSummaryAndUpdatesDeparture() {
+        seedForecast()
+        start()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Pluie 5 %").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("12 · raf. 23 km/h").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Vent et rafales").assertIsDisplayed()
+        ui.onNodeWithText("37").performClick()
+        ui.onNodeWithText("85 %").assertIsSelected()
+        ui.onNodeWithText("Voir le vent sur 24 h").performScrollTo().performClick()
+        ui.onNodeWithText("Fermer").performClick()
+        ui.onNodeWithText("Voir l’air sur 24 h").performScrollTo().assertIsDisplayed()
     }
 
     private fun seedForecast() {
@@ -125,6 +138,8 @@ class AppTest {
         val data = JSONObject().put("timezone","Europe/Paris").put("hourly",JSONObject()
             .put("time",JSONArray((0..24).map { start+it*3600 }))
             .put("temperature_2m",JSONArray((0..24).map { 8 }))
+            .put("wind_speed_10m",JSONArray("[12,14]"))
+            .put("wind_gusts_10m",JSONArray("[0,23,37]"))
             .put("precipitation_probability",JSONArray("[0,5,85]")))
         val first = Instant.ofEpochSecond(start).atZone(ZoneId.of("Europe/Paris")).toLocalDate()
         data.put("daily", JSONObject()
@@ -142,25 +157,29 @@ class AppTest {
 
     private fun checkDeparture() {
         ui.waitUntil(5000) { ui.onAllNodesWithText("Coupe-vent").fetchSemanticsNodes().isNotEmpty() }
-        listOf("À porter", "À emporter", "Facultatif").forEach { ui.onNodeWithText(it).assertExists() }
+        listOf("À porter", "Facultatif").forEach { ui.onNodeWithText(it).assertExists() }
         val picker = ui.onNodeWithTag("departures")
         fun focus() = ui.onNodeWithTag("departureFocus").fetchSemanticsNode().boundsInRoot
-        val fixed = focus()
-        fun checkCenter() {
+        val bounds = picker.fetchSemanticsNode().boundsInRoot
+        fun checkSelection() {
             ui.waitForIdle()
             val active = ui.onNode(isSelected()).fetchSemanticsNode().boundsInRoot.center.x
-            Assert.assertEquals(fixed.center.x, active, 2f)
-            Assert.assertEquals(fixed.center.x, focus().center.x, 0f)
+            Assert.assertEquals(focus().center.x, active, 2f)
         }
-        checkCenter()
+        checkSelection()
+        Assert.assertEquals(bounds.left, focus().left, ui.density.density * 4)
         ui.onNodeWithText("85 %").performClick()
-        checkCenter()
+        checkSelection()
         ui.onNodeWithText("Imperméable").assertExists()
         ui.onNodeWithText("Sous la veste", substring = true).assertExists()
         ui.onNodeWithContentDescription("Réglages du trajet").performClick()
         ui.onNodeWithText("Léger").performScrollTo().performClick()
         ui.onNodeWithText("Appliquer").performClick()
         ui.onNodeWithText("Froid").assertExists()
+        picker.performScrollToIndex(8)
+        checkSelection()
+        val fixed = focus()
+        Assert.assertEquals(bounds.center.x, fixed.center.x, 2f)
         picker.performTouchInput {
             down(center)
             moveBy(Offset(-fixed.width * 0.45f, 0f))
@@ -171,9 +190,10 @@ class AppTest {
         }
         Assert.assertEquals(fixed, focus())
         picker.performTouchInput { up() }
-        checkCenter()
+        checkSelection()
         ui.onNodeWithText("Imperméable").assertDoesNotExist()
         picker.performScrollToIndex(23)
-        checkCenter()
+        checkSelection()
+        Assert.assertEquals(bounds.right, focus().right, ui.density.density * 4)
     }
 }

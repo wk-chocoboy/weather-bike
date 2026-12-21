@@ -99,4 +99,40 @@ class NowcastTest {
         assertNull(patch.motion(IntArray(a.size) { -1 }, a))
         assertNull(patch.motion(a, echo(50,0)))
     }
+
+    @Test fun resumeAfterThirtyMinutesDiscardsOldPairAndUsesNewImagesWithCachedGrid() {
+        val center = t + 1800
+        assertNull(motionPair(history, center))
+        assertNull(motionPair(history, t + 1200))
+        val newer = history + Frame(center - 600, "new") + Frame(center, "latest")
+        assertNull(motionPair(history + newer.last(), center))
+        val pair = motionPair(newer, center)!!
+        assertEquals(center - 600, pair.first.time)
+        assertEquals(center, pair.second.time)
+        val window = RadarWindow.HALF_HOUR
+        val old = window.timeline(center, history, t, forecast)
+        assertTrue(old.all { it is RadarStep.Model })
+        val fresh = window.timeline(center, newer, pair.second.time, forecast)
+        assertTrue(fresh[RadarWindow.NOW] is RadarStep.Observed)
+        assertEquals(listOf(5, 10, 15, 20), fresh.filterIsInstance<RadarStep.Projected>().map { it.minutes })
+        assertTrue(fresh.takeLast(2).all { it is RadarStep.Model })
+        assertFalse(window.timeline(center, newer, null, forecast).any { it is RadarStep.Projected })
+    }
+
+    @Test fun modelUsesTheLegendHuesForBothTimeSteps() {
+        rainBands.forEachIndexed { i, rate ->
+            val hue = rainColors[i].toInt() and 0xffffff
+            assertEquals(hue, rainColor(rate, 60) and 0xffffff)
+            assertEquals(hue, rainColor(rate / 4, 15) and 0xffffff)
+        }
+    }
+
+    @Test fun opaqueRadarCanTrackContrastingRainButNotFlatTones() {
+        fun echo(shift: Int) = IntArray(PATCH * PATCH) { i ->
+            if (i % PATCH - shift in 72..119 && i / PATCH in 90..110) 0xff005588.toInt()
+            else 0xff88ddee.toInt()
+        }
+        assertEquals(Motion(6, 0), patch.motion(echo(0), echo(6)))
+        assertNull(patch.motion(echo(0), IntArray(PATCH * PATCH) { 0xff88ddee.toInt() }))
+    }
 }

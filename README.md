@@ -1,11 +1,17 @@
-# Bike Weather · Android 0.1.11
+# Bike Weather · Android 0.1.12
 
-**Version validée sur téléphone · ARM64 · code 16.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+**Version validée sur téléphone · ARM64 · code 17.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
 
-- [Suivi des user stories et recette 0.1.11 (Excel)](docs/BikeWeather-0.1.11-UAT.xlsx)
-- [Guide technique](docs/technique-0.1.11.md) · [PDF](docs/technique-0.1.11.pdf) · [Explorateur des 20 fichiers Kotlin](docs/technique-0.1.11.html)
+- [Suivi des user stories et recette 0.1.12 (Excel)](docs/BikeWeather-0.1.12-UAT.xlsx)
+- [Guide de la 0.1.12 et essais sur téléphone](docs/recette-0.1.12.md) · [Guide technique de base 0.1.11](docs/technique-0.1.11.md) · [PDF 0.1.11](docs/technique-0.1.11.pdf)
 
-### Trajet · 0.1.11
+### Nouveautés de la 0.1.12
+
+- **Aujourd’hui** affiche pluie, vent, rafales et AQI sous la température. Les trois cartes illustrées ouvrent le radar ou les détails horaires. Choisir une heure depuis le vent ou l’air met à jour le départ. Les protections inutiles sont masquées. « Facultatif » est replié par défaut dans Aujourd’hui et ouvert dans Trajet.
+- **Trajet** affiche les maxima de pluie, vent, rafales et AQI dans « Ma tenue à vélo ». Toucher chaque ligne pour consulter les étapes. Les coordonnées des trois points, arrondies au millième de degré, sont envoyées à Open-Meteo pour la météo et la qualité de l’air. Une panne de l’air laisse la tenue disponible.
+- **Radar** vérifie les dernières observations au retour, affiche leur âge et propose de réessayer si nécessaire. Les sources partagent une légende qualitative. Sur une zone opaque, le suivi peut utiliser les contrastes de luminosité. Seul le calcul de mouvement utilise une moyenne locale.
+
+### Trajet
 
 1. **Choisir les lieux.** Rechercher deux adresses ou réutiliser le lieu approximatif d’Aujourd’hui. Vérifier les libellés, puis consulter la carte zoomable. Inverser les lieux relance le calcul vélo.
 2. **Choisir le départ.** Les 24 créneaux partagent le même tracé. La vitesse moyenne détermine la durée et l’arrivée. La durée manuelle d’Aujourd’hui reste indépendante.
@@ -41,13 +47,13 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 **Rappel des changements de la 0.1.8** — ajout de Semaine, remplacement de la vue radar 2 h par 1 h, nouvelle vue 30 min par défaut et pas horaires fixes sur la carte 24 h. Les trois vues démarrent à « Maintenant » et bouclent depuis le cran précédent. L’accueil conserve ses 24 h. L’extension à 60 h est abandonnée.
 
-**Contrôles 0.1.11** — 59 tests JVM réussis, analyse Android sans anomalie et neuf tests Android compilés sans exécution instrumentée. Validation globale sur téléphone. Les essais réseau ont couvert les adresses, le tracé et la météo du parcours. Le calcul a été vérifié sur 24 départs et cinq vitesses pour le trajet de référence.
+**Contrôles 0.1.12** — 66 tests JVM réussis. Android Lint sans anomalie. Tests instrumentés compilés, sans exécution sur émulateur. Vérifications réseau sur 24 départs entre Bezons et La Défense avec météo et AQI, et sur 13 images RainViewer. Validation globale sur téléphone.
 
 ### Installation et essai
 
 Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. HeiGIT reçoit les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
-- **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
+- **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir accompagne les premières et dernières heures et reste fixe au centre entre les deux. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
 - **Trajet** — vérifier la distance et l’arrivée, comparer deux heures et changer la vitesse. Tester le retour de la tenue à la carte, puis effacer le trajet.
 - **Semaine** — comparer aujourd’hui et les six jours suivants dans le fuseau du lieu. Toucher une ligne pour le temps prévu, le cumul de précipitations (mm) et la rafale maximale (km/h). Vérifier que le départ sélectionné reste le même au retour.
 - **Radar** — la vue 30 min s’ouvre par défaut. Chaque vue commence à « Maintenant », indépendamment du départ sélectionné dans Aujourd’hui. Le premier cran montre le pas précédent.
@@ -76,7 +82,7 @@ Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pou
 
 [AROME France HD via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) fournit 425 points (25 × 17 à 0,01°, environ 18 km de côté à Bezons). Les modèles meteofrance_arome_france_hd et meteofrance_arome_france_hd_15min sont interrogés ensemble. Les horaires indiquent la fin des cumuls. La fenêtre locale utilise une interpolation bilinéaire et un raccord progressif à la carte régionale. La grille HD est conservée 3 h au maximum en mémoire et relue depuis le cache privé au redémarrage si elle reste valide.
 
-Chaque échelle régionale utilise 81 points espacés de 4, 12, 36 ou 108 km. La carte utilise AROME Seamless dans le domaine du modèle et la sélection automatique ailleurs. Le gris indique les nuages, les plages de cyan à violet l’intensité moyenne en mm/h et le brun une pluie inconnue.
+Chaque échelle régionale utilise 81 points espacés de 4, 12, 36 ou 108 km. La carte utilise AROME Seamless dans le domaine du modèle et la sélection automatique ailleurs. Le gris indique les nuages, la palette commune l’intensité qualitative de la pluie et le brun une pluie inconnue.
 
 En usage personnel, 425 unités par grille sur [600/min](https://open-meteo.com/en/pricing). Pour le commercial, étudier les [fichiers spatiaux CC BY 4.0](https://github.com/open-meteo/open-data) partagés par zone, vérifier le flux et mesurer le coût de décodage. La licence des fichiers ne couvre pas l’API hébergée. RainViewer historique nécessite un accord commercial.
 
@@ -94,7 +100,7 @@ L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debu
 
 ## Archives et cadrage initial
 
-Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [guide 0.1.11](docs/technique-0.1.11.md). Versions précédentes du guide [0.1.10](docs/technique-0.1.10.md), [0.1.9](docs/technique-0.1.9.md), [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
+Les sections suivantes retracent les choix de conception. Pour le comportement actuel, consulter le [complément 0.1.12](docs/recette-0.1.12.md) et le [guide 0.1.11](docs/technique-0.1.11.md). Versions précédentes du guide [0.1.10](docs/technique-0.1.10.md), [0.1.9](docs/technique-0.1.9.md), [0.1.8](docs/technique-0.1.8.md), [0.1.7](docs/technique-0.1.7.md) et [0.1.6](docs/guide-0.1.6.md).
 
 ### Ancienne [maquette interactive](maquette.html) · référence graphique
 

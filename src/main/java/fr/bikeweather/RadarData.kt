@@ -84,14 +84,14 @@ class Projection(val frame: Frame, val patch: RadarPatch, val motion: Motion, va
 class RadarMotion {
     private val lock = Mutex()
     private data class Sample(val place: Place, val frame: Frame, val pixels: IntArray)
-    private data class Estimate(val sample: Sample, val previous: Frame, val result: Projection?)
+    private data class Estimate(val sample: Sample, val previous: Frame, val result: Projection)
     private var cached: Estimate? = null
     private val client = okhttp3.OkHttpClient.Builder().followRedirects(false)
         .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS).build()
 
     private fun tile(url: String): IntArray {
         val request = okhttp3.Request.Builder().url(url)
-            .header("User-Agent", "BikeWeather/0.1.6 (Android fr.bikeweather)").build()
+            .header("User-Agent", "BikeWeather/0.1.12 (Android fr.bikeweather)").build()
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw Unavailable(response.code)
             val image = requireNotNull(android.graphics.BitmapFactory.decodeStream(response.body!!.byteStream()))
@@ -104,12 +104,10 @@ class RadarMotion {
 
     /**
      * Mesure sur deux observations voisines espacées de dix minutes. Le dernier extrait
-     * devient le précédent à l’actualisation. Une mesure non concluante est également mémorisée.
+     * devient le précédent à l’actualisation. Seules les mesures concluantes sont réutilisées.
      */
     suspend fun estimate(place: Place, history: List<Frame>): Projection? = lock.withLock {
-        val current = history.lastOrNull() ?: return null
-        val previous = history.getOrNull(history.lastIndex - 1) ?: return null
-        if (current.time - previous.time != 600L || now() - current.time !in 0 until 1200) return null
+        val (previous, current) = motionPair(history, now()) ?: return null
         val prior = cached?.takeIf { it.sample.place == place }
         if (prior?.sample?.frame == current && prior.previous == previous) return prior.result
         val patch = RadarPatch(place)
@@ -122,7 +120,9 @@ class RadarMotion {
         val before = prior?.sample?.takeIf { it.frame == previous }?.pixels ?: read(previous)
         val after = read(current)
         val motion = withContext(Dispatchers.Default) { patch.motion(before, after) }
-        val result = motion?.let { Projection(current, patch, it, after) }
+        // Le téléchargement peut lui-même avoir dépassé la limite de fraîcheur.
+        if (motion == null || motionPair(history, now()) == null) return null
+        val result = Projection(current, patch, motion, after)
         cached = Estimate(Sample(place, current, after), previous, result)
         result
     }

@@ -114,7 +114,7 @@ class LiveApiTest {
     }
 
     @Test fun rainHistory() {
-        val raw = fetch("https://api.rainviewer.com/public/weather-maps.json")
+        val raw = fetch(RADAR_FEED, revalidate = true)
         val stamp = now()
         val frames = observations(raw, stamp)
         println("${Instant.ofEpochSecond(stamp)} · ${frames.size} images · ${frames.map { Instant.ofEpochSecond(it.time) }}")

@@ -89,4 +89,36 @@ class TripTest {
         assertTrue(routingError(Unavailable(403)).contains("clé"))
         assertTrue(routingError(Unavailable(429)).contains("Quota"))
     }
+
+    @Test fun tripPeaksFollowIndependentWeatherAndAirAtPassageTimes() {
+        val series = parseTripAir("""[
+            {"hourly":{"time":[$base,${base+3600}],"european_aqi":[32,99]}},
+            {"hourly":{"time":[$base,${base+3600}],"european_aqi":[45,81]}},
+            {"hourly":{"time":[$base,${base+3600}],"european_aqi":[41,51]}}
+        ]""")
+        val arrival = hour(base+3600, rain=75).copy(gust=40)
+        val f = listOf(at(hour().copy(wind=27)), at(hour(rain=60)), Forecast(zone, listOf(hour(), arrival)))
+        val early = planTrip(route, f, base, Ride(), series)
+        assertEquals(45, early.aqi)
+        val later = planTrip(route, f, base + 1800, Ride(), series)
+        assertEquals(listOf(32,45,51), later.stops.map { it.aqi })
+        assertEquals(51, later.aqi)
+        assertEquals(75, later.rain)
+        assertEquals(27, later.wind)
+        assertEquals(40, later.gust)
+        assertFalse(later.partial)
+    }
+
+    @Test fun missingAirDoesNotBlockOutfitOrInventZeros() {
+        val partial = parseTripAir("""[{},{"hourly":{"time":[$base],"european_aqi":[0]}},{}]""")
+        val f = List(3) { at(hour()) }
+        val absent = planTrip(route, f, base, Ride())
+        val some = planTrip(route, f, base, Ride(), partial)
+        assertTrue(some.partial && absent.partial)
+        assertEquals(listOf(null, 0, null), some.stops.map { it.aqi })
+        assertNull(absent.aqi)
+        assertEquals(0, some.aqi)
+        assertNotNull(some.advice)
+        assertEquals(absent.advice, some.advice)
+    }
 }

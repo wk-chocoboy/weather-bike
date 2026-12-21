@@ -78,6 +78,11 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
         private set
     var forecasts by mutableStateOf<List<Forecast?>>(emptyList())
         private set
+    var air by mutableStateOf<List<AirForecast?>>(emptyList())
+        private set
+    var loadingAir by mutableStateOf(false)
+        private set
+    private var airJob: Job? = null
     var pending by mutableStateOf("")
         private set
     var error by mutableStateOf("")
@@ -118,6 +123,9 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
 
     fun calculate() {
         job?.cancel()
+        airJob?.cancel()
+        air = emptyList()
+        loadingAir = false
         pending = ""
         error = ""
         page = TripPage.EDIT
@@ -156,6 +164,20 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     }
 
     private suspend fun loadWeather(path: CycleRoute) {
+        // Les deux séries restent en mémoire avec ce tracé. La tenue n’attend jamais CAMS.
+        airJob?.cancel()
+        loadingAir = true
+        air = emptyList()
+        airJob = scope.launch {
+            air = try {
+                withContext(Dispatchers.IO) { routeAir(path) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            loadingAir = false
+        }
         pending = "Météo du parcours…"
         error = ""
         try {

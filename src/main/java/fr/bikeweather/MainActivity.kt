@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -201,7 +203,7 @@ internal fun Hour.icon(): Int = when {
 }
 
 /**
- * Le repère reste au centre pendant que les cellules défilent. La seconde passe de dessin
+ * Le repère suit les premiers et derniers créneaux, puis reste au centre. La seconde passe de dessin
  * ne change que le contraste dans le masque. Ses textes sont exclus de la lecture vocale.
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
@@ -214,22 +216,32 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = 64.dp
+        val density = LocalDensity.current
+        val layout = with(density) {
+            DepartureLayout(constraints.maxWidth, hours.size, 58.dp.toPx() * fontScale.coerceAtLeast(1f))
+        }
+        val width = with(density) { layout.slot.toDp() }
+        val gap = 2.dp
+        // Lecture pendant le placement, sans recomposer les cellules à chaque pixel.
+        val slide = Modifier.offset {
+            IntOffset(layout.shift(pager.currentPage, pager.currentPageOffsetFraction), 0)
+        }
         Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(width).fillMaxHeight().background(Ink, pill).testTag("departureFocus"))
+            Box(slide.width(width).padding(horizontal = gap).fillMaxHeight().background(Ink, pill)
+                .testTag("departureFocus"))
         }
         HorizontalPager(
             state = pager, modifier = Modifier.fillMaxWidth().testTag("departures"),
-            pageSize = PageSize.Fixed(width), pageSpacing = 4.dp,
-            contentPadding = PaddingValues(horizontal = ((maxWidth - width) / 2).coerceAtLeast(0.dp))
+            pageSize = PageSize.Fixed(width), beyondViewportPageCount = layout.slots / 2,
+            contentPadding = with(density) { PaddingValues(start = layout.start.toDp(), end = layout.end.toDp()) }
         ) { index ->
             val item = hours[index]
             val label = time(item.time, zone, "HH'h'mm")
-            Box(Modifier.fillMaxWidth()
+            Box(slide.fillMaxWidth().padding(horizontal = gap)
                 .semantics { selected = pager.currentPage == index }
                 .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
                 DepartureHour(item, label, false, Modifier.fillMaxWidth())
-                // Seule la partie du texte qui traverse le cadre fixe devient claire.
+                // Seule la partie du texte qui traverse le cadre devient claire.
                 DepartureHour(item, label, true, Modifier.matchParentSize().clearAndSetSemantics {}
                     .drawWithCache {
                         val mask = Path().apply { addOutline(pill.createOutline(size, layoutDirection, this@drawWithCache)) }
@@ -278,9 +290,13 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
     val currentAir = air?.hours?.get(h.time)
     val scope = rememberCoroutineScope()
     val rainDetails = remember { BringIntoViewRequester() }
+    var windOpen by rememberSaveable { mutableStateOf(false) }
     var airOpen by rememberSaveable { mutableStateOf(false) }
     val pager = key(f.hours.first().time) {
         rememberPagerState(initialPage = f.hours.indexOf(h)) { f.hours.size }
+    }
+    if (windOpen) WindDetail(f, h, { windOpen = false }) { index ->
+        scope.launch { pager.scrollToPage(index) }
     }
     if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }) { index ->
         scope.launch { pager.scrollToPage(index) }
@@ -301,7 +317,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
             Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 44.sp, lineHeight = 49.sp, fontWeight = FontWeight.Bold)
             Text("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "—"),
                 fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
-            Indicators(h.risk, currentAir, openRain = {
+            Indicators(h, currentAir, openWind = { windOpen = true }, openRain = {
                 scope.launch { rainDetails.bringIntoView() }
             }, openAir = { airOpen = true })
         }
@@ -322,21 +338,11 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
     if (advice == null) Text("Température manquante, tenue indisponible.")
     else Outfit(advice)
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
-            .clickable(onClick = openRadar).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Image(painterResource(R.drawable.wet), null, Modifier.size(26.dp))
-            Column(Modifier.weight(1f)) {
-                val risk = h.risk?.let { "$it %" } ?: "inconnue"
-                Text("Pluie · $risk · ${time(h.time, zone)}–${time(h.time+3600,zone)}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Caption((h.mm?.let { "$it mm" } ?: "Cumul inconnu") + " · Voir les prévisions")
-            }
-            Text("›", fontSize = 26.sp)
-        }
+        RainCard(h, zone, openRadar)
+        WindCard(h) { windOpen = true }
         AirCard(currentAir, airStatus) { airOpen = true }
     }
-    val dir = h.direction?.let { "N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO".split(" ")[(it/22.5).roundToInt()%16] }.orEmpty()
-    Caption("Vent $dir ${h.wind ?: "—"} km/h · Rafales ${h.gust ?: "—"} km/h · Humidité ${h.humidity ?: "—"} %")
+    Caption("Humidité ${h.humidity ?: "—"} %")
     Caption("Heures locales · ${zone.id}. Conseils indicatifs selon le vent, la pluie et l’effort.")
     TextButton(onClick = { scope.launch { scroll.animateScrollTo(0) } }) { Text("↑ Revenir au départ") }
     val uri = LocalUriHandler.current
@@ -348,7 +354,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
  * la couche extérieure, les jambes et les mains. Les autres pièces restent listées en texte.
  */
 @Composable
-internal fun Outfit(advice: Advice) {
+internal fun Outfit(advice: Advice, trip: Boolean = false) {
     val worn = advice.wear
     val highlights = listOfNotNull(
         worn.lastOrNull { it in listOf(Gear.RAIN, Gear.SHELL, Gear.WINTER, Gear.LONG, Gear.LIGHT) },
@@ -387,22 +393,34 @@ internal fun Outfit(advice: Advice) {
         }
         if (extras.isNotEmpty()) Text(extras.joinToString(" · ") { it.label }, fontSize = 14.sp)
     }
-    Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), RoundedCornerShape(16.dp))
-        .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutfitGroup("À emporter", advice.pack, "Aucune protection supplémentaire suggérée")
-        HorizontalDivider(color = Color(0xffdedbe9))
-        OutfitGroup("Facultatif", advice.optional, "Aucun complément suggéré")
+    if (advice.pack.isNotEmpty() || advice.optional.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp)) {
+            if (advice.pack.isNotEmpty()) {
+                Text("À emporter", fontWeight = FontWeight.Bold, color = Purple, fontSize = 15.sp)
+                Pieces(advice.pack)
+                if (advice.optional.isNotEmpty()) HorizontalDivider(color = Color(0xffdedbe9))
+            }
+            if (advice.optional.isNotEmpty()) {
+                var expanded by rememberSaveable(trip) { mutableStateOf(trip) }
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    .clickable(onClickLabel = if (expanded) "Replier" else "Afficher") { expanded = !expanded },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Facultatif", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Purple)
+                    Text(" · ${advice.optional.size}", Modifier.weight(1f), color = Purple, fontSize = 14.sp)
+                    Text(if (expanded) "−" else "+", color = Purple, fontSize = 22.sp)
+                }
+                if (expanded) Pieces(advice.optional)
+            }
+        }
     }
     Text(advice.reason, fontSize = 14.sp, lineHeight = 20.sp)
 }
 
 @Composable
-private fun OutfitGroup(title: String, pieces: List<Gear>, empty: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Purple)
-        if (pieces.isEmpty()) Caption(empty)
-        else Text(pieces.joinToString(" · ") { it.label }, fontSize = 14.sp, lineHeight = 20.sp)
-    }
+private fun Pieces(pieces: List<Gear>) {
+    Text(pieces.joinToString(" · ") { it.label }, Modifier.padding(vertical = 5.dp),
+        fontSize = 14.sp, lineHeight = 20.sp)
 }
 
 /** Les changements restent locaux au dialogue jusqu’à la validation par « Appliquer ». */

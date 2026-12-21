@@ -87,17 +87,23 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
     var hd by remember { mutableStateOf<AromeForecast?>(null) }
     var history by remember { mutableStateOf(emptyList<Frame>()) }
     var projection by remember { mutableStateOf<Projection?>(null) }
-    var center by remember(window) { mutableLongStateOf(now() / 60 * 60) }
+    var center by remember { mutableLongStateOf(now() / 60 * 60) }
     var retry by remember { mutableIntStateOf(0) }
     var forecastError by remember { mutableStateOf("") }
-    var radarError by remember { mutableStateOf(false) }
+    var radarIssue by remember { mutableStateOf("") }
+    var checking by remember(active, short, retry) { mutableStateOf(active && short) }
+    var clock by remember(active) { mutableLongStateOf(now()) }
     val failed by tileError.collectAsState()
     val uri = LocalUriHandler.current
 
-    LaunchedEffect(active, retry) {
-        if (active) {
-            tileError.value = false
-            center = now() / 60 * 60
+    LaunchedEffect(active, window, retry) {
+        if (!active) return@LaunchedEffect
+        tileError.value = false
+        center = now() / 60 * 60
+        index = RadarWindow.NOW
+        while (true) {
+            clock = now()
+            delay((60 - clock % 60) * 1000)
         }
     }
     // Ne pas décaler une séquence d’une minute en cours de lecture.
@@ -111,22 +117,39 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
     // Les deux flux sont indépendants. Une panne radar laisse le modèle utilisable.
     LaunchedEffect(active, short, retry, place) {
         if (!active || !short) return@LaunchedEffect
+        // Revalider le manifeste à chaque retour, même si les grilles AROME sont en cache.
+        // Un échec transitoire de tuile permet une nouvelle tentative sur la même paire.
         while (true) {
+            var retrySoon = false
             try {
                 val frames = withContext(Dispatchers.IO) {
-                    observations(fetch("https://api.rainviewer.com/public/weather-maps.json"), now())
+                    observations(fetch(RADAR_FEED, revalidate = true), now())
                 }
+                val latest = frames.last()
+                if (latest != projection?.frame) projection = null
                 history = frames
-                radarError = false
-                if (projection?.frame != frames.last()) projection = null
-                projection = try {
-                    model.radarData.motion.estimate(place, frames)
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { null }
+                val stamp = now()
+                radarIssue = when {
+                    stamp - latest.time >= PROJECTION_MINUTES * 60 -> "Image trop ancienne"
+                    motionPair(frames, stamp) == null -> "Images espacées de 10 min manquantes"
+                    else -> try {
+                        projection = model.radarData.motion.estimate(place, frames)
+                        if (projection == null) "Pas de mouvement fiable" else ""
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) {
+                        retrySoon = true
+                        "Tuiles radar indisponibles"
+                    }
+                }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { radarError = true }
-            val age = history.lastOrNull()?.let { now() - it.time } ?: 1200
-            delay(if (radarError) 120_000L else (900 - age).coerceIn(120, 600) * 1000)
+            catch (_: Exception) {
+                retrySoon = true
+                radarIssue = "Actualisation radar impossible"
+            }
+            clock = now()
+            checking = false
+            val age = history.lastOrNull()?.let { clock - it.time } ?: 1200
+            delay(if (retrySoon) 90_000L else (780 - age).coerceIn(90, 600) * 1000)
         }
     }
     LaunchedEffect(active, retry, place) {
@@ -173,16 +196,19 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
     val weather = remember(displayed, hd, short) {
         if (short) displayed?.nearRadar(hd).orEmpty() else displayed?.dayRadar(hd).orEmpty()
     }
-    val steps = remember(window, center, history, projection, weather) {
-        window.timeline(center, history, projection?.frame?.time, weather)
+    val usable = projection?.takeIf { clock - it.frame.time in 0 until PROJECTION_MINUTES * 60L }
+    val steps = remember(window, center, history, usable, weather) {
+        window.timeline(center, history, usable?.frame?.time, weather)
     }
     val tick = steps[index]
     val next = window.next(index)
     // Au changement de grille, l’ancien cran historique peut avoir expiré.
     // Le retour au début recale toute la boucle sur la minute courante.
     val canPlay = tick != null && (steps[next] != null || next == 0 && weather.isNotEmpty())
-    LaunchedEffect(window, playing, active, canPlay, index) {
+    // Laisser la première projection arriver avant de dépasser les premiers crans.
+    LaunchedEffect(window, playing, active, canPlay, index, checking) {
         if (!playing || !active || !canPlay) return@LaunchedEffect
+        if (checking && index == RadarWindow.NOW) delay(4000)
         delay(if (index == window.lastIndex) 1800 else 950)
         if (next == 0) center = now() / 60 * 60
         index = next
@@ -193,8 +219,23 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
                 FilterChip(selected = window == option, onClick = { window = option },
                     label = { Text(option.label) })
             }
-            if (failed || forecastError.isNotEmpty() || short && radarError) {
+            if (failed || forecastError.isNotEmpty()) {
                 TextButton({ retry++ }, contentPadding = PaddingValues(2.dp)) { Text("Réessayer") }
+            }
+        }
+        if (short) {
+            val age = history.lastOrNull()?.let { (clock - it.time).coerceAtLeast(0L) / 60 }
+            val issue = when {
+                checking -> "Actualisation du radar…"
+                age != null && age >= PROJECTION_MINUTES -> "Image trop ancienne"
+                else -> radarIssue
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Caption(listOfNotNull(age?.let { "Radar · il y a $it min" },
+                    issue.takeIf { it.isNotEmpty() }).joinToString(" · "), Modifier.weight(1f))
+                if (!checking && issue.isNotEmpty() && !failed && forecastError.isEmpty()) {
+                    TextButton({ retry++ }, contentPadding = PaddingValues(3.dp)) { Text("Réessayer") }
+                }
             }
         }
         if (tick == null || !active) {
@@ -213,14 +254,11 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
         val kind = when (tick) {
             is RadarStep.Observed -> "Observé"
             is RadarStep.Projected -> "Extrapolé +${tick.minutes} min"
-            is RadarStep.Model -> if (short) "Estimé · modèle 15 min" else "Modèle horaire"
+            is RadarStep.Model -> if (short) "Modèle · pas de 15 min" else "Modèle horaire"
         }
         when {
             failed -> Caption("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
             forecastError.isNotEmpty() -> Caption("Prévisions indisponibles")
-            short && radarError -> Caption("Radar indisponible · actualisation en attente")
-            short && history.isNotEmpty() && center - history.last().time > 1200 ->
-                Caption("Radar ancien · dernière image à ${time(history.last().time, zone)}")
         }
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
             key(retry) {
@@ -247,7 +285,12 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
             if (interval == null) TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text("© RainViewer") }
             else TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text("© Open-Meteo") }
         }
-        if (interval == null) RainLegend() else {
+        RainLegend()
+        Caption("Gris · nuages     Cyan à bleu vif · neige radar")
+        if (interval == null) {
+            val stamp = if (tick is RadarStep.Projected) tick.frame.time else tick.time
+            Caption("Image radar de ${time(stamp, zone)} · RainViewer")
+        } else {
             val amount = interval.localMm?.let {
                 if (short) String.format(Locale.FRANCE, "≈ %.2f mm/h", it * 4)
                 else String.format(Locale.FRANCE, "%.2f mm", it)
@@ -257,20 +300,7 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
                 duration == 60 -> "AROME HD · Météo-France"
                 else -> "AROME-PI · Météo-France"
             }
-            Caption("Repère · $amount · $source")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (interval.clouds.any { it != null }) {
-                    Box(Modifier.size(12.dp).background(Color(0xffa4a2a5)))
-                    Caption("Nuages")
-                }
-                Caption("0,06")
-                Row(Modifier.weight(1f)) {
-                    rainBands.forEach { rate ->
-                        Box(Modifier.weight(1f).height(10.dp).background(Color(rainColor(rate,60))))
-                    }
-                }
-                Caption("≥ 15 mm/h")
-            }
+            Caption("$amount · $source")
             if (interval.amounts.any { it == null }) Caption("Brun · pluie inconnue")
         }
         RadarControls(window, index, period, kind, tick.time, zone, playing, canPlay,
@@ -331,25 +361,20 @@ internal fun RadarControls(window: RadarWindow, index: Int, period: String, kind
     }
 }
 
-// RainViewer Universal Blue, pluie de 15 à 55 dBZ par pas de 5.
-// Les échos neigeux ont leur propre palette, aussi affichée par l’option 1_1.
-private val rainColors = listOf(
-    0xff88ddee, 0xff00a3e0, 0xff0077aa, 0xff005588, 0xffffee00,
-    0xffffaa00, 0xffff4400, 0xffc10000, 0xffffaaff
-)
-
+/** Repères qualitatifs communs. Les échos radar ne sont pas des cumuls en mm. */
 @Composable
 private fun RainLegend() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
         Caption("Pluie faible")
-        Row(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            rainColors.forEach { color ->
-                Box(Modifier.weight(1f).height(9.dp).background(Color(color)))
-            }
-        }
+        Caption("Modérée")
         Caption("Forte")
     }
-    Caption("Neige · cyan à bleu vif")
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(MaterialTheme.shapes.small)) {
+        rainColors.forEach { color ->
+            Box(Modifier.weight(1f).height(9.dp).background(Color(color)))
+        }
+    }
 }
 
 private data class Quad(val north: Double, val east: Double, val south: Double, val west: Double) {

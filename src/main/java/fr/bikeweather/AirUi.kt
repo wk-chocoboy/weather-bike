@@ -40,11 +40,13 @@ private val unknown = AirStyle("Indisponible", Color.LightGray, Color(0xfff4f4f8
 internal fun airStyle(index: Int?) = if (index == null) unknown else scale[airLevel(index)]
 
 @Composable
-internal fun Indicators(risk: Int?, air: AirHour?, openRain: () -> Unit, openAir: () -> Unit) {
+internal fun Indicators(h: Hour, air: AirHour?, openWind: () -> Unit, openRain: () -> Unit, openAir: () -> Unit) {
     val style = airStyle(air?.index)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Indicator(R.drawable.drop, "Pluie ${risk?.let { "$it %" } ?: "—"}", Color(0xffe8f3ff),
+        Indicator(R.drawable.drop, "Pluie ${h.risk?.let { "$it %" } ?: "—"}", Color(0xffe8f3ff),
             Color(0xff21579a), "Voir la pluie prévue", openRain)
+        Indicator(R.drawable.wind, "${h.wind ?: "—"} · raf. ${h.gust ?: "—"} km/h",
+            WindTint, WindInk, "Voir le vent et les rafales", openWind)
         Indicator(R.drawable.leaf, air?.let { "AQI ${it.index} · ${style.label}" } ?: "AQI —",
             style.background, style.text, "Voir la qualité de l’air", openAir)
     }
@@ -63,21 +65,16 @@ private fun Indicator(icon: Int, label: String, background: Color, color: Color,
 @Composable
 internal fun AirCard(air: AirHour?, status: String, open: () -> Unit) {
     val style = airStyle(air?.index)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(style.background)
-        .clickable(onClickLabel = "Voir la qualité de l’air sur 24 h", onClick = open)) {
-        Landscape(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.37f))
-        Text("›", Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 7.dp), fontSize = 26.sp)
-        Column(Modifier.fillMaxWidth(.68f).padding(start = 14.dp, top = 12.dp, bottom = 14.dp)) {
-            Text("Qualité de l’air", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            if (air != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${air.index} ", fontSize = 30.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                    Text(style.label, color = style.text, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
-                }
-                if (air.dominant.isNotEmpty()) Caption("Polluant dominant · ${air.dominant}")
-            } else if (status.isEmpty()) Caption("Indice indisponible à cette heure")
-            if (status.isNotEmpty()) Caption(status)
-        }
+    WeatherCard("Qualité de l’air", "Voir l’air sur 24 h", R.drawable.air_landscape,
+        style.background, style.text, open) {
+        if (air != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${air.index} ", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(style.label, Modifier.weight(1f), color = style.text, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
+            }
+            if (air.dominant.isNotEmpty()) Caption("Polluant dominant · ${air.dominant}")
+        } else if (status.isEmpty()) Caption("Indice indisponible à cette heure")
+        if (status.isNotEmpty()) Caption(status)
     }
 }
 

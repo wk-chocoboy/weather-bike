@@ -26,9 +26,13 @@ class Unavailable(val status: Int) : IOException()
  * Lecture HTTPS bloquante des réponses texte. Les appelants Android utilisent Dispatchers.IO.
  * Le statut HTTP est conservé dans [Unavailable] pour distinguer quota, refus et panne.
  */
-fun fetch(url: String): String {
+fun fetch(url: String, revalidate: Boolean = false): String {
     val connection = URL(url).openConnection() as HttpsURLConnection
     return try {
+        if (revalidate) {
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
+        }
         connection.connectTimeout = 8000
         connection.readTimeout = 12000
         connection.instanceFollowRedirects = false

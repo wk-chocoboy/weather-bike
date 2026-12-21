@@ -77,7 +77,7 @@ internal object Ors {
 
     private fun call(key: String, request: Request.Builder): String {
         val message = request.header("Authorization", key)
-            .header("User-Agent", "BikeWeather/0.1.11 (Android fr.bikeweather)").build()
+            .header("User-Agent", "BikeWeather/0.1.12 (Android fr.bikeweather)").build()
         return http.newCall(message).execute().use {
             if (!it.isSuccessful) throw Unavailable(it.code)
             it.body?.string() ?: throw IOException()
@@ -100,15 +100,30 @@ internal object Ors {
     }
 }
 
-/** Une requête groupée. Arrondi à environ 100 m pour la météo seulement.
- * La marge couvre le dernier départ à 10 km/h, l’heure entamée et le cumul suivant.
- */
+// Même arrondi (~100 m) et même ordre des trois points pour les deux services.
+// Prévoir aussi le dernier départ à 10 km/h et le cumul de l’heure suivante.
+private val CycleRoute.horizon get() = (27 + ceil(metres / 10000).toInt()).coerceAtMost(168)
+private fun CycleRoute.query(): String {
+    fun coords(f: (Place) -> Double) = points.joinToString(",") { (round(f(it) * 1000) / 1000).toString() }
+    return "latitude=${coords { it.lat }}&longitude=${coords { it.lon }}" +
+        "&timeformat=unixtime&forecast_hours=$horizon&past_hours=1"
+}
+
+internal fun routeAir(route: CycleRoute): List<AirForecast?> {
+    val raw = fetch("https://air-quality-api.open-meteo.com/v1/air-quality?${route.query()}&hourly=european_aqi")
+    return parseTripAir(raw)
+}
+
+internal fun parseTripAir(raw: String): List<AirForecast?> {
+    val results = JSONArray(raw)
+    require(results.length() == 3)
+    return List(3) { i -> runCatching { parseAir(results.getJSONObject(i).toString()) }.getOrNull() }
+}
+
 internal fun routeWeather(route: CycleRoute): List<Forecast?> {
-    val count = (27 + ceil(route.metres / 10000).toInt()).coerceAtMost(168)
-    fun coords(f: (Place) -> Double) = route.points.joinToString(",") { (round(f(it) * 1000) / 1000).toString() }
-    val raw = fetch("https://api.open-meteo.com/v1/forecast?latitude=${coords { it.lat }}" +
-        "&longitude=${coords { it.lon }}&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh" +
-        "&hourly=$fields,precipitation_probability&forecast_hours=$count&past_hours=1")
+    val count = route.horizon
+    val raw = fetch("https://api.open-meteo.com/v1/forecast?${route.query()}&timezone=auto&wind_speed_unit=kmh" +
+        "&hourly=$fields,precipitation_probability")
     return parseTripWeather(raw, now(), count)
 }
 
@@ -120,17 +135,26 @@ internal fun parseTripWeather(raw: String, now: Long, count: Int): List<Forecast
     }.also { if (it.first() == null) throw IOException("Prévisions de départ absentes") }
 }
 
-internal data class Passage(val instant: Long, val hour: Hour?)
-internal data class TripPlan(val ride: Ride, val stops: List<Passage>, val advice: Advice?)
+internal data class Passage(val instant: Long, val hour: Hour?, val aqi: Int? = null)
+internal data class TripPlan(val ride: Ride, val stops: List<Passage>, val advice: Advice?) {
+    // Ces maxima peuvent provenir de points différents. Ne pas additionner les risques.
+    val rain = stops.mapNotNull { it.hour?.risk }.maxOrNull()
+    val wind = stops.mapNotNull { it.hour?.wind }.maxOrNull()
+    val gust = stops.mapNotNull { it.hour?.gust }.maxOrNull()
+    val aqi = stops.mapNotNull { it.aqi }.maxOrNull()
+    val partial = stops.any { it.hour?.risk == null || it.hour.wind == null || it.hour.gust == null || it.aqi == null }
+}
 
 /** Recherche par instant réel dans chaque série locale, y compris au changement d’heure.
  * La durée du trajet remplace la durée manuelle seulement pour cet onglet.
  */
-internal fun planTrip(route: CycleRoute, forecasts: List<Forecast?>, departure: Long, profile: Ride): TripPlan {
+internal fun planTrip(route: CycleRoute, forecasts: List<Forecast?>, departure: Long, profile: Ride,
+                     air: List<AirForecast?> = emptyList()): TripPlan {
     val ride = profile.copy(minutes = rideMinutes(route.metres, profile.speed))
     val stops = forecasts.mapIndexed { i, forecast ->
         val at = departure + (ride.minutes * i / 2.0).roundToLong() * 60
-        Passage(at, forecast?.hours?.find { at - it.time in 0..3599 })
+        val index = air.getOrNull(i)?.hours?.get(at / 3600 * 3600)?.index
+        Passage(at, forecast?.hours?.find { at - it.time in 0..3599 }, index)
     }
     val advice = stops.first().hour?.let { h ->
         recommend(h, ride, stops.drop(1).mapNotNull { it.hour }, stops.any { it.hour == null })

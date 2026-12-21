@@ -45,7 +45,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
     val selected = hours.find { it.time == model.departure } ?: hours.firstOrNull()
     val departure = maxOf(stamp, selected?.time ?: stamp)
     val zone = forecasts.firstOrNull()?.zone ?: ZoneId.systemDefault()
-    val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile) else null
+    val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
     val page = if (plan == null) TripPage.EDIT else model.page
     fun back() {
         model.page = if (page == TripPage.OUTFIT) TripPage.WEATHER else TripPage.EDIT
@@ -132,8 +132,10 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                     } else {
                         TripHero(plan, 0, zone, true)
                         ProfileRow(profile, settings)
-                        if (plan.advice != null) Outfit(plan.advice)
+                        TripSummary(plan, zone, model.loadingAir)
+                        if (plan.advice != null) Outfit(plan.advice, trip = true)
                         else Text("Température de départ indisponible. Impossible de conseiller une tenue.")
+                        Caption("Air · CAMS via Open-Meteo · AQI européen")
                         TripButton("Modifier le trajet") { model.page = TripPage.EDIT }
                     }
                 }
@@ -274,9 +276,46 @@ private fun TripConditions(plan: TripPlan, zone: ZoneId, selected: Int, select: 
 @Composable
 private fun Credits() {
     val uri = LocalUriHandler.current
-    Caption("© openrouteservice.org by HeiGIT · © OpenStreetMap contributors · Météo adaptée d’Open-Meteo")
+    Caption("© openrouteservice.org by HeiGIT · © OpenStreetMap contributors · Météo adaptée d’Open-Meteo · Air © CAMS")
     Row {
         TextButton({ uri.openUri("https://www.openstreetmap.org/copyright") }) { Text("Carte · ODbL") }
         TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text("Météo · CC BY 4.0") }
+    }
+}
+
+@Composable
+private fun TripSummary(plan: TripPlan, zone: ZoneId, loadingAir: Boolean) {
+    Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), panel).padding(horizontal = 13.dp, vertical = 10.dp)) {
+        Text("Sur le trajet", fontWeight = FontWeight.Bold)
+        Caption("Maximum prévu au départ, à mi-parcours et à l’arrivée")
+        fun speed(wind: Int?, gust: Int?) = "${wind ?: "—"} km/h · Rafales ${gust ?: "—"} km/h"
+        fun air(index: Int?) = when {
+            loadingAir -> "Chargement…"
+            index == null -> "Indisponible"
+            else -> "$index · ${airStyle(index).label}"
+        }
+        TripMetric("Pluie", plan.rain?.let { "$it %" } ?: "—", plan, zone) { it.hour.rainLabel() }
+        HorizontalDivider()
+        TripMetric("Vent", speed(plan.wind, plan.gust), plan, zone) { speed(it.hour?.wind, it.hour?.gust) }
+        HorizontalDivider()
+        TripMetric("Air · AQI", air(plan.aqi), plan, zone) { air(it.aqi) }
+        Caption(if (plan.partial && !loadingAir) "Données partielles · Détail par étape au toucher"
+            else "Touche une ligne pour voir les trois étapes.")
+    }
+}
+
+@Composable
+private fun TripMetric(label: String, value: String, plan: TripPlan, zone: ZoneId, detail: (Passage) -> String) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .clickable(onClickLabel = if (open) "Replier" else "Voir les étapes") { open = !open },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(value, Modifier.weight(1f), color = Purple, fontSize = 13.sp, lineHeight = 18.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Bold)
+        Text(if (open) "−" else "›", color = Purple, fontSize = 22.sp)
+    }
+    if (open) plan.stops.forEachIndexed { i, stop ->
+        Caption("${steps[i]} · ${time(stop.instant, zone)}  ·  ${detail(stop)}", Modifier.padding(bottom = 6.dp))
     }
 }

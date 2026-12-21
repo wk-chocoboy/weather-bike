@@ -12,12 +12,13 @@ class LiveTripTest {
 
     private fun verifyWeather(route: CycleRoute) {
         val series = routeWeather(route)
+        val air = routeAir(route)
         val hours = series.first()!!.hours.take(24)
         check(hours.size == 24)
         for (h in hours) {
-            val plan = planTrip(route, series, h.time, Ride(speed = 10))
+            val plan = planTrip(route, series, h.time, Ride(speed = 10), air)
             check(plan.stops.size == 3 && plan.stops.all { it.hour?.temp != null && it.hour.risk != null })
-            check(plan.advice != null)
+            check(plan.advice != null && !plan.partial && plan.aqi != null)
         }
     }
 

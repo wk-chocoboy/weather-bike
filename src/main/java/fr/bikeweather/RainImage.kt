@@ -2,10 +2,17 @@ package fr.bikeweather
 
 import kotlin.math.*
 
-// Couleurs ARGB en fonction de l’intensité moyenne en mm/h.
-val rainBands = listOf(0.06, 0.3, 0.7, 1.5, 3.0, 8.0, 15.0)
-private val colors = intArrayOf(0xc29dffff.toInt(), 0xc94de0ff.toInt(), 0xcf29afff.toInt(),
-    0xd61578eb.toInt(), 0xdb2643c5.toInt(), 0xe07532bc.toInt(), 0xe6cd2985.toInt())
+// Repères qualitatifs de la palette Universal Blue de RainViewer. Les seuils
+// du modèle restent des intensités en mm/h, pas des mesures de réflectivité.
+internal val rainBands = listOf(0.06, 0.3, 0.7, 1.5, 3.0, 8.0, 15.0, 30.0, 50.0)
+internal val rainColors = listOf(
+    0xff88ddee, 0xff00a3e0, 0xff0077aa, 0xff005588, 0xffffee00,
+    0xffffaa00, 0xffff4400, 0xffc10000, 0xffffaaff
+)
+// Conserver des contours progressifs sur le fond de carte, même à faible intensité.
+private val colors = rainColors.mapIndexed { i, rgb ->
+    (rgb.toInt() and 0xffffff) or ((194 + i * 6) shl 24)
+}.toIntArray()
 private const val UNKNOWN = 0xb097734f.toInt()
 
 private fun blend(a: Int, b: Int, fraction: Double): Int {
