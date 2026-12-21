@@ -1,4 +1,12 @@
-# Bike Weather · Android 0.1.5
+# Bike Weather · Android 0.1.7
+
+[Guide technique 0.1.7](docs/technique-0.1.7.md) · architecture, arborescence, responsabilités, compilation, tests et maintenance.
+
+[Tenues 0.1.7](docs/tenues-0.1.7.md) · réglages, couches et protections pour la durée du trajet.
+
+[Guide technique en PDF](docs/technique-0.1.7.pdf) · [Explorateur du code commenté](docs/technique-0.1.7.html) · [Simulateur de tenue](docs/tenues-0.1.7.html). Pour les deux outils interactifs, télécharger le fichier HTML et l’ouvrir dans un navigateur. Ils fonctionnent hors ligne.
+
+[Guide historique de la version 0.1.6](docs/guide-0.1.6.md) · données, calculs, seuils vestimentaires, radar et API.
 
 **Phase 4 · essais personnels.** Le propriétaire a validé le MVP personnel à deux onglets, les 24 h glissantes, la tenue, le radar de pluie et le ressenti qualitatif avec plage de vent apparent, vitesse réglable (20 km/h par défaut) et trois niveaux d’effort. Commercialisation sur Google Play envisagée après validation du produit. Avant toute diffusion commerciale, revoir les licences, quotas, éventuels secrets et coûts des services. Aucune publication ou dépense autorisée.
 
@@ -7,12 +15,14 @@
 Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. La recherche et les coordonnées sont transmises à Open-Meteo. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir reste fixe au centre. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
-- **Radar → Prévisions** — la lecture commence au créneau du départ choisi. Vérifier la mention « AROME HD · Météo-France » au repère. « Régional » indique un repli si la zone HD est hors domaine, incomplète ou indisponible. Le pas de 15 ou 30 min passe à 1 h à la dernière heure pleine disponible en haute fréquence. Le choix « 1 h » force les cumuls horaires. L’animation couvre les 24 h à venir et termine l’heure entamée.
-- **Radar → Historique** — observations RainViewer horodatées, jusqu’à 13 images. La lecture se suspend quand on sort de l’écran.
+- **Radar → 2 h** — vue initiale, puis dernier mode mémorisé. La frise couvre une heure avant et après le repère « Maintenant ». « Actuel » revient à la dernière observation récente ou au modèle. Tester « Lire », « Pause » et le curseur.
+- **Radar → 24 h** — départ au créneau choisi, sans extrapolation. Les pas de 15 et 30 min passent à 1 h à la dernière heure pleine disponible en haute fréquence. « 1 h » force les cumuls horaires. Vérifier la mention AROME-PI puis AROME HD et le repli régional.
+
+**Extrapolation locale expérimentale** — le téléphone mesure le déplacement par corrélation des opacités sur les deux dernières images RainViewer à 10 min d’intervalle. La dernière zone de 192 × 192 pixels au zoom 7 est déplacée à vitesse constante à +10 et +20 min au maximum, en ignorant les échéances déjà passées. Le retard de diffusion réduit donc la durée projetée. Un champ uniforme, une corrélation insuffisante ou des tuiles manquantes donnent « Sans extrapolation ». La projection ignore l’évolution de l’intensité et la formation de nouveaux échos. Les prévisions prennent ensuite le relais par quarts d’heure, avec le créneau du cumul indiqué sous l’heure. Les deux sources peuvent diverger au raccord.
 
 **Zoom** — pincer ou utiliser + et − pendant la lecture. « Recentrer » revient au départ et au zoom initial. La prévision HD reste centrée sur le départ. La carte régionale s’élargit par paliers, sans changer le cumul au repère. Un chargement peut être différé pour respecter le quota.
 
-### Carte prévisionnelle 0.1.5
+### Carte prévisionnelle
 
 [AROME France HD via Open-Meteo](https://open-meteo.com/en/docs/meteofrance-api) fournit 425 points (25 × 17 à 0,01°, environ 18 km de côté à Bezons). Les modèles meteofrance_arome_france_hd et meteofrance_arome_france_hd_15min sont interrogés ensemble. Les horaires indiquent la fin des cumuls. La fenêtre locale utilise une interpolation bilinéaire et un raccord progressif à la carte régionale. La grille HD est conservée 3 h au maximum en mémoire et relue depuis le cache privé au redémarrage si elle reste valide.
 
@@ -87,7 +97,9 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 
 **Radar** — la [palette officielle](https://www.rainviewer.com/api/color-schemes.html) distingue pluie et neige. Le [zoom radar natif maximal](https://www.rainviewer.com/api/weather-maps-api.html) de 7 correspond à environ 400 m par pixel à Bezons sur une tuile de 512 px. Agrandir n’augmente pas la résolution. Un pixel transparent peut aussi signaler une absence de couverture.
 
-## Confort et vêtements
+## Confort et vêtements · cadrage initial
+
+Les règles actuelles sont décrites dans [la fiche 0.1.7](docs/tenues-0.1.7.md).
 
 1. Afficher séparément l’air et le ressenti fourni par la météo (vent, humidité, rayonnement déjà combinés). Les conditions actuelles sont modélisées au pas de 15 min, parfois interpolées. Ne pas leur ajouter un second refroidissement.
 2. Pour le vélo, proposer **un niveau de confort et une plage de vent apparent**. Vitesse par défaut validée de 20 km/h, modifiable. Si cap connu, pour une direction météo de provenance et un cap mesurés depuis le nord, écart θ, vitesse vélo v et vent w en km/h, utiliser √(v² + w² + 2vw cos θ). Sans cap, afficher les extrêmes |v−w| à v+w, sans leur attribuer de probabilité. À 20 et 17 km/h, cela donne 3 à 37 km/h, 26 de travers. Le vent à 10 m est une approximation, les rues et abris changent l’exposition.
@@ -118,7 +130,7 @@ Consultation le **20/12/2026** des sources officielles publiées sur GitHub, li�
 
 **Essai complémentaire à 22 h 20 UTC** — 81 points réels autour de Bezons. Les 96 quarts d’heure ont été lus et les 24 cumuls horaires au repère vérifiés. Avec le rendu 0.1.3, les mêmes données produisent 61 images transparentes et 35 images avec pluie, contrôlées hors Android.
 
-Pour tester uniquement la nouvelle carte, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest.aromeMap'`. Prévoir 506 unités. Espacer d’au moins une minute les essais multipoints. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les 22 tests unitaires restent indépendants des services externes.
+Pour tester uniquement la nouvelle carte, lancer `./gradlew -PliveApis testDebugUnitTest --tests '*LiveApiTest.aromeMap'`. Prévoir 506 unités. Espacer d’au moins une minute les essais multipoints. Les tests contactent les fournisseurs et écrivent les PNG sous `build/tmp/liveTiles`. Sans cette option, les tests unitaires restent indépendants des services externes.
 
 - Météo et recherche — `api.open-meteo.com`, `geocoding-api.open-meteo.com`
 - Radar et documentation — `api.rainviewer.com`, `tilecache.rainviewer.com`, `www.rainviewer.com`

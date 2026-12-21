@@ -17,6 +17,10 @@ private fun blend(a: Int, b: Int, fraction: Double): Int {
     return channel(24) or channel(16) or channel(8) or channel(0)
 }
 
+/**
+ * Convertit un cumul [mm] sur [minutes] en intensité moyenne horaire.
+ * Les mêmes couleurs peuvent ainsi servir aux pas de 15, 30 et 60 minutes.
+ */
 fun rainColor(mm: Double?, minutes: Int): Int {
     if (mm == null) return UNKNOWN
     val rate = mm * 60 / minutes
@@ -57,6 +61,10 @@ private val weights by lazy {
     }
 }
 
+/**
+ * Produit une image ARGB de la prévision. Accumuler séparément les poids connus et absents
+ * permet d’indiquer les lacunes même après le lissage. [area] est nécessaire au raccord HD.
+ */
 fun RainInterval.pixels(area: Area? = null): IntArray {
     val pixels = IntArray(IMAGE_SIDE * IMAGE_SIDE)
     if (hd == null && clouds.all { it == null } && amounts.all { it == 0.0 }) return pixels

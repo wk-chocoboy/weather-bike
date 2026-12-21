@@ -36,6 +36,10 @@ data class AromeBox(val lat: Int, val lon: Int) {
             "&forecast_minutely_15=25&timeformat=unixtime&precipitation_unit=mm"
     }
 
+    /**
+     * Valide les coordonnées des 425 points et les unités avant de réunir les séries.
+     * La série au quart d’heure peut manquer alors que les cumuls horaires restent exploitables.
+     */
     fun parse(raw: String): AromeForecast {
         val rows = JSONArray(raw)
         require(rows.length() == HD_POINTS)
@@ -77,11 +81,18 @@ data class AromeBox(val lat: Int, val lon: Int) {
     }
 }
 
+/**
+ * Séries locales indexées par fin de cumul en secondes Unix. Chaque tableau représente
+ * une échéance complète de la même fenêtre. Les durées disponibles dépendent de la simulation.
+ */
 class AromeForecast(
     val box: AromeBox,
     private val hourly: Map<Long, DoubleArray>,
     private val quarters: Map<Long, DoubleArray>
 ) {
+    // La vue 2 h ne fractionne jamais un cumul horaire en quarts d’heure.
+    fun quarter(start: Long) = quarters[start + 900]?.let { AromeFrame(box, start, start + 900, it) }
+
     // Les cumuls sont horodatés à la fin de chaque intervalle. Basculer à l'heure
     // pleine évite de doubler ou de fractionner arbitrairement un cumul horaire.
     fun frames(first: Long, minutes: Int): List<AromeFrame> {
@@ -93,6 +104,7 @@ class AromeForecast(
         while (hour < first + 86400) {
             val end = hour + 3600
             val start = max(hour, first / step * step)
+            // Après le premier trou, rester en pas horaire pour éviter des allers-retours entre modèles.
             detailed = detailed && (start + 900..end step 900L).all { it in quarters }
             if (detailed) {
                 for (from in start until end step step) {

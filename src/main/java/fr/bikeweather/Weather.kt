@@ -8,9 +8,14 @@ import java.time.ZoneId
 import javax.net.ssl.HttpsURLConnection
 
 data class Place(val name: String, val lat: Double, val lon: Double)
+/** Créneaux ordonnés par instant UTC. [zone] sert à afficher l’heure locale du départ. */
 data class Forecast(val zone: ZoneId, val hours: List<Hour>)
 class Unavailable(val status: Int) : IOException()
 
+/**
+ * Lecture HTTPS bloquante des réponses texte. Les appelants Android utilisent Dispatchers.IO.
+ * Le statut HTTP est conservé dans [Unavailable] pour distinguer quota, refus et panne.
+ */
 fun fetch(url: String): String {
     val connection = URL(url).openConnection() as HttpsURLConnection
     return try {
@@ -38,12 +43,21 @@ fun cities(query: String): List<Place> {
 private const val fields = "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m," +
     "wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day"
 
+/**
+ * Les heures supplémentaires couvrent les bords de la fenêtre glissante.
+ * Le dernier départ affiché a encore besoin des cumuls fournis à l’heure suivante.
+ */
 fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
     "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
     "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=26&past_hours=1"
 
 private fun Any?.number() = (this as? Number)?.toDouble()?.takeIf { it.isFinite() }
 
+/**
+ * Construit jusqu’à 24 départs à partir de [now] en secondes Unix.
+ * Seul le premier peut utiliser les conditions actuelles de 30 min au plus.
+ * Un champ absent reste inconnu. Une rupture horaire dans la série de départs est rejetée.
+ */
 fun parseForecast(raw: String, now: Long): Forecast {
     val json = JSONObject(raw)
     val zone = ZoneId.of(json.getString("timezone"))

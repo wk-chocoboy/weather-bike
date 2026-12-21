@@ -1,3 +1,5 @@
+// Essais personnels ARM64 uniquement. L’option -I applique ce script à une compilation.
+// La clé de débogage locale permet les mises à jour de test sur les appareils déjà installés.
 allprojects { p ->
     p.plugins.withId('com.android.application') {
         def app = p.extensions.getByName('android')

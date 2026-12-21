@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import fr.bikeweather.Gear.*
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -33,24 +34,25 @@ class WeatherTest {
         assertEquals("Froid", advice(h, Ride(effort = Effort.LOW)).comfort)
         assertEquals("Froid", advice(h, Ride(30)).comfort)
         assertEquals("Très froid", advice(h.copy(temp = 0.0)).comfort)
-        assertEquals(advice(h), advice(h.copy(feels = -8.0)))
+        assertTrue(THERMAL in advice(h).wear)
+        assertFalse(THERMAL in advice(h.copy(feels = 8.0)).wear)
     }
     @Test fun precipitationOverridesWind() {
-        assertEquals("Coupe-vent",advice(h).top)
-        assertTrue(advice(h.copy(risk=30)).reason.contains("emporte"))
-        assertFalse(advice(h.copy(risk=59)).waterproof)
-        assertTrue(advice(h.copy(risk=60)).waterproof)
-        assertTrue(advice(h.copy(mm=0.2)).waterproof)
-        assertTrue(advice(h.copy(wetNow=true)).waterproof)
+        assertTrue(SHELL in advice(h).wear)
+        assertTrue(RAIN in advice(h.copy(risk=30)).pack)
+        assertFalse(RAIN in advice(h.copy(risk=59)).wear)
+        assertTrue(RAIN in advice(h.copy(risk=60)).wear)
+        assertTrue(RAIN in advice(h.copy(mm=0.2)).wear)
+        assertTrue(RAIN in advice(h.copy(wetNow=true)).wear)
         assertTrue(advice(h.copy(code=95)).reason.contains("Orage"))
         assertTrue(advice(h.copy(gust=45)).reason.contains("Rafales"))
     }
     @Test fun heatAndHumidity() {
         assertEquals("Chaud et humide",advice(h.copy(temp=29.0)).comfort)
         assertEquals("Chaud",advice(h.copy(temp=29.0,humidity=30)).comfort)
-        assertNull(advice(h.copy(temp=21.0)).hands)
-        assertEquals("Short",advice(h.copy(temp=17.0),Ride(effort=Effort.HIGH)).legs)
-        assertEquals("Pantalon long",advice(h.copy(temp=17.0)).legs)
+        assertTrue(MITTS in advice(h.copy(temp=21.0)).optional)
+        assertTrue(SHORTS in advice(h.copy(temp=17.0),Ride(effort=Effort.HIGH)).wear)
+        assertTrue(LEG in advice(h.copy(temp=17.0)).wear)
     }
     @Test fun incompleteWeather() {
         assertNull(recommend(h.copy(temp=null),Ride()))

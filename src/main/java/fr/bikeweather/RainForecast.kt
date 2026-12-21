@@ -39,6 +39,10 @@ class Area(val place: Place, val stepKm: Int = coverageSteps.first()) {
     }
 }
 
+/**
+ * Cumuls en mm entre [start] et [end], en secondes Unix. [clouds] exprime la nébulosité en %.
+ * La valeur au repère provient en priorité de la maille HD, avant le lissage graphique.
+ */
 data class RainInterval(val start: Long, val end: Long, val amounts: List<Double?>,
                         val clouds: List<Double?> = emptyList(), val hd: AromeFrame? = null) {
     val localMm get() = hd?.localMm ?: amounts[POINTS / 2]
@@ -54,6 +58,15 @@ class RainGrid(val area: Area, val first: Long, private val points: List<List<Do
         if (hd.isNotEmpty()) return hd.map { interval(it.start, it.end, it) }
         val step = minutes * 60L
         return List(1440 / minutes) { i -> interval(first + i * step, first + (i + 1) * step, null) }
+    }
+
+    /**
+     * Cinq quarts couvrent l’heure à venir, même si le premier quart a déjà commencé.
+     * Une échéance locale absente conserve son équivalent régional.
+     */
+    fun nextHour(hd: AromeForecast?): List<RainInterval> = List(5) { i ->
+        val start = first + i * QUARTER
+        interval(start, start + QUARTER, hd?.quarter(start))
     }
 
     private fun interval(from: Long, to: Long, hd: AromeFrame?): RainInterval {
@@ -74,6 +87,10 @@ class RainGrid(val area: Area, val first: Long, private val points: List<List<Do
     }
 }
 
+/**
+ * Vérifie l’ordre spatial et les horodatages avant d’associer les séries à la carte.
+ * Les valeurs invalides restent inconnues pour que le rendu les distingue des zones sèches.
+ */
 fun parseGrid(raw: String, area: Area, now: Long): RainGrid {
     val rows = JSONArray(raw)
     require(rows.length() == POINTS)

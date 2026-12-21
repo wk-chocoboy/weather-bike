@@ -34,6 +34,21 @@ class RainForecastTest {
         assertEquals(1.0,grid.intervals(60).first().localMm!!,1e-6)
     }
 
+    @Test fun twoHourViewUsesOnlyRealQuartersOrRegionalFallback() {
+        val grid = parseGrid(fixture().toString(), area, t + 899)
+        val model = AromeForecast(AromeBox.around(area.place)!!,
+            mapOf(t + 3600 to DoubleArray(HD_POINTS) { 12.0 }),
+            mapOf(t + 900 to DoubleArray(HD_POINTS) { 1.5 }))
+        val near = grid.nextHour(model)
+        assertEquals(5, near.size)
+        assertEquals(1.5, near.first().localMm!!, 0.0001)
+        assertNull(near[1].hd)
+        assertEquals(0.2, near[1].localMm!!, 0.0001)
+        assertEquals(0.4, near[3].localMm!!, 0.0001)
+        assertTrue(near.all { it.end - it.start == 900L })
+        assertTrue(near.last().end >= t + 899 + 3600)
+    }
+
     @Test fun missingIsNotDry() {
         val grid = parseGrid(fixture(true).toString(),area,t)
         assertNull(grid.intervals(60).first().localMm)

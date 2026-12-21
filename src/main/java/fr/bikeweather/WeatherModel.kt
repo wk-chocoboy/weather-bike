@@ -20,10 +20,29 @@ fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
     else -> "Données indisponibles. Vérifie la connexion."
 }
 
+/**
+ * État partagé des deux onglets. Le ViewModel survit à la rotation de l’écran.
+ * [store] sépare les préférences de l’application de celles des tests Android.
+ * La fiche météo et les grilles de [RadarData] ont des durées de validité distinctes.
+ */
 class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, "weather")
     private val prefs = app.getSharedPreferences(store, 0)
-    var ride by mutableStateOf(Ride(prefs.getInt("speed", 20), Effort.entries[prefs.getInt("effort", 1)]))
+    var shortRadar by mutableStateOf(prefs.getBoolean("shortRadar", true))
+        private set
+
+    fun selectRadar(short: Boolean) {
+        shortRadar = short
+        prefs.edit { putBoolean("shortRadar", short) }
+    }
+
+    var ride by mutableStateOf(Ride(
+        speed = prefs.getInt("speed", 20),
+        effort = Effort.entries[prefs.getInt("effort", 1)],
+        minutes = prefs.getInt("minutes", 30),
+        sensitivity = Sensitivity.entries.firstOrNull { it.name == prefs.getString("sensitivity", null) }
+            ?: Sensitivity.NORMAL
+    ))
         private set
     var place by mutableStateOf(prefs.getString("name", null)?.let {
         Place(it, prefs.getString("lat", null)!!.toDouble(), prefs.getString("lon", null)!!.toDouble())
@@ -40,11 +59,22 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     private var request: Job? = null
     private var retryAt = 0L
 
+    // L’effort est déjà stocké par position. Préserver l’ordre des valeurs d’Effort
+    // pour les mises à jour. La sensibilité est stockée par nom.
     fun settings(value: Ride) {
         ride = value
-        prefs.edit { putInt("speed", value.speed).putInt("effort", value.effort.ordinal) }
+        prefs.edit {
+            putInt("speed", value.speed)
+            putInt("effort", value.effort.ordinal)
+            putInt("minutes", value.minutes)
+            putString("sensitivity", value.sensitivity.name)
+        }
     }
 
+    /**
+     * Changer de lieu invalide la fiche avant de lancer le chargement pour éviter
+     * d’afficher les conditions de la ville précédente sous le nouveau nom.
+     */
     fun select(value: Place) {
         if (place != value) {
             forecast = null
@@ -58,6 +88,11 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         load()
     }
 
+    /**
+     * Recalcule les heures disponibles à partir du JSON local avant tout appel réseau.
+     * [force] permet de relire la météo avant 30 min. Le délai après HTTP 429 reste prioritaire.
+     * Une fiche de moins de 6 h peut servir de secours si elle contient encore l’heure courante.
+     */
     fun load(force: Boolean = false) {
         val target = place ?: return
         request?.cancel()
@@ -111,6 +146,10 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         manager?.removeUpdates(listener)
     }
 
+    /**
+     * Demande ponctuelle après accord de localisation approximative dans l’interface.
+     * Arrêt à la première position ou après 12 s. Les coordonnées sont arrondies avant [select].
+     */
     @Suppress("MissingPermission")
     fun locate() {
         stopLocation()
