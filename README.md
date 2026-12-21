@@ -1,9 +1,15 @@
-# Bike Weather · Android 0.1.12
+# Bike Weather · Android 0.1.13
 
-**Version validée sur téléphone · ARM64 · code 17.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+**Version validée sur téléphone · ARM64 · code 18.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
 
-- [Suivi des user stories et recette 0.1.12 (Excel)](docs/BikeWeather-0.1.12-UAT.xlsx)
-- [Guide de la 0.1.12 et essais sur téléphone](docs/recette-0.1.12.md) · [Guide technique de base 0.1.11](docs/technique-0.1.11.md) · [PDF 0.1.11](docs/technique-0.1.11.pdf)
+- [Suivi des user stories et recette 0.1.13 (Excel)](docs/BikeWeather-0.1.13-UAT.xlsx)
+- [Guide de la 0.1.13 et essais sur téléphone](docs/recette-0.1.13.md) · [Guide technique de base 0.1.11](docs/technique-0.1.11.md) · [PDF 0.1.11](docs/technique-0.1.11.pdf)
+
+### Nouveautés de la 0.1.13
+
+Trajet et Semaine reprennent les icônes et les couleurs d’Aujourd’hui pour la pluie, le vent et l’AQI. Dans le détail de chaque journée, le libellé météo reprend le pictogramme du jour. Les quatre badges s’enchaînent selon la place disponible. Les prévisions et les calculs restent inchangés.
+
+**Contrôles 0.1.13** — 66 tests JVM réussis et validation globale sur téléphone de la version corrigée.
 
 ### Nouveautés de la 0.1.12
 

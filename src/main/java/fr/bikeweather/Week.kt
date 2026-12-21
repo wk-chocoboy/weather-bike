@@ -64,6 +64,7 @@ internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String) {
     Caption("Touche une journée pour voir le cumul et les rafales. Les prévisions lointaines sont plus incertaines.")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, peakTime: String?, open: Boolean, toggle: () -> Unit) {
     val index = peak?.hour?.index
@@ -93,31 +94,32 @@ private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, 
                 }
                 val risk = day.risk?.let { "$it %" } ?: "—"
                 val wind = day.wind?.let { "$it km/h" } ?: "—"
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Icon(painterResource(R.drawable.drop), "Risque de précipitations", Modifier.size(13.dp), tint = Purple)
-                    Text(risk, fontSize = 12.sp, lineHeight = 16.sp, color = Muted)
-                    Spacer(Modifier.weight(1f))
-                    Icon(painterResource(R.drawable.wind), "Vent maximal", Modifier.size(13.dp), tint = Muted)
-                    Text(wind, fontSize = 12.sp, lineHeight = 16.sp, color = Muted)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Indicator(rainBadge, risk, compact = true, description = "Risque de précipitations")
+                    Indicator(windBadge, wind, compact = true, description = "Vent maximal")
                 }
             }
-            Text(if (index != null) "$index" + (if (peak.partial) "*" else "") else "—",
-                Modifier.background(style.background, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 7.dp, vertical = 5.dp).semantics {
-                        contentDescription = "Pic AQI ${index ?: "indisponible"} · ${style.label}"
-                    }, color = style.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Indicator(airBadge(index), if (peak == null) "—" else "$index" + (if (peak.partial) "*" else ""),
+                compact = true, description = "Pic AQI · ${style.label}")
             Text(if (open) "−" else "+", color = Purple, fontSize = 18.sp,
                 modifier = Modifier.clearAndSetSemantics {})
         }
         if (open) {
             Spacer(Modifier.height(9.dp))
-            Text(if (index == null) "Qualité de l’air indisponible"
-                else "Air · ${style.label} · pic de $index à $peakTime",
-                color = style.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(description, color = Purple, fontWeight = FontWeight.SemiBold)
             val mm = day.mm?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"
             val gust = day.gust?.let { "$it km/h" } ?: "—"
-            Caption("Cumul $mm  ·  Rafales max. $gust")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Indicator(airBadge(index), if (index == null) "Qualité de l’air indisponible"
+                    else "Air · ${style.label} · pic de $index à $peakTime")
+                if (day.code != null) {
+                    Indicator(IndicatorStyle(symbol, Color.White, Purple, Color.Unspecified), description)
+                } else {
+                    Caption(description)
+                }
+                Indicator(rainBadge, "Cumul $mm", compact = true)
+                Indicator(windBadge, "Rafales max. $gust", compact = true)
+            }
         }
     }
     HorizontalDivider(color = Color(0xffedecf3))

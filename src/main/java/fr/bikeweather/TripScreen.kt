@@ -294,24 +294,24 @@ private fun TripSummary(plan: TripPlan, zone: ZoneId, loadingAir: Boolean) {
             index == null -> "Indisponible"
             else -> "$index · ${airStyle(index).label}"
         }
-        TripMetric("Pluie", plan.rain?.let { "$it %" } ?: "—", plan, zone) { it.hour.rainLabel() }
+        TripMetric(rainBadge, "Pluie", plan.rain?.let { "$it %" } ?: "—", plan, zone) { it.hour.rainLabel() }
         HorizontalDivider()
-        TripMetric("Vent", speed(plan.wind, plan.gust), plan, zone) { speed(it.hour?.wind, it.hour?.gust) }
+        TripMetric(windBadge, "Vent", speed(plan.wind, plan.gust), plan, zone) { speed(it.hour?.wind, it.hour?.gust) }
         HorizontalDivider()
-        TripMetric("Air · AQI", air(plan.aqi), plan, zone) { air(it.aqi) }
+        TripMetric(airBadge(plan.aqi), "Air · AQI", air(plan.aqi), plan, zone) { air(it.aqi) }
         Caption(if (plan.partial && !loadingAir) "Données partielles · Détail par étape au toucher"
             else "Touche une ligne pour voir les trois étapes.")
     }
 }
 
 @Composable
-private fun TripMetric(label: String, value: String, plan: TripPlan, zone: ZoneId, detail: (Passage) -> String) {
+private fun TripMetric(style: IndicatorStyle, label: String, value: String, plan: TripPlan, zone: ZoneId, detail: (Passage) -> String) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .clickable(onClickLabel = if (open) "Replier" else "Voir les étapes") { open = !open },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Text(value, Modifier.weight(1f), color = Purple, fontSize = 13.sp, lineHeight = 18.sp,
+        Indicator(style, label)
+        Text(value, Modifier.weight(1f), color = style.ink, fontSize = 13.sp, lineHeight = 18.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Bold)
         Text(if (open) "−" else "›", color = Purple, fontSize = 22.sp)
     }

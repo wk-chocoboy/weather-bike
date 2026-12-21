@@ -39,26 +39,34 @@ private val scale = listOf(
 private val unknown = AirStyle("Indisponible", Color.LightGray, Color(0xfff4f4f8), Muted, "")
 internal fun airStyle(index: Int?) = if (index == null) unknown else scale[airLevel(index)]
 
+internal data class IndicatorStyle(val icon: Int, val background: Color, val ink: Color, val tint: Color = ink)
+internal val rainBadge = IndicatorStyle(R.drawable.drop, Color(0xffe8f3ff), Color(0xff21579a))
+internal val windBadge = IndicatorStyle(R.drawable.wind, WindTint, WindInk)
+internal fun airBadge(index: Int?) = airStyle(index).let { IndicatorStyle(R.drawable.leaf, it.background, it.text) }
+
 @Composable
 internal fun Indicators(h: Hour, air: AirHour?, openWind: () -> Unit, openRain: () -> Unit, openAir: () -> Unit) {
-    val style = airStyle(air?.index)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Indicator(R.drawable.drop, "Pluie ${h.risk?.let { "$it %" } ?: "—"}", Color(0xffe8f3ff),
-            Color(0xff21579a), "Voir la pluie prévue", openRain)
-        Indicator(R.drawable.wind, "${h.wind ?: "—"} · raf. ${h.gust ?: "—"} km/h",
-            WindTint, WindInk, "Voir le vent et les rafales", openWind)
-        Indicator(R.drawable.leaf, air?.let { "AQI ${it.index} · ${style.label}" } ?: "AQI —",
-            style.background, style.text, "Voir la qualité de l’air", openAir)
+        Indicator(rainBadge, "Pluie ${h.risk?.let { "$it %" } ?: "—"}",
+            action = "Voir la pluie prévue", open = openRain)
+        Indicator(windBadge, "${h.wind ?: "—"} · raf. ${h.gust ?: "—"} km/h",
+            action = "Voir le vent et les rafales", open = openWind)
+        Indicator(airBadge(air?.index), air?.let { "AQI ${it.index} · ${airStyle(it.index).label}" } ?: "AQI —",
+            action = "Voir la qualité de l’air", open = openAir)
     }
 }
 
+// Hors accueil, la ligne parente conserve le geste d’ouverture.
 @Composable
-private fun Indicator(icon: Int, label: String, background: Color, color: Color, action: String, open: () -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(9.dp)).background(background)
-        .clickable(onClickLabel = action, onClick = open).padding(horizontal = 7.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(16.dp), tint = color)
-        Text(label, color = color, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp)
+internal fun Indicator(style: IndicatorStyle, label: String, compact: Boolean = false,
+                       description: String? = null, action: String? = null, open: (() -> Unit)? = null) {
+    Row(Modifier.clip(RoundedCornerShape(9.dp)).background(style.background)
+        .then(if (open == null) Modifier else Modifier.clickable(onClickLabel = action, onClick = open))
+        .padding(horizontal = if (compact) 4.dp else 7.dp, vertical = if (compact) 2.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+        Icon(painterResource(style.icon), description, Modifier.size(if (compact) 13.dp else 16.dp), tint = style.tint)
+        Text(label, color = style.ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 

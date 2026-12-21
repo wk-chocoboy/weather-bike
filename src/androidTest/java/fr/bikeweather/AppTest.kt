@@ -92,7 +92,8 @@ class AppTest {
         ui.onNodeWithText("Semaine").performClick()
         ui.onNodeWithText("Tendance sur 7 jours").assertIsDisplayed()
         ui.onNodeWithText("Demain").performClick()
-        ui.onNodeWithText("Cumul 2,1 mm  ·  Rafales max. 34 km/h").assertIsDisplayed()
+        ui.onNodeWithText("Cumul 2,1 mm").assertIsDisplayed()
+        ui.onNodeWithText("Rafales max. 34 km/h").assertIsDisplayed()
         ui.onNodeWithTag("tab-TODAY").performClick()
         ui.onNodeWithText("85 %").assertIsSelected()
     }
