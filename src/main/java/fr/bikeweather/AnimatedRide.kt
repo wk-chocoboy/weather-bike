@@ -19,6 +19,14 @@ import kotlinx.coroutines.withContext
 import java.util.logging.Level
 import java.util.logging.Logger
 
+// Cycle Lottie initial de 2 s, accéléré de 10 % sans arrondir chaque tour.
+internal object Pedaling {
+    const val CYCLES = 11
+    const val PERIOD_MS = 20_000
+    private const val PERIOD_US = PERIOD_MS * 1000L
+    fun phase(timeUs: Long) = ((timeUs % PERIOD_US) * CYCLES % PERIOD_US) / PERIOD_US.toFloat()
+}
+
 @Composable
 internal fun AnimatedRide(hour: Hour, advice: Advice?, modifier: Modifier) {
     if (advice == null) Image(painterResource(hour.icon()),null,modifier)
@@ -30,7 +38,7 @@ internal fun AvatarRide(scene: RideScene, modifier: Modifier, avatar: Avatar = L
     val assets = LocalContext.current.assets
     // Une seule horloge, même pendant le changement de tenue ou de créneau.
     val progress = rememberInfiniteTransition(label = "Trajet").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "Pédalage"
+        0f, Pedaling.CYCLES.toFloat(), infiniteRepeatable(tween(Pedaling.PERIOD_MS, easing = LinearEasing)), label = "Pédalage"
     )
     // Garder les trois derniers dessins sur cet écran évite de relire les calques
     // et de reconstruire le dessin lors des allers-retours entre deux horaires.
@@ -52,7 +60,7 @@ internal fun AvatarRide(scene: RideScene, modifier: Modifier, avatar: Avatar = L
         val x = (size.width.toInt() - width) / 2
         val y = (size.height.toInt() - height) / 2
         animation.setBounds(x, y, x + width, y + height)
-        animation.progress = progress.value
+        animation.progress = progress.value % 1f
         drawIntoCanvas { animation.draw(it.nativeCanvas) }
     }
 }

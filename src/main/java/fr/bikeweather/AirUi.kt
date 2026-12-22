@@ -96,7 +96,7 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.weather_air_title), Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.weather_air_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = labelText(R.string.action_close) }) {
                         Text(stringResource(R.string.common_close), fontSize = 27.sp)
                     }

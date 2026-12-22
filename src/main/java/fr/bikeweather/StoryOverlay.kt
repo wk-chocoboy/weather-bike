@@ -8,10 +8,10 @@ import com.airbnb.lottie.LottieDrawable
 // Coordonnées de la maquette 360 × 640, rendues en double résolution.
 internal class StoryOverlay(
     private val data: Story, private val rider: LottieDrawable, private val photo: Bitmap?,
-    private val kit: List<android.graphics.drawable.Drawable>
+    private val kit: List<android.graphics.drawable.Drawable>, preview: Boolean, private val compact: Boolean
 ) : BitmapOverlay() {
-    private val image = Bitmap.createBitmap(720,1280,Bitmap.Config.ARGB_8888)
-    private val c = Canvas(image).apply { scale(2f,2f) }
+    private val image = Bitmap.createBitmap(if (preview) 360 else 720, if (compact) 136 else if (preview) 640 else 1280,Bitmap.Config.ARGB_8888)
+    private val c = Canvas(image).apply { if (!preview) scale(2f,2f) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         textAlign = Paint.Align.CENTER
         strokeCap = Paint.Cap.ROUND
@@ -180,11 +180,25 @@ internal class StoryOverlay(
     private val times = data.frames.map { labelText(R.string.common_pair, it.localTime, it.temperature) }
     private val messageTitle = data.message.title
 
+    private val veil = LinearGradient(0f,0f,245f,0f,
+        intArrayOf(0xff141432.toInt(),0xd0141432.toInt(),0x00141432),floatArrayOf(0f,.68f,1f),Shader.TileMode.CLAMP)
+    private val expand = labelText(R.string.story_expand)
+    private val start = labelText(R.string.common_pair,stageNames.first(),data.frames.first().localTime)
+    private val summary = labelText(R.string.common_pair,data.frames.first().temperature,data.frames.first().weather)
+
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val t = presentationTimeUs / 1000000f
+        val t = (presentationTimeUs % 12_000_000L) / 1000000f
         val fraction = (t / 11.96f).coerceIn(0f,1f)
-        val stage = data.stageAt(presentationTimeUs)
+        val stage = if (compact) 0 else data.stageAt(presentationTimeUs)
         val frame = data.frames[stage]
+        if (compact) {
+            c.save()
+            if (photo != null) c.translate(0f,-252f)
+            else {
+                c.translate(0f,-82f)
+                c.scale(1f,.5f)
+            }
+        }
         if (photo == null) landscape(t,frame) else {
             p.color = Color.WHITE
             c.drawBitmap(photo,null,destination,p)
@@ -199,15 +213,31 @@ internal class StoryOverlay(
                 if (frame.snow) c.drawCircle(x,y,1.7f,p) else c.drawLine(x,y,x-5,y+13,p)
             }
         }
-        gradient(shade)
+        if (compact) {
+            c.restore()
+            gradient(veil)
+            c.save()
+            c.translate(170f,-125f)
+            c.scale(.6f,.6f)
+        } else gradient(shade)
         p.color = 0x60141435
         c.drawOval(62f,402f,300f,416f,p)
         c.save()
         c.translate(48f,207f)
         rider.setBounds(0,0,264,213)
-        rider.progress = (presentationTimeUs % 2000000) / 2000000f
+        rider.progress = Pedaling.phase(presentationTimeUs)
         rider.draw(c)
         c.restore()
+        if (compact) {
+            c.restore()
+            p.textAlign = Paint.Align.LEFT
+            text(start,28,13f,true,15,168,accent)
+            text(messageTitle,57,20f,true,15,178)
+            text(summary,83,13f,false,15,178)
+            text(expand,118,13f,true,15,168)
+            p.textAlign = Paint.Align.CENTER
+            return image
+        }
         text(data.headline,56,12f,true,color=accent)
         text(messageTitle,85,26f,true,width=246)
         text(data.departure,105,13f,color=0xffe6e5fa.toInt())

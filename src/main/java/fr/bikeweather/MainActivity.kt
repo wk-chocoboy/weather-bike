@@ -63,7 +63,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Purple, surface = Color.White,
+            MaterialTheme(typography = MaterialTheme.typography.copy(
+                titleLarge = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                titleMedium = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            ), colorScheme = lightColorScheme(primary = Purple, surface = Color.White,
                 background = Color.White, onSurface = Ink, onBackground = Ink)) {
                 Surface(Modifier.fillMaxSize()) { AvatarProvider { App(weather) } }
             }
@@ -135,7 +138,7 @@ internal fun App(model: WeatherModel) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.pin), stringResource(R.string.location_change), Modifier.size(23.dp), tint = Purple)
                 Column {
-                    Text(place.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(place.name, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Caption(when {
                         radar -> stringResource(R.string.today_map_title)
@@ -323,7 +326,9 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
     if (advice == null) Text(stringResource(R.string.error_no_outfit))
     else {
         Outfit(advice)
-        StoryButton(zone) { clock -> h.todayStory(advice, zone, updated, clock, h == f.hours.first()) }
+        StoryButton(zone, f.hours.take(24), h) { slot, clock ->
+            f.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
+        }
     }
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         RainCard(h, zone, openRadar)
@@ -437,7 +442,7 @@ private fun Pieces(pieces: List<Gear>) {
 @Composable
 private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Double?, save: (Ride) -> Unit) {
     var value by remember { mutableStateOf(ride) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.common_my_trip)) }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.common_my_trip), style = MaterialTheme.typography.titleLarge) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.settings_speed, value.speed))
             Slider(value.speed.toFloat(), { value = value.copy(speed = it.roundToInt()) },
@@ -502,7 +507,7 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (canClose) TextButton(close) { Text(stringResource(R.string.action_back)) }
         AvatarRide(demoScene,Modifier.fillMaxWidth().height(150.dp))
-        Text(stringResource(R.string.location_origin), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.location_origin), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
             Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.location_city)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

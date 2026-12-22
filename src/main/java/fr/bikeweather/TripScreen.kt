@@ -60,7 +60,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
             } else IconButton(::back, Modifier.semantics { contentDescription = labelText(R.string.action_return) }) {
                 Text(stringResource(R.string.common_arrow_back), fontSize = 23.sp)
             }
-            Text(page.label, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(page.label, Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
             if (page == TripPage.EDIT) AvatarButton(plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
             IconButton(settings) {
                 Icon(painterResource(R.drawable.sliders), stringResource(R.string.common_settings), Modifier.size(22.dp))
@@ -131,7 +131,12 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                     HorizontalDivider()
                     if (plan.advice != null) {
                         Outfit(plan.advice)
-                        StoryButton(zone) { clock -> plan.story(zone, model.updated, clock, route.metres) }
+                        StoryButton(zone, hours, requireNotNull(selected)) { slot, clock ->
+                            val next = if (slot == selected) plan else
+                                planTrip(route, forecasts, maxOf(clock, slot.time), profile, model.air)
+                            next.takeIf { it.advice != null && it.stops.first().hour != null }
+                                ?.story(zone, model.updated, clock, route.metres)
+                        }
                     } else Text(stringResource(R.string.error_trip_temperature))
                     TripSummary(plan, zone, model.loadingAir)
                     Caption(stringResource(R.string.trip_forecast_hint, zone.id))

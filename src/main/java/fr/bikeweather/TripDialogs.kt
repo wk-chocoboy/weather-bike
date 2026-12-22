@@ -40,7 +40,7 @@ internal fun KeyDialog(model: TripModel, close: () -> Unit) {
     }
     AlertDialog(onDismissRequest = { if (!saving) close() },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(stringResource(R.string.trip_key_title)) },
+        title = { Text(stringResource(R.string.trip_key_title), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Caption(stringResource(R.string.trip_key_help))
@@ -85,7 +85,7 @@ internal fun AddressDialog(model: TripModel, start: Boolean, current: Place, clo
             } finally { busy = false }
         }
     }
-    AlertDialog(onDismissRequest = close, title = { Text(if (start) stringResource(R.string.common_departure) else stringResource(R.string.common_arrival)) },
+    AlertDialog(onDismissRequest = close, title = { Text(if (start) stringResource(R.string.common_departure) else stringResource(R.string.common_arrival), style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },

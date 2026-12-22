@@ -28,6 +28,7 @@ internal data class Avatar(
         for (i in 0 until layers.length()) {
             val shapes = layers.getJSONObject(i).getJSONArray("shapes")
             recolor(shapes)
+            if (!upper) styleWheel(shapes)
             if (upper && layers.getJSONObject(i).getInt("ind")==2) {
                 val parts = shapes.getJSONObject(0).getJSONArray("it")
                 val head = parts.named("head_and_helmet").getJSONArray("it")
@@ -120,6 +121,31 @@ private fun polygon(name: String, color: Int, coords: String): JSONObject {
     val path = JSONObject().put("ty","sh").put("ks",constant(shape))
     val fill = JSONObject().put("ty","fl").put("c",constant(rgba(color))).put("o",constant(100)).put("r",1)
     return JSONObject().put("ty","gr").put("nm",name).put("it",JSONArray().put(path).put(fill))
+}
+
+// Style commun à toutes les vues, appliqué avant la mise en cache de la composition.
+private fun styleWheel(shapes: JSONArray) {
+    val group = shapes.optJSONObject(0)?.optJSONArray("it") ?: return
+    val spokes = group.optJSONObject(0) ?: return
+    if (spokes.optString("nm") !in listOf("front_spokes", "rear_spokes")) return
+    val items = spokes.getJSONArray("it")
+    val stroke = items.getJSONObject(items.length() - 2)
+    // Lottie dessine en ordre inverse. Les deux traits partagent les mêmes tracés et la même rotation.
+    val transform = items.getJSONObject(items.length() - 1)
+    val outline = JSONObject(stroke.toString()).put("w",constant(1.95)).put("o",constant(82))
+        .put("c",constant(JSONArray("[0.12,0.11,0.25,1]")))
+    stroke.put("w",constant(0.94)).put("o",constant(95))
+        .put("c",constant(JSONArray("[0.91,0.94,1,1]")))
+    items.put(items.length() - 1, outline).put(transform)
+
+    // Le liseré partage le pivot des rayons, sous le cadre et la fourche.
+    val center = group.getJSONObject(group.length() - 1).getJSONObject("a")
+    val circle = JSONObject().put("ty","el").put("d",1).put("p",center)
+        .put("s",constant(JSONArray("[65,65]")))
+    val line = JSONObject(stroke.toString()).put("w",constant(0.95)).put("o",constant(85))
+        .put("c",constant(JSONArray("[0.86,0.91,1,1]")))
+    val rim = JSONArray().put(circle).put(line).put(transform)
+    group.prepend(JSONObject().put("ty","gr").put("nm","Liseré").put("it",rim))
 }
 
 internal fun RideScene.avatarJson(avatar: Avatar, read: (String) -> String) = json { name ->

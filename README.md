@@ -1,6 +1,19 @@
-# Bike Weather · Android 0.1.22
+# Bike Weather · Android 0.1.27
 
-**Version validée sur téléphone · ARM64 · code 27.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+**Version validée sur téléphone · ARM64 · code 32.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+
+- [Recette et maintenance de Ma Story · 0.1.27](docs/recette-0.1.27.md)
+- [Suivi Excel · 0.1.27](docs/BikeWeather-0.1.27-UAT.xlsx)
+
+### Ma Story · 0.1.27
+
+Depuis **Aujourd’hui** ou **Trajet**, toucher **Partager ma sortie** sous la tenue. Choisir le message et le fond, puis toucher la miniature animée pour voir la Story verticale. Modifier le départ ne change que la Story. Enregistrer un avatar le conserve dans toute l’application.
+
+La vidéo de 12 secondes est créée localement au premier partage ou enregistrement. Tant que Ma Story reste ouverte, le dernier MP4 disponible peut être réutilisé à contenu identique. Vérifier les lieux et visages visibles sur une photo avant de partager.
+
+Le pédalage est accéléré de 10 %. Les rayons à contour sombre et intérieur clair partagent un même dessin sur tous les écrans et dans la vidéo. **85 tests JVM réussis**, rendu validé sur téléphone.
+
+### Historique des versions précédentes
 
 - [Guide des libellés, partage et recette 0.1.22](docs/recette-0.1.22.md)
 - [Suivi et résultats de recette 0.1.22 (Excel)](docs/BikeWeather-0.1.22-UAT.xlsx)
@@ -13,7 +26,7 @@ Les textes français sont regroupés dans [dix fichiers XML](src/main/res/values
 
 ### Partager ma sortie · 0.1.21
 
-Dans **Aujourd’hui** ou **Trajet**, toucher **Partager ma sortie** sous la tenue. Choisir un message et un fond, puis vérifier le MP4 avant de l’enregistrer ou de le partager. Aujourd’hui fonctionne sans itinéraire. Trajet ajoute la distance, le mini-vélo et les trois étapes.
+Dans **Aujourd’hui** ou **Trajet**, toucher **Partager ma sortie** sous la tenue. Choisir un message et un fond, puis vérifier l’aperçu avant d’enregistrer ou de partager la vidéo. Aujourd’hui fonctionne sans itinéraire. Trajet ajoute la distance, le mini-vélo et les trois étapes.
 
 ### Référence précédente · 0.1.20
 

@@ -32,7 +32,7 @@ private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
 internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String) {
     val days = forecast.days
     val today = Instant.ofEpochSecond(forecast.hours.first().time).atZone(forecast.zone).toLocalDate()
-    Text(stringResource(R.string.week_title), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.week_title), style = MaterialTheme.typography.titleLarge)
     if (days.isEmpty()) {
         Text(stringResource(R.string.error_week))
         return

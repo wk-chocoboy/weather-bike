@@ -76,7 +76,25 @@ private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, update
 }
 
 // Le rendu utilise ses propres instances Lottie, indépendantes de l’horloge Compose.
-internal suspend fun exportStory(context: Context, story: Story, timings: (Long,Long) -> Unit, progress: (Int) -> Unit): File {
+internal fun storyRenderer(context: Context, story: Story, photo: Bitmap?, preview: Boolean = false,
+                          compact: Boolean = false): StoryOverlay {
+    val scene = requireNotNull(story.frames.first().scene)
+    // Garder uniquement la cycliste et le vélo. La météo couvre désormais tout le cadre.
+    val key = "story:${scene.top}:${scene.bottom}:${story.avatar.id}"
+    val composition = LottieCompositionCache.getInstance().get(key) ?: run {
+        val json = scene.avatarJson(story.avatar) { name ->
+            if (name.startsWith("sky_") || name.startsWith("fx_")) "[]"
+            else context.assets.open("ride/$name.json").bufferedReader().use { it.readText() }
+        }
+        requireNotNull(LottieCompositionFactory.fromJsonStringSync(json,key).value)
+    }
+    return StoryOverlay(story, LottieDrawable().apply { setComposition(composition) }, photo,
+        if (!compact && story.message == StoryMessage.KIT) story.gear.map {
+            requireNotNull(context.getDrawable(it.illustration())).mutate()
+        } else emptyList(), preview, compact)
+}
+
+internal suspend fun exportStory(context: Context, story: Story, photo: Bitmap?, timings: (Long,Long) -> Unit, progress: (Int) -> Unit): File {
     val startMs = SystemClock.elapsedRealtime()
     val dir = File(context.cacheDir,"story").apply { mkdirs() }
     val output = File.createTempFile("BW_",".mp4",dir)
@@ -90,21 +108,7 @@ internal suspend fun exportStory(context: Context, story: Story, timings: (Long,
             bg.eraseColor(Color.WHITE)
             source.outputStream().use { check(bg.compress(Bitmap.CompressFormat.PNG,100,it)) }
             bg.recycle()
-            val scene = requireNotNull(story.frames.first().scene)
-            // Garder uniquement la cycliste et le vélo. La météo couvre désormais tout le cadre.
-            val key = "story:${scene.top}:${scene.bottom}:${story.avatar.id}"
-            val composition = LottieCompositionCache.getInstance().get(key) ?: run {
-                val json = scene.avatarJson(story.avatar) { name ->
-                    if (name.startsWith("sky_") || name.startsWith("fx_")) "[]"
-                    else context.assets.open("ride/$name.json").bufferedReader().use { it.readText() }
-                }
-                requireNotNull(LottieCompositionFactory.fromJsonStringSync(json,key).value)
-            }
-            StoryOverlay(story, LottieDrawable().apply { setComposition(composition) },
-                story.photo?.let { storyPhoto(context,it) },
-                if (story.message == StoryMessage.KIT) story.gear.map {
-                    requireNotNull(context.getDrawable(it.illustration())).mutate()
-                } else emptyList())
+            storyRenderer(context, story, photo)
         }
         val media = MediaItem.Builder().setUri(Uri.fromFile(source)).setImageDurationMs(12000).build()
         val item = EditedMediaItem.Builder(media).setFrameRate(30)
@@ -139,4 +143,12 @@ internal suspend fun exportStory(context: Context, story: Story, timings: (Long,
         }
         source.delete()
     }
+}
+
+// Une seule vidéo par éditeur. Une application destinataire peut encore lire le fichier après fermeture.
+internal class StoryVideoCache {
+    private var last: Pair<Story, File>? = null
+    fun clear() { last = null }
+    fun store(story: Story, file: File) { last = story to file }
+    fun find(story: Story) = last?.takeIf { it.first == story && it.second.length() > 0 }?.second
 }

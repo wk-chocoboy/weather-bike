@@ -39,11 +39,13 @@ internal fun AvatarButton(
     scene: RideScene? = null,
     modifier: Modifier = Modifier,
     @StringRes labelRes: Int = R.string.avatar_link,
+    custom: (@Composable () -> Unit)? = null,
     preview: (@Composable () -> Unit)? = null) {
     val saved = LocalAvatar.current
     val save = LocalSave.current
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
-    if (preview == null) TextButton(onClick = { draft = saved.id }) { Text(stringResource(R.string.avatar_title)) }
+    if (custom != null) Box(modifier.clickable(role = Role.Button) { draft = saved.id }) { custom() }
+    else if (preview == null) TextButton(onClick = { draft = saved.id }) { Text(stringResource(R.string.avatar_title)) }
     else Column(modifier.clickable(onClickLabel = stringResource(R.string.avatar_edit_action), role = Role.Button) { draft = saved.id },
         horizontalAlignment = Alignment.End) {
         preview()

@@ -4,7 +4,11 @@ import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import android.widget.VideoView
+import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import java.io.File
@@ -32,14 +35,19 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
 
 @Composable
-internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
+internal fun StoryButton(zone: ZoneId, hours: List<Hour>, initial: Hour, create: (Hour, Long) -> Story?) {
     val context = LocalContext.current
     val avatar = LocalAvatar.current
     var draft by remember { mutableStateOf<Story?>(null) }
     var preview by remember { mutableStateOf(false) }
     var capture by remember { mutableStateOf<File?>(null) }
     var taking by remember { mutableStateOf<File?>(null) }
+    var slot by remember { mutableStateOf(initial) }
+    var changing by remember { mutableStateOf(false) }
+    val cache = remember { StoryVideoCache() }
+    var revision by remember { mutableIntStateOf(0) }
     fun close() {
+        cache.clear()
         draft = null
         preview = false
         capture?.delete()
@@ -47,6 +55,8 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
     }
     fun background(uri: Uri?, file: File? = null) {
         capture?.delete()
+        cache.clear()
+        revision++
         capture = file
         draft = draft?.copy(photo = uri)
     }
@@ -60,15 +70,53 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
         if (success && file != null && file.length() > 0) background(cameraUri(file), file)
         else file?.delete()
     }
-    Button(onClick = { draft = create(now()).copy(avatar = avatar) },
+    Button(onClick = { slot = initial; draft = create(initial, now()) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(stringResource(R.string.story_share_ride))
     }
-    val story = draft ?: return
+    val base = draft ?: return
+    val story = remember(base, avatar) { base.copy(avatar = avatar) }
+    var photo by remember(revision, story.photo) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(revision, story.photo) {
+        val uri = story.photo ?: return@LaunchedEffect
+        try { photo = withContext(Dispatchers.IO) { storyPhoto(context, uri) } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) {
+            Toast.makeText(context,context.getString(R.string.error_gallery),Toast.LENGTH_SHORT).show()
+            background(null)
+        }
+    }
+    val ready = story.photo == null || photo != null
+    fun expand() {
+        draft = story.copy(stamp = forecastStamp(story.updated, now(), zone))
+        preview = true
+    }
     if (preview) {
-        StoryDialog(story, modify = { preview = false }, close = { close() })
+        StoryDialog(story, photo, cache.find(story),
+            { cache.store(story, it) }, modify = { preview = false }, close = { close() })
         return
     }
+    if (changing && hours.isNotEmpty()) {
+        val pager = rememberPagerState(initialPage = hours.indexOf(slot).coerceAtLeast(0)) { hours.size }
+        AlertDialog(onDismissRequest = { changing = false },
+            title = { Text(stringResource(R.string.story_change_departure), style = MaterialTheme.typography.titleLarge) },
+            text = { Column {
+                Caption(time(hours[pager.currentPage].time, zone, "dd/MM/yyyy"))
+                DeparturePicker(hours, zone, pager) {}
+            } },
+            confirmButton = { TextButton(enabled = !pager.isScrollInProgress, onClick = {
+                val picked = hours[pager.currentPage]
+                val next = create(picked, now())
+                if (next != null) {
+                    slot = picked
+                    draft = next.copy(photo = story.photo, message = story.message)
+                    changing = false
+                } else Toast.makeText(context,context.getString(R.string.error_no_outfit),Toast.LENGTH_SHORT).show()
+            }) { Text(stringResource(R.string.action_apply)) } },
+            dismissButton = { TextButton(onClick = { changing = false }) { Text(stringResource(R.string.action_cancel)) } })
+    }
+    val scroll = rememberScrollState()
+    val visible by remember { derivedStateOf { scroll.value < 180 * context.resources.displayMetrics.density } }
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().widthIn(max = 520.dp).padding(horizontal = 18.dp)) {
@@ -76,20 +124,15 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                     TextButton(onClick = { close() }) { Text(stringResource(R.string.action_cancel)) }
                     Text(stringResource(R.string.story_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    AvatarButton(story.frames.first().scene)
+                    Spacer(Modifier.width(88.dp))
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                Column(Modifier.weight(1f).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     val first = story.frames.first()
-                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = Color(0xfff6f5fb)) {
-                        Column(Modifier.padding(14.dp)) {
-                            SectionLabel(story.departure)
-                            Caption(stringResource(R.string.common_pair, first.temperature, first.weather))
-                            if (story.trip) Caption(stringResource(R.string.story_stops, story.distance))
-                            if (story.stamp.isNotEmpty()) Text(story.stamp, color = Color(0xff983b00))
-                            TextButton(onClick = { close() }) { Text(stringResource(R.string.story_change_departure)) }
-                        }
-                    }
+                    if (ready) StoryLive(story, photo, true, visible && !changing,
+                        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.story_expand)) { expand() })
+                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (story.stamp.isNotEmpty()) Text(story.stamp, color = Color(0xff983b00))
                     Text(stringResource(R.string.story_choose_message), style = MaterialTheme.typography.titleMedium)
                     StoryMessage.entries.forEach { message ->
                         val selected = story.message == message
@@ -102,7 +145,7 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                             border = BorderStroke(1.dp, if (selected) Purple else Color(0xffdedbe9))) {
                             Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
                                 draft = story.copy(message = message)
-                            }.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(painterResource(icon), null, Modifier.size(24.dp), tint = Purple)
                                 Column(Modifier.weight(1f)) {
@@ -133,7 +176,7 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                             }
                         }
                     }
-                    TextButton(onClick = {
+                    TextButton(modifier = Modifier.align(Alignment.CenterHorizontally), onClick = {
                         try {
                             val dir = File(context.cacheDir,"story-camera").apply { mkdirs() }
                             dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis()-86400000 }?.forEach { it.delete() }
@@ -146,12 +189,20 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                             Toast.makeText(context,context.getString(R.string.error_camera),Toast.LENGTH_SHORT).show()
                         }
                     }) { Text(stringResource(R.string.story_take_photo)) }
+                    HorizontalDivider()
+                    StorySetting(R.drawable.story_clock, stringResource(R.string.story_change_departure),
+                        stringResource(R.string.common_pair, story.departure, first.temperature),
+                        Modifier.clickable { changing = true })
+                    if (story.trip) Caption(stringResource(R.string.story_stops, story.distance))
+                    HorizontalDivider()
+                    AvatarButton(first.scene, Modifier.fillMaxWidth(), custom = {
+                        val colors = stringArrayResource(R.array.avatar_equipment_colors)
+                        StorySetting(R.drawable.bike, stringResource(R.string.story_edit_avatar),
+                            stringResource(R.string.story_colors, colors[avatar.shell].lowercase(), colors[avatar.frame].lowercase()))
+                    })
                     Caption(stringResource(R.string.story_privacy))
                 }
-                Button(onClick = {
-                    draft = story.copy(avatar = avatar, stamp = forecastStamp(story.updated, now(), zone))
-                    preview = true
-                },
+                Button(enabled = ready, onClick = { expand() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.story_preview_action)) }
                 Caption(stringResource(R.string.story_format), Modifier.align(Alignment.CenterHorizontally).padding(6.dp))
             }
@@ -160,16 +211,30 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
 }
 
 @Composable
-private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
+private fun StorySetting(icon: Int, title: String, detail: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null,
+            Modifier.padding(end = 12.dp).size(24.dp), tint = Purple)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Caption(detail)
+        }
+        Text(stringResource(R.string.common_chevron), color = Purple, fontSize = 22.sp)
+    }
+}
+
+@Composable
+private fun StoryDialog(story: Story, photo: Bitmap?, cached: File?, onReady: (File) -> Unit,
+                        modify: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var video by remember { mutableStateOf<File?>(null) }
+    var video by remember { mutableStateOf(cached) }
     var timing by remember { mutableStateOf("") }
     var percent by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
-    var player by remember { mutableStateOf<VideoView?>(null) }
+    var replay by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
-    var reading by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
         val file = video
@@ -187,78 +252,68 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
             finally { saving = false }
         }
     }
-    LaunchedEffect(story) {
-        try { video = exportStory(context,story, { prep, render ->
-            timing = String.format(java.util.Locale.FRANCE, context.getString(R.string.story_timings),prep/1000.0,render/1000.0)
-        }) { percent = it } }
-        catch (_: TimeoutCancellationException) { error = context.getString(R.string.error_timeout) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = context.getString(R.string.error_export) }
+    fun deliver(share: Boolean) {
+        if (exporting || saving) return
+        exporting = true
+        error = null
+        percent = 0
+        scope.launch {
+            try {
+                val file = video?.takeIf { it.length() > 0 } ?: exportStory(context, story, photo, { prep, render ->
+                    timing = String.format(java.util.Locale.FRANCE, context.getString(R.string.story_timings),prep/1000.0,render/1000.0)
+                }) { percent = it }.also { video = it; onReady(it) }
+                ensureActive()
+                if (share) {
+                    val uri = FileProvider.getUriForFile(context,context.packageName+".stories",file)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "video/mp4"
+                        putExtra(Intent.EXTRA_STREAM,uri)
+                        clipData = android.content.ClipData.newRawUri(context.getString(R.string.story_clip_label),uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(send,context.getString(R.string.story_share)))
+                } else save.launch("BikeWeather.mp4")
+            } catch (_: TimeoutCancellationException) { error = context.getString(R.string.error_timeout) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                error = context.getString(if (video == null) R.string.error_export else if (share) R.string.error_share else R.string.error_files)
+            } finally { exporting = false }
+        }
     }
-    Dialog(onDismissRequest = { if (!saving) modify() }) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+    Dialog(onDismissRequest = { if (!saving) modify() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                val file = video
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = !saving, onClick = modify) { Text(stringResource(R.string.story_modify)) }
-                    Text(stringResource(R.string.story_preview),style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.story_preview),style = MaterialTheme.typography.titleLarge)
                     TextButton(enabled = !saving, onClick = close) { Text(stringResource(R.string.action_close)) }
                 }
-                if (file == null && error == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    StoryLive(story, photo, false, !exporting && !saving, Modifier, paused, replay)
+                }
+                if (exporting) {
                     Text(stringResource(R.string.story_progress, percent))
                     LinearProgressIndicator(Modifier.padding(12.dp))
-                }
-                if (file != null) {
-                    Caption(timing)
-                    AndroidView(factory = { ctx ->
-                        VideoView(ctx).apply {
-                            player = this
-                            setOnPreparedListener { it.isLooping = true; start() }
-                            setOnInfoListener { _, what, _ ->
-                                if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) reading = true
-                                false
-                            }
-                            setOnErrorListener { _, _, _ ->
-                                reading = false
-                                error = context.getString(R.string.error_playback)
-                                true
-                            }
-                            setVideoURI(Uri.fromFile(file))
+                    TextButton(onClick = modify) { Text(stringResource(R.string.action_cancel)) }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { paused = !paused }) {
+                            Text(stringResource(if (paused) R.string.action_play else R.string.action_pause))
                         }
-                    }, modifier = Modifier.widthIn(max = 225.dp).fillMaxWidth().aspectRatio(9f/16),
-                        onRelease = { it.stopPlayback() })
-                    Row {
-                        TextButton(enabled = reading, onClick = {
-                            if (paused) player?.start() else player?.pause()
-                            paused = !paused
-                        }) { Text(if (paused) stringResource(R.string.action_play) else stringResource(R.string.action_pause)) }
-                        TextButton(enabled = reading, onClick = {
-                            player?.seekTo(0)
-                            player?.start()
-                            paused = false
-                        }) { Text(stringResource(R.string.story_replay)) }
+                        Caption(stringResource(R.string.story_format), Modifier.weight(1f, fill = false))
+                        TextButton(onClick = { replay++; paused = false }) { Text(stringResource(R.string.story_replay)) }
                     }
-                    Button(modifier = Modifier.fillMaxWidth(), enabled = reading && !saving, onClick = {
-                        try {
-                            val uri = FileProvider.getUriForFile(context,context.packageName+".stories",file)
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "video/mp4"
-                                putExtra(Intent.EXTRA_STREAM,uri)
-                                clipData = android.content.ClipData.newRawUri(context.getString(R.string.story_clip_label),uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(send,context.getString(R.string.story_share)))
-                        } catch (_: Exception) { error = context.getString(R.string.error_share) }
-                    }) { Text(stringResource(R.string.story_share)) }
-                    TextButton(enabled = !saving, onClick = {
-                        try { save.launch("BikeWeather.mp4") }
-                        catch (_: Exception) { error = context.getString(R.string.error_files) }
-                    }) { Text(if (saving) stringResource(R.string.story_copying) else stringResource(R.string.story_save)) }
+                    if (video != null) Caption(timing.ifEmpty { stringResource(R.string.story_cached) })
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = { deliver(true) }) {
+                        Text(stringResource(R.string.story_share))
+                    }
+                    TextButton(enabled = !saving, onClick = { deliver(false) }) {
+                        Text(stringResource(if (saving) R.string.story_copying else R.string.story_save))
+                    }
                 }
                 error?.let { Text(it) }
-                if (file == null && error == null) TextButton(onClick = modify) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }

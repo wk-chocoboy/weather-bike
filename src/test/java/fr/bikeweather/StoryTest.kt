@@ -101,4 +101,35 @@ class StoryTest : ResourceFixture() {
         assertEquals("Pluie — · Vent —",story.frames.single().weather)
         assertEquals("Actualisation inconnue",story.stamp)
     }
+
+    @Test fun cacheOnlyReusesTheSameAvailableExport() {
+        val story = plan.story(zone,start,start)
+        val cache = StoryVideoCache()
+        val file = java.io.File.createTempFile("story-test", ".mp4")
+        try {
+            file.writeText("test")
+            cache.store(story, file)
+            assertEquals(file, cache.find(story.copy()))
+            assertNull(cache.find(story.copy(message = StoryMessage.KIT)))
+            assertNull(cache.find(story.copy(avatar = Avatar(frame = 3))))
+            assertNull(cache.find(story.copy(departure = "09:00")))
+            assertNull(cache.find(story.copy(stamp = "anciennes")))
+            cache.clear()
+            assertNull(cache.find(story))
+            cache.store(story, file)
+            file.delete()
+            assertNull(cache.find(story))
+        } finally { file.delete() }
+    }
+
+    @Test fun riderAndPreviewClocks() {
+        assertEquals(.55f, Pedaling.phase(1_000_000L), .00001f)
+        assertEquals(.6f, Pedaling.phase(12_000_000L), .00001f)
+        assertEquals(0f, Pedaling.phase(20_000_000L), .00001f)
+        for (hz in listOf(60, 90, 120)) {
+            val ticks = (0 until hz).map { previewTick(it * 1000L / hz, true) }
+            assertEquals(24, ticks.distinct().size)
+        }
+        assertEquals(25L, previewTick(1000L, false))
+    }
 }

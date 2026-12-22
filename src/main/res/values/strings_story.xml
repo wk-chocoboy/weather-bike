@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="story_expand">Voir en grand ›</string>
+    <string name="story_edit_avatar">Modifier mon avatar</string>
+    <string name="story_colors">Casque %1$s · Vélo %2$s</string>
+    <string name="story_cached">Vidéo prête</string>
     <string name="story_change_departure">Modifier le départ</string>
     <string name="story_change_photo">Changer la photo</string>
     <string name="story_choose_background">Choisis ton fond</string>

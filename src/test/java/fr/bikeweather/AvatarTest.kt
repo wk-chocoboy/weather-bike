@@ -67,4 +67,34 @@ class AvatarTest {
             }
         }
     }
+
+    @Test fun sharedRimsForEveryOutfit() {
+        for (name in listOf("LEG","PANTS","RAIN_PANTS","SHORTS","TIGHTS")) {
+            val raw = read(name)
+            val avatar = Avatar()
+            val layers = org.json.JSONArray(avatar.customize(raw,false))
+            var wheels = 0
+            for (i in 0 until layers.length()) {
+                val layer = layers.getJSONObject(i)
+                if (!layer.getString("nm").startsWith("Roue ")) continue
+                val group = layer.getJSONArray("shapes").getJSONObject(0).getJSONArray("it")
+                val rim = group.getJSONObject(0).getJSONArray("it")
+                assertEquals(85,rim.getJSONObject(1).getJSONObject("o").getInt("k"))
+                assertEquals(0.95,rim.getJSONObject(1).getJSONObject("w").getDouble("k"),0.001)
+                val spokes = group.getJSONObject(1).getJSONArray("it")
+                val outline = spokes.getJSONObject(spokes.length()-2)
+                val stroke = spokes.getJSONObject(spokes.length()-3)
+                assertEquals("tr",spokes.getJSONObject(spokes.length()-1).getString("ty"))
+                assertEquals(1.95,outline.getJSONObject("w").getDouble("k"),0.001)
+                assertEquals(82,outline.getJSONObject("o").getInt("k"))
+                assertEquals(0.12,outline.getJSONObject("c").getJSONArray("k").getDouble(0),0.001)
+                assertEquals(0.94,stroke.getJSONObject("w").getDouble("k"),0.001)
+                assertEquals(95,stroke.getJSONObject("o").getInt("k"))
+                assertEquals(0.91,stroke.getJSONObject("c").getJSONArray("k").getDouble(0),0.001)
+                assertEquals(65,rim.getJSONObject(0).getJSONObject("s").getJSONArray("k").getInt(0))
+                wheels++
+            }
+            assertEquals(2,wheels)
+        }
+    }
 }

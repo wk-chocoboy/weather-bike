@@ -73,7 +73,7 @@ internal fun WindDetail(f: Forecast, h: Hour, close: () -> Unit, select: (Int) -
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.weather_wind_title), Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.weather_wind_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = close) { Text(stringResource(R.string.action_close)) }
                 }
                 Caption(stringResource(R.string.weather_wind_hint))
