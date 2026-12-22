@@ -18,18 +18,39 @@ import kotlinx.coroutines.*
 import kotlin.math.roundToInt
 
 internal data class StoryFrame(val title: String, val weather: String, val scene: RideScene?, val night: Boolean, val snow: Boolean, val temperature: String, val localTime: String)
-internal data class Story(val date: String, val stamp: String, val outfit: String, val frames: List<StoryFrame>, val distance: String, val photo: Uri? = null, val avatar: Avatar = Avatar()) {
-    val headline get() = "Sortie prévue · $distance"
+internal enum class StoryMessage(val title: String, val hint: String) {
+    RIDE("Je pars rouler !", "Annoncer mon départ"),
+    INVITE("Qui vient avec moi ?", "Inviter mes amis à répondre"),
+    KIT("Ma tenue du jour", "Montrer les vêtements prévus")
 }
 
-internal fun TripPlan.story(zone: ZoneId, updated: Long, clock: Long, metres: Double = 0.0): Story {
-    val clothes = requireNotNull(advice).wear
+internal data class Story(
+    val date: String, val updated: Long, val stamp: String, val gear: List<Gear>, val frames: List<StoryFrame>,
+    val distance: String, val departure: String, val photo: Uri? = null,
+    val avatar: Avatar = Avatar(), val message: StoryMessage = StoryMessage.RIDE
+) {
+    val trip get() = frames.size == 3
+    val headline = if (trip) "Sortie prévue · $distance" else "Prévisions"
+    val outfit = gear.take(2).joinToString(" · ") { it.label }
+    fun stageAt(us: Long) = (us / 4_000_000L).coerceIn(0L, frames.lastIndex.toLong()).toInt()
+}
+
+internal fun TripPlan.story(zone: ZoneId, updated: Long, clock: Long, metres: Double = 0.0) =
+    makeStory(stops, requireNotNull(advice), zone, updated, clock, metres)
+
+internal fun Hour.todayStory(advice: Advice, zone: ZoneId, updated: Long, clock: Long, current: Boolean) =
+    makeStory(listOf(Passage(if (current && clock in time until time + 3600) clock else time, this)),
+        advice, zone, updated, clock, null)
+
+internal fun forecastStamp(updated: Long, clock: Long, zone: ZoneId) = when {
+    updated <= 0 -> "Actualisation inconnue"
+    clock - updated !in 0..1799 -> "Prévisions anciennes · " + time(updated, zone, "dd/MM HH:mm")
+    else -> ""
+}
+
+private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, updated: Long, clock: Long, metres: Double?): Story {
+    val clothes = advice.wear
     val start = stops.first().instant
-    val stamp = when {
-        updated <= 0 -> "Actualisation inconnue"
-        clock - updated !in 0..1799 -> "Prévisions anciennes · " + time(updated, zone, "dd/MM HH:mm")
-        else -> ""
-    }
     val scenes = stops.mapIndexed { i, stop ->
         val h = stop.hour
         val title = listOf("Départ", "Mi-parcours", "Arrivée")[i] + " · " + time(stop.instant, zone, "dd/MM HH:mm")
@@ -40,13 +61,14 @@ internal fun TripPlan.story(zone: ZoneId, updated: Long, clock: Long, metres: Do
             h?.daylight == false, h?.code in 71..77 || h?.code in 85..86, temp, time(stop.instant, zone) +
                 if (time(stop.instant, zone, "yyyyMMdd") != time(start, zone, "yyyyMMdd")) " +1j" else "")
     }
-    val first = requireNotNull(scenes.first().scene)
+    requireNotNull(scenes.first().scene)
     val date = java.time.Instant.ofEpochSecond(start).atZone(zone)
         .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRANCE))
         .replaceFirstChar { it.uppercaseChar() }
     return Story(date,
-        stamp, first.top.label + " · " + first.bottom.label, scenes,
-        if (metres < 1000) "${metres.roundToInt()} m" else String.format(java.util.Locale.FRANCE, "%.1f", metres / 1000).removeSuffix(",0") + " km")
+        updated, forecastStamp(updated, clock, zone), advice.highlights(), scenes,
+        if (metres == null) "" else if (metres < 1000) "${metres.roundToInt()} m" else String.format(java.util.Locale.FRANCE, "%.1f", metres / 1000).removeSuffix(",0") + " km",
+        time(start, zone, "dd/MM/yyyy · HH:mm z"))
 }
 
 // Le rendu utilise ses propres instances Lottie, indépendantes de l’horloge Compose.
@@ -75,7 +97,10 @@ internal suspend fun exportStory(context: Context, story: Story, timings: (Long,
                 requireNotNull(LottieCompositionFactory.fromJsonStringSync(json,key).value)
             }
             StoryOverlay(story, LottieDrawable().apply { setComposition(composition) },
-                story.photo?.let { storyPhoto(context,it) })
+                story.photo?.let { storyPhoto(context,it) },
+                if (story.message == StoryMessage.KIT) story.gear.map {
+                    requireNotNull(context.getDrawable(it.illustration())).mutate()
+                } else emptyList())
         }
         val media = MediaItem.Builder().setUri(Uri.fromFile(source)).setImageDurationMs(12000).build()
         val item = EditedMediaItem.Builder(media).setFrameRate(30)

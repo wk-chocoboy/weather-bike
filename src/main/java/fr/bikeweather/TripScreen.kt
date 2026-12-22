@@ -130,7 +130,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                     HorizontalDivider()
                     if (plan.advice != null) {
                         Outfit(plan.advice)
-                        StoryButton(plan, zone, model.updated, route.metres)
+                        StoryButton(zone) { clock -> plan.story(zone, model.updated, clock, route.metres) }
                     } else Text("Température de départ indisponible. Impossible de conseiller une tenue.")
                     TripSummary(plan, zone, model.loadingAir)
                     Caption("Trois prévisions horaires aux heures de passage estimées · ${zone.id}. Des averses restent possibles entre ces points.")

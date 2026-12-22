@@ -98,6 +98,22 @@ class AppTest {
         ui.onNodeWithText("85 %").assertIsSelected()
     }
 
+    @Test fun todayStoryKeepsDepartureWhenCancelled() {
+        seedForecast()
+        start()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("85 %").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("85 %").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("Partager ma sortie →").performScrollTo().performClick()
+        for (message in StoryMessage.entries) {
+            ui.onNodeWithText(message.title).performScrollTo().performClick().assertIsSelected()
+        }
+        ui.onNodeWithText("Photo personnelle").assertExists()
+        ui.onNodeWithText("Paysage animé").assertExists()
+        ui.onNodeWithText("Annuler").performClick()
+        ui.onNodeWithText("85 %").assertIsSelected()
+    }
+
     @Test fun offlineDepartureAndSettings() {
         seedForecast()
         start()

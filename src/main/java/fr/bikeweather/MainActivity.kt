@@ -161,7 +161,7 @@ internal fun App(model: WeatherModel) {
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
                         if (tab == Tab.WEEK) Week(forecast, model.air, model.airStatus)
-                        else Today(forecast, chosen, model.ride, currentTime, model.air, model.airStatus,
+                        else Today(forecast, chosen, model.ride, currentTime, model.updated, model.air, model.airStatus,
                             scroll, { chosen = it }, { tab = Tab.RADAR })
                     } else if (!model.loading) {
                         Button(onClick = { model.load(true) }) { Text("Réessayer") }
@@ -282,7 +282,7 @@ private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: M
  * La durée du trajet agit sur la tenue. L’encart pluie reste celui du créneau sélectionné.
  */
 @Composable
-private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
+private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
                   air: AirForecast?, airStatus: String, scroll: ScrollState,
                   choose: (Long) -> Unit, openRadar: () -> Unit) {
     val h = f.hours.find { it.time == chosen } ?: f.hours.first()
@@ -319,7 +319,10 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
     }
     HorizontalDivider()
     if (advice == null) Text("Température manquante, tenue indisponible.")
-    else Outfit(advice)
+    else {
+        Outfit(advice)
+        StoryButton(zone) { clock -> h.todayStory(advice, zone, updated, clock, h == f.hours.first()) }
+    }
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         RainCard(h, zone, openRadar)
         WindCard(h) { windOpen = true }
@@ -357,6 +360,21 @@ internal fun SectionLabel(label: String) {
     Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp)
 }
 
+internal fun Advice.highlights() = listOfNotNull(
+        wear.lastOrNull { it in listOf(Gear.RAIN, Gear.SHELL, Gear.WINTER, Gear.LONG, Gear.LIGHT) },
+        wear.firstOrNull { it in listOf(Gear.PANTS, Gear.TIGHTS, Gear.SHORTS) },
+        wear.firstOrNull { it in listOf(Gear.WARM_GLOVES, Gear.GLOVES, Gear.THIN_GLOVES, Gear.RAIN_GLOVES) }
+    )
+
+internal fun Gear.illustration() = when (this) {
+    Gear.RAIN -> R.drawable.coat_wet
+    Gear.SHELL, Gear.WINTER, Gear.LONG -> R.drawable.coat_dry
+    Gear.LIGHT -> R.drawable.shirt
+    Gear.PANTS, Gear.TIGHTS -> R.drawable.pants
+    Gear.SHORTS -> R.drawable.shorts
+    else -> R.drawable.gloves
+}
+
 /**
  * Présente les groupes de [Advice] sans recalculer les seuils. Les illustrations résument
  * la couche extérieure, les jambes et les mains. Les pièces à emporter et les options restent listées séparément.
@@ -364,11 +382,7 @@ internal fun SectionLabel(label: String) {
 @Composable
 internal fun Outfit(advice: Advice) {
     val worn = advice.wear
-    val highlights = listOfNotNull(
-        worn.lastOrNull { it in listOf(Gear.RAIN, Gear.SHELL, Gear.WINTER, Gear.LONG, Gear.LIGHT) },
-        worn.firstOrNull { it in listOf(Gear.PANTS, Gear.TIGHTS, Gear.SHORTS) },
-        worn.firstOrNull { it in listOf(Gear.WARM_GLOVES, Gear.GLOVES, Gear.THIN_GLOVES, Gear.RAIN_GLOVES) }
-    )
+    val highlights = advice.highlights()
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(advice.comfort, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Purple)
         Caption(advice.air)
@@ -377,14 +391,7 @@ internal fun Outfit(advice: Advice) {
         SectionLabel("À porter")
         Row(Modifier.fillMaxWidth()) {
             highlights.forEach { piece ->
-                val drawable = when (piece) {
-                    Gear.RAIN -> R.drawable.coat_wet
-                    Gear.SHELL, Gear.WINTER, Gear.LONG -> R.drawable.coat_dry
-                    Gear.LIGHT -> R.drawable.shirt
-                    Gear.PANTS, Gear.TIGHTS -> R.drawable.pants
-                    Gear.SHORTS -> R.drawable.shorts
-                    else -> R.drawable.gloves
-                }
+                val drawable = piece.illustration()
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(drawable), null, Modifier.height(46.dp))
                     Text(piece.label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,

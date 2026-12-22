@@ -61,4 +61,44 @@ class StoryTest {
         assertEquals("Pluie 45 % · Vent 19 km/h",story.frames.first().weather)
         assertEquals("8 °C",story.frames.first().temperature)
     }
+
+    @Test fun todayHasOneForecastThroughoutTheMovie() {
+        val story = h.todayStory(advice, zone, start, start - 60, false)
+        assertFalse(story.trip)
+        assertTrue(story.distance.isEmpty())
+        assertEquals(1, story.frames.size)
+        assertEquals("23:30", story.frames.single().localTime)
+        assertTrue(story.departure.contains("21/12/2026 · 23:30"))
+        assertEquals(h.scene(advice.wear), story.frames.single().scene)
+        assertFalse(story.toString().contains("privé"))
+        for (i in 0..360) assertEquals(0, story.stageAt(i * 1_000_000L / 30))
+    }
+
+    @Test fun currentDepartureAndOutfitUseLocalData() {
+        val now = start + 360
+        val wear = listOf(Gear.BASE, Gear.RAIN, Gear.PANTS, Gear.RAIN_GLOVES)
+        val story = h.todayStory(advice.copy(wear = wear), zone, start - 1800, now, true)
+        assertEquals("23:36", story.frames.single().localTime)
+        assertEquals(wear.drop(1), story.gear)
+        assertTrue(story.stamp.contains("anciennes"))
+        assertEquals("Imperméable · Pantalon long", story.outfit)
+    }
+
+    @Test fun threeMessagesKeepTheSameStopsAndWeather() {
+        val trip = plan.story(zone,start,start,5500.0)
+        assertTrue(trip.trip)
+        assertEquals(listOf("Je pars rouler !", "Qui vient avec moi ?", "Ma tenue du jour"),
+            StoryMessage.entries.map { it.title })
+        for (message in StoryMessage.entries) {
+            val video = trip.copy(message = message)
+            assertEquals(trip.frames,video.frames)
+            assertEquals(listOf(0,0,1,1,2,2),listOf(0L,3999999L,4000000L,7999999L,8000000L,12000000L).map(video::stageAt))
+        }
+    }
+
+    @Test fun todayMissingWeatherDoesNotImplyZero() {
+        val story = h.copy(risk=null, wind=null).todayStory(advice,zone,0,start,false)
+        assertEquals("Pluie — · Vent —",story.frames.single().weather)
+        assertEquals("Actualisation inconnue",story.stamp)
+    }
 }

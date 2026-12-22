@@ -7,7 +7,8 @@ import com.airbnb.lottie.LottieDrawable
 
 // Coordonnées de la maquette 360 × 640, rendues en double résolution.
 internal class StoryOverlay(
-    private val data: Story, private val rider: LottieDrawable, private val photo: Bitmap?
+    private val data: Story, private val rider: LottieDrawable, private val photo: Bitmap?,
+    private val kit: List<android.graphics.drawable.Drawable>
 ) : BitmapOverlay() {
     private val image = Bitmap.createBitmap(720,1280,Bitmap.Config.ARGB_8888)
     private val c = Canvas(image).apply { scale(2f,2f) }
@@ -152,10 +153,24 @@ internal class StoryOverlay(
             text(frame.localTime+" · "+frame.temperature,516,12f,false,x,105)
         }
     }
+    private fun drawKit(y: Int) {
+        val half = if (data.trip) 16 else 22
+        kit.forEachIndexed { index, icon ->
+            val x = 180 + (index * 2 - kit.lastIndex) * 35
+            p.color = 0xfff2efff.toInt()
+            c.drawRoundRect(x-31f,y-half.toFloat(),x+31f,y+half.toFloat(),9f,9f,p)
+            val scale = minOf(58f / icon.intrinsicWidth, (2f * half - 4) / icon.intrinsicHeight)
+            val w = (icon.intrinsicWidth * scale / 2).toInt()
+            val h = (icon.intrinsicHeight * scale / 2).toInt()
+            icon.setBounds(x-w,y-h,x+w,y+h)
+            icon.draw(c)
+        }
+    }
+
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val t = presentationTimeUs / 1000000f
         val fraction = (t / 11.96f).coerceIn(0f,1f)
-        val stage = (t/4).toInt().coerceIn(0,2)
+        val stage = data.stageAt(presentationTimeUs)
         val frame = data.frames[stage]
         if (photo == null) landscape(t,frame) else {
             p.color = Color.WHITE
@@ -180,19 +195,29 @@ internal class StoryOverlay(
         rider.progress = (presentationTimeUs % 2000000) / 2000000f
         rider.draw(c)
         c.restore()
-        text(data.headline,78,21f,true,width=240)
-        text(data.date,99,12f,color=0xffd8d8ec.toInt())
+        text(data.headline,56,12f,true,color=accent)
+        text(data.message.title,85,26f,true,width=246)
+        text(data.departure,105,13f,color=0xffe6e5fa.toInt())
         p.color = 0xcc121333.toInt()
         c.drawRoundRect(80f,118f,280f,169f,20f,20f,p)
         text(stageNames[stage]+" · "+frame.temperature,139,14f,true,width=182)
         text(if (frame.scene == null) "Indisponible" else frame.weather,157,12f,width=182)
-        text(data.outfit,434,14f,true)
-        timeline(fraction,stage)
-        if (data.stamp.isNotEmpty()) text(data.stamp,545,11f,color=accent)
+        if (kit.isNotEmpty()) drawKit(if (data.trip) 192 else 453)
+        if (data.trip) {
+            text(data.outfit,434,14f,true)
+            timeline(fraction,stage)
+        } else {
+            text(data.outfit,493,16f,true)
+            data.gear.getOrNull(2)?.let { text(it.label,513,14f,true) }
+        }
+        if (data.message == StoryMessage.INVITE) text("Partant ? Réponds-moi en privé.",536,13f,true,color=accent)
+        if (data.stamp.isNotEmpty()) text(data.stamp,554,11f,color=accent)
         val muted = 0xffaaaac5.toInt()
         p.textAlign = Paint.Align.LEFT
-        text("Open-Meteo · CC BY 4.0 · openrouteservice.org",576,9f,x=15,width=205,color=muted)
-        text("© OpenStreetMap contributors",589,9f,x=15,width=205,color=muted)
+        if (data.trip) {
+            text("Open-Meteo · CC BY 4.0 · openrouteservice.org",576,9f,x=15,width=205,color=muted)
+            text("© OpenStreetMap contributors",589,9f,x=15,width=205,color=muted)
+        } else text("Météo adaptée d’Open-Meteo · CC BY 4.0",588,10f,x=15,width=205,color=muted)
         p.textAlign = Paint.Align.RIGHT
         text("Bike Weather",590,17f,true,x=346,width=116)
         p.textAlign = Paint.Align.CENTER
