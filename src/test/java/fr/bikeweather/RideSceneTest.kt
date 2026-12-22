@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-class RideSceneTest {
+class RideSceneTest : ResourceFixture() {
     private val hour = Hour(0, 21.0, null, null, 8, null, 12, 90, 0.0, 0)
 
     @Test fun packedRaincoatDoesNotChangeTheSkyOrClothes() {

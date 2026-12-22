@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -23,20 +24,20 @@ import java.util.Locale
 internal data class AirStyle(val label: String, val bar: Color, val background: Color, val text: Color, val tip: String)
 
 private val scale = listOf(
-    AirStyle("Bonne", Color(0xff29b6a4), Color(0xffdef7f2), Color(0xff09685e),
-        "Conditions favorables. Profite des pistes cyclables éloignées du trafic."),
-    AirStyle("Correcte", Color(0xff77c854), Color(0xffe9f7e7), Color(0xff2c6e35),
-        "Pour limiter ton exposition, privilégie les rues peu fréquentées."),
-    AirStyle("Moyenne", Color(0xffefbe3c), Color(0xfffff6d8), Color(0xff875609),
-        "Si tu es sensible à la pollution, privilégie un parcours calme et un effort modéré."),
-    AirStyle("Mauvaise", Color(0xfff28b47), Color(0xffffeade), Color(0xffa33e10),
-        "Réduis les efforts intenses et cherche un horaire où l’air est meilleur."),
-    AirStyle("Très mauvaise", Color(0xffe75367), Color(0xffffe9ee), Color(0xffae1934),
-        "Évite les efforts intenses en extérieur. Envisage de reporter ta sortie."),
-    AirStyle("Extrêmement mauvaise", Color(0xff945abf), Color(0xfff4e7fc), Color(0xff70349a),
-        "Reporte ta sortie si possible et consulte les recommandations locales.")
+    AirStyle(labelText(R.string.weather_air_good), Color(0xff29b6a4), Color(0xffdef7f2), Color(0xff09685e),
+        labelText(R.string.weather_air_good_tip)),
+    AirStyle(labelText(R.string.weather_air_fair), Color(0xff77c854), Color(0xffe9f7e7), Color(0xff2c6e35),
+        labelText(R.string.weather_air_fair_tip)),
+    AirStyle(labelText(R.string.weather_air_moderate), Color(0xffefbe3c), Color(0xfffff6d8), Color(0xff875609),
+        labelText(R.string.weather_air_moderate_tip)),
+    AirStyle(labelText(R.string.weather_air_poor), Color(0xfff28b47), Color(0xffffeade), Color(0xffa33e10),
+        labelText(R.string.weather_air_poor_tip)),
+    AirStyle(labelText(R.string.weather_air_bad), Color(0xffe75367), Color(0xffffe9ee), Color(0xffae1934),
+        labelText(R.string.weather_air_bad_tip)),
+    AirStyle(labelText(R.string.weather_air_extreme), Color(0xff945abf), Color(0xfff4e7fc), Color(0xff70349a),
+        labelText(R.string.weather_air_extreme_tip))
 )
-private val unknown = AirStyle("Indisponible", Color.LightGray, Color(0xfff4f4f8), Muted, "")
+private val unknown = AirStyle(labelText(R.string.common_unavailable), Color.LightGray, Color(0xfff4f4f8), Muted, "")
 internal fun airStyle(index: Int?) = if (index == null) unknown else scale[airLevel(index)]
 
 internal data class IndicatorStyle(val icon: Int, val background: Color, val ink: Color, val tint: Color = ink)
@@ -47,12 +48,12 @@ internal fun airBadge(index: Int?) = airStyle(index).let { IndicatorStyle(R.draw
 @Composable
 internal fun Indicators(h: Hour, aqi: Int?, openWind: (() -> Unit)?, openRain: (() -> Unit)?, openAir: (() -> Unit)?) {
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Indicator(rainBadge, "Pluie ${h.risk?.let { "$it %" } ?: "—"}",
-            action = "Voir la pluie prévue", open = openRain)
-        Indicator(windBadge, "${h.wind ?: "—"} · raf. ${h.gust ?: "—"} km/h",
-            action = "Voir le vent et les rafales", open = openWind)
-        Indicator(airBadge(aqi), aqi?.let { "AQI $it · ${airStyle(it).label}" } ?: "AQI —",
-            action = "Voir la qualité de l’air", open = openAir)
+        Indicator(rainBadge, stringResource(R.string.weather_rain_badge, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)),
+            action = stringResource(R.string.weather_rain_details), open = openRain)
+        Indicator(windBadge, stringResource(R.string.weather_wind_badge, h.wind ?: labelText(R.string.common_missing), h.gust ?: labelText(R.string.common_missing)),
+            action = stringResource(R.string.weather_wind_details), open = openWind)
+        Indicator(airBadge(aqi), aqi?.let { stringResource(R.string.weather_air_badge, it, airStyle(it).label) } ?: stringResource(R.string.weather_air_missing),
+            action = stringResource(R.string.weather_air_details), open = openAir)
     }
 }
 
@@ -73,10 +74,10 @@ internal fun Indicator(style: IndicatorStyle, label: String, compact: Boolean = 
 @Composable
 internal fun AirCard(air: AirHour?, status: String, open: () -> Unit) {
     val style = airStyle(air?.index)
-    WeatherCard("Air · AQI ${air?.index ?: "—"}", "Détail de l’air", R.drawable.air_landscape, open) {
+    WeatherCard(stringResource(R.string.weather_air_card, air?.index ?: labelText(R.string.common_missing)), stringResource(R.string.weather_air_action), R.drawable.air_landscape, open) {
         if (air != null) {
-            Caption(style.label + if (air.dominant.isEmpty()) "" else " · ${air.dominant}")
-        } else if (status.isEmpty()) Caption("Indice indisponible à cette heure")
+            Caption(style.label + if (air.dominant.isEmpty()) "" else stringResource(R.string.weather_dominant, air.dominant))
+        } else if (status.isEmpty()) Caption(stringResource(R.string.weather_air_unavailable))
         if (status.isNotEmpty()) Caption(status)
     }
 }
@@ -95,9 +96,9 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Qualité de l’air", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Fermer" }) {
-                        Text("×", fontSize = 27.sp)
+                    Text(stringResource(R.string.weather_air_title), Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = labelText(R.string.action_close) }) {
+                        Text(stringResource(R.string.common_close), fontSize = 27.sp)
                     }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
@@ -107,8 +108,8 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
                             Landscape(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.49f))
                             Column(Modifier.padding(14.dp).fillMaxWidth(.62f)) {
                                 Text(time(h.time, f.zone, "dd/MM · HH:mm z"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(hour?.index?.toString() ?: "—", fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold)
-                                Caption("AQI européen")
+                                Text(hour?.index?.toString() ?: stringResource(R.string.common_missing), fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold)
+                                Caption(stringResource(R.string.weather_european_index))
                                 Text(style.label, color = style.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -123,8 +124,8 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Caption("Bonne")
-                                Caption("Extrêmement mauvaise")
+                                Caption(stringResource(R.string.weather_air_good))
+                                Caption(stringResource(R.string.weather_air_extreme))
                             }
                         }
                     }
@@ -133,14 +134,14 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(painterResource(R.drawable.bike), null, Modifier.size(24.dp), tint = Purple)
                             Column {
-                                Text("À vélo", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.weather_cycling), fontWeight = FontWeight.Bold)
                                 Text(style.tip, fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }
-                    } else if (status.isEmpty()) Caption("Pas de prévision pour cette heure.")
+                    } else if (status.isEmpty()) Caption(stringResource(R.string.weather_hour_missing))
                     AirChart(f, h, air, select)
                     if (hour != null) Pollutants(hour)
-                    Caption("Prévision régionale · CAMS ENSEMBLE et CAMS Global via Open-Meteo. La pollution peut varier d’une rue à l’autre.")
+                    Caption(stringResource(R.string.weather_air_source))
                 }
             }
         }
@@ -152,8 +153,8 @@ private fun AirChart(f: Forecast, h: Hour, air: AirForecast?, select: (Int) -> U
     val indices = f.hours.map { air?.hours?.get(it.time)?.index }
     val max = maxOf(60, indices.filterNotNull().maxOrNull() ?: 0)
     Column {
-        Text("Évolution sur ${indices.size} h", fontWeight = FontWeight.Bold)
-        Caption("Touche une barre pour choisir ton départ.")
+        Text(stringResource(R.string.weather_air_period, indices.size), fontWeight = FontWeight.Bold)
+        Caption(stringResource(R.string.weather_air_select))
         Row(Modifier.fillMaxWidth().height(92.dp)) {
             indices.forEachIndexed { i, index ->
                 val item = f.hours[i]
@@ -162,7 +163,7 @@ private fun AirChart(f: Forecast, h: Hour, air: AirForecast?, select: (Int) -> U
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("air-hour-$i")
                     .semantics {
                         selected = active
-                        contentDescription = "$label · AQI ${index ?: "indisponible"}"
+                        contentDescription = labelText(R.string.weather_air_bar, label, index ?: labelText(R.string.weather_air_missing_value))
                     }.clickable { select(i) }.padding(horizontal = 2.dp, vertical = 6.dp),
                     contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxWidth().height(if (index == null) 2.dp else (4 + 74f * index / max).dp)
@@ -184,15 +185,15 @@ private fun AirChart(f: Forecast, h: Hour, air: AirForecast?, select: (Int) -> U
 private fun Pollutants(hour: AirHour) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Polluants", fontWeight = FontWeight.Bold)
-            Caption("En µg/m³")
+            Text(stringResource(R.string.weather_pollutants), fontWeight = FontWeight.Bold)
+            Caption(stringResource(R.string.weather_concentration))
         }
         hour.readings.forEach { (pollutant, reading) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(9.dp).background(airStyle(reading.index).bar, CircleShape))
                 Text(pollutant.symbol, Modifier.width(48.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Caption(pollutant.label, Modifier.weight(1f))
-                Text(reading.concentration?.let { String.format(Locale.FRANCE, "%.1f", it) } ?: "—",
+                Text(reading.concentration?.let { String.format(Locale.FRANCE, "%.1f", it) } ?: stringResource(R.string.common_missing),
                     fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }

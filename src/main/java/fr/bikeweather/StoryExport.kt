@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
@@ -18,10 +19,13 @@ import kotlinx.coroutines.*
 import kotlin.math.roundToInt
 
 internal data class StoryFrame(val title: String, val weather: String, val scene: RideScene?, val night: Boolean, val snow: Boolean, val temperature: String, val localTime: String)
-internal enum class StoryMessage(val title: String, val hint: String) {
-    RIDE("Je pars rouler !", "Annoncer mon départ"),
-    INVITE("Qui vient avec moi ?", "Inviter mes amis à répondre"),
-    KIT("Ma tenue du jour", "Montrer les vêtements prévus")
+internal enum class StoryMessage(@StringRes private val titleRes: Int, @StringRes private val hintRes: Int) {
+    RIDE(R.string.story_ride, R.string.story_ride_hint),
+    INVITE(R.string.story_invite, R.string.story_invite_hint),
+    KIT(R.string.story_kit, R.string.story_kit_hint);
+
+    val title get() = labelText(titleRes)
+    val hint get() = labelText(hintRes)
 }
 
 internal data class Story(
@@ -30,7 +34,7 @@ internal data class Story(
     val avatar: Avatar = Avatar(), val message: StoryMessage = StoryMessage.RIDE
 ) {
     val trip get() = frames.size == 3
-    val headline = if (trip) "Sortie prévue · $distance" else "Prévisions"
+    val headline = if (trip) labelText(R.string.story_planned, distance) else labelText(R.string.story_forecast)
     val outfit = gear.take(2).joinToString(" · ") { it.label }
     fun stageAt(us: Long) = (us / 4_000_000L).coerceIn(0L, frames.lastIndex.toLong()).toInt()
 }
@@ -43,8 +47,8 @@ internal fun Hour.todayStory(advice: Advice, zone: ZoneId, updated: Long, clock:
         advice, zone, updated, clock, null)
 
 internal fun forecastStamp(updated: Long, clock: Long, zone: ZoneId) = when {
-    updated <= 0 -> "Actualisation inconnue"
-    clock - updated !in 0..1799 -> "Prévisions anciennes · " + time(updated, zone, "dd/MM HH:mm")
+    updated <= 0 -> labelText(R.string.story_unknown_age)
+    clock - updated !in 0..1799 -> labelText(R.string.story_stale, time(updated, zone, "dd/MM HH:mm"))
     else -> ""
 }
 
@@ -53,13 +57,13 @@ private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, update
     val start = stops.first().instant
     val scenes = stops.mapIndexed { i, stop ->
         val h = stop.hour
-        val title = listOf("Départ", "Mi-parcours", "Arrivée")[i] + " · " + time(stop.instant, zone, "dd/MM HH:mm")
-        val temp = h?.temp?.let { "${it.roundToInt()} °C" } ?: "—"
-        val rain = h?.risk?.let { "$it %" } ?: "—"
-        val wind = h?.wind?.let { "$it km/h" } ?: "—"
-        StoryFrame(title, "Pluie $rain · Vent $wind", h?.scene(clothes),
+        val title = listOf(labelText(R.string.common_departure), labelText(R.string.common_middle), labelText(R.string.common_arrival))[i] + " · " + time(stop.instant, zone, "dd/MM HH:mm")
+        val temp = h?.temp?.let { labelText(R.string.common_celsius, it.roundToInt()) } ?: labelText(R.string.common_missing)
+        val rain = h?.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)
+        val wind = h?.wind?.let { labelText(R.string.common_speed, it) } ?: labelText(R.string.common_missing)
+        StoryFrame(title, labelText(R.string.story_conditions, rain, wind), h?.scene(clothes),
             h?.daylight == false, h?.code in 71..77 || h?.code in 85..86, temp, time(stop.instant, zone) +
-                if (time(stop.instant, zone, "yyyyMMdd") != time(start, zone, "yyyyMMdd")) " +1j" else "")
+                if (time(stop.instant, zone, "yyyyMMdd") != time(start, zone, "yyyyMMdd")) labelText(R.string.story_next_day) else "")
     }
     requireNotNull(scenes.first().scene)
     val date = java.time.Instant.ofEpochSecond(start).atZone(zone)
@@ -67,7 +71,7 @@ private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, update
         .replaceFirstChar { it.uppercaseChar() }
     return Story(date,
         updated, forecastStamp(updated, clock, zone), advice.highlights(), scenes,
-        if (metres == null) "" else if (metres < 1000) "${metres.roundToInt()} m" else String.format(java.util.Locale.FRANCE, "%.1f", metres / 1000).removeSuffix(",0") + " km",
+        if (metres == null) "" else if (metres < 1000) labelText(R.string.common_metres, metres.roundToInt()) else labelText(R.string.story_kilometres, String.format(java.util.Locale.FRANCE, "%.1f", metres / 1000).removeSuffix(",0")),
         time(start, zone, "dd/MM/yyyy · HH:mm z"))
 }
 

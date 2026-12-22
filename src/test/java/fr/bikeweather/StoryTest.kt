@@ -5,7 +5,7 @@ import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
-class StoryTest {
+class StoryTest : ResourceFixture() {
     private val start = Instant.parse("2026-12-21T22:30:00Z").epochSecond
     private val zone = ZoneId.of("Europe/Paris")
     private val h = Hour(start,8.0,6.0,65,19,180,22,45,0.0,1)

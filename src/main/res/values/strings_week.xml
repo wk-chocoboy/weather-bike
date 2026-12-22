@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="week_air_detail">Air · %1$s · pic de %2$s à %3$s</string>
+    <string name="week_air_help">Air · pic de l’indice européen par jour sur 4 jours au plus. Un tiret indique une prévision indisponible, un astérisque une journée incomplète.</string>
+    <string name="week_air_level">Pic AQI · %1$s</string>
+    <string name="week_amount">%.1f mm</string>
+    <string name="week_day">Journée</string>
+    <string name="week_details_help">Touche une journée pour voir le cumul et les rafales. Les prévisions lointaines sont plus incertaines.</string>
+    <string name="week_gust">Rafales max. %1$s</string>
+    <string name="week_hide">Masquer les détails</string>
+    <string name="week_max_wind">Vent maximal</string>
+    <string name="week_partial">Prévisions partielles · %1$s / 7 jours</string>
+    <string name="week_partial_marker">*</string>
+    <string name="week_peak">Air · pic AQI</string>
+    <string name="week_probability">Risque de précipitations</string>
+    <string name="week_show">Afficher les détails</string>
+    <string name="week_title">Tendance sur 7 jours</string>
+    <string name="week_tomorrow">Demain</string>
+    <string name="week_total">Cumul %1$s</string>
+    <string name="week_values_help">Mini et maxi en °C. Risque de précipitations et vitesse du vent au plus fort de la journée.</string>
+</resources>

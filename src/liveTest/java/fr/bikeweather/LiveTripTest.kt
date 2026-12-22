@@ -3,7 +3,7 @@ package fr.bikeweather
 import org.junit.Test
 import org.junit.Assume.assumeTrue
 
-class LiveTripTest {
+class LiveTripTest : ResourceFixture() {
     @Test fun threeWeatherPoints() {
         // Trois coordonnées publiques fixes pour tester la météo indépendamment d’ORS.
         val points = listOf(Place("Bezons", 48.924, 2.213), Place("La Défense", 48.893, 2.236))

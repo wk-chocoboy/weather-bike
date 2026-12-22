@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Remplacer la référence par un texte pour personnaliser cet onglet uniquement. -->
+    <string name="today_avatar_link">@string/avatar_link</string>
+    <string name="today_back_to_top">↑ Revenir au départ</string>
+    <string name="today_disclaimer">Heures locales · %1$s. Conseils indicatifs selon le vent, la pluie et l’effort.</string>
+    <string name="today_feels_like">Ressenti météo %1$s</string>
+    <string name="today_humidity">Humidité %1$s %%</string>
+    <string name="today_map_title">Carte des précipitations</string>
+    <string name="today_optional">Facultatif</string>
+    <string name="today_optional_count">" · %1$s"</string>
+    <string name="today_pack">À emporter</string>
+    <string name="today_privacy">Le dernier lieu reste sur cet appareil. Open-Meteo reçoit la recherche et les coordonnées pour la météo. Ouvrir le radar transmet la zone visible aux fournisseurs de cartes. Aucun suivi en arrière-plan.</string>
+    <string name="today_profile">%1$s km/h · %2$s · %3$s min</string>
+    <string name="today_received">Reçu le %1$s à %2$s</string>
+    <string name="today_refreshing">Actualisation…</string>
+    <string name="today_wear">À porter</string>
+</resources>

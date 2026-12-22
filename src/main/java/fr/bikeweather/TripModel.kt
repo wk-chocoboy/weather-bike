@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -54,14 +55,16 @@ internal class TripKey(context: Context, store: String) {
 }
 
 internal fun routingError(e: Exception): String = when ((e as? Unavailable)?.status) {
-    401, 403 -> "Accès refusé. Vérifie la clé et ses droits dans openrouteservice."
-    400, 404, 422 -> "Aucun résultat exploitable. Précise l’adresse ou rapproche le point d’une voie cyclable."
-    429 -> "Quota openrouteservice atteint. Réessaie plus tard."
-    else -> "Service d’itinéraire indisponible. Vérifie ta connexion et réessaie."
+    401, 403 -> labelText(R.string.error_route_denied)
+    400, 404, 422 -> labelText(R.string.error_route_invalid)
+    429 -> labelText(R.string.error_route_quota)
+    else -> labelText(R.string.error_route_service)
 }
 
-internal enum class TripPage(val label: String) {
-    EDIT("Mon trajet"), WEATHER("Météo et tenue")
+internal enum class TripPage(@StringRes private val labelRes: Int) {
+    EDIT(R.string.common_my_trip), WEATHER(R.string.trip_conditions_title);
+
+    val label get() = labelText(labelRes)
 }
 
 /** Adresses et tracé restent en mémoire avec le modèle. Une nouvelle paire invalide
@@ -136,12 +139,12 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
         val a = from ?: return
         val b = to ?: return
         if (a.lat == b.lat && a.lon == b.lon) {
-            error = "Choisis deux lieux différents."
+            error = labelText(R.string.error_same_places)
             return
         }
         if (!configured) return
         job = scope.launch {
-            pending = "Calcul de l’itinéraire vélo…"
+            pending = labelText(R.string.trip_computing)
             try {
                 val path = withContext(Dispatchers.IO) { Ors.route(key.read(), a, b) }
                 route = path
@@ -179,7 +182,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
             }
             loadingAir = false
         }
-        pending = "Météo du parcours…"
+        pending = labelText(R.string.weather_loading)
         error = ""
         try {
             forecasts = withContext(Dispatchers.IO) { routeWeather(path) }
@@ -188,7 +191,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
             throw e
         } catch (e: Exception) {
             forecasts = emptyList()
-            error = "Météo du trajet indisponible. " + networkError(e)
+            error = labelText(R.string.error_route_weather, networkError(e))
         }
         pending = ""
     }

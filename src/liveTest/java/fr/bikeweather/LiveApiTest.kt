@@ -8,7 +8,7 @@ import java.nio.ByteBuffer
 import java.io.File
 import kotlin.math.*
 
-class LiveApiTest {
+class LiveApiTest : ResourceFixture() {
     @Test fun bezons() = weather("Bezons", "Europe/Paris")
     @Test fun marseille() = weather("Marseille", "Europe/Paris")
     @Test fun montreal() = weather("Montréal", "America/Toronto")

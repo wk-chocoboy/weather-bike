@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,8 +26,8 @@ import kotlin.math.roundToInt
 
 internal val WindTint = Color(0xffe2f6f1)
 internal val WindInk = Color(0xff09655f)
-private val compass = "N NNE NE ENE E ESE SE SSE S SSO SO OSO O ONO NO NNO".split(" ")
-private fun Hour.origin() = direction?.let { compass[(it / 22.5).roundToInt().mod(16)] } ?: "—"
+@Composable
+private fun Hour.origin() = direction?.let { androidx.compose.ui.res.stringArrayResource(R.array.weather_compass)[(it / 22.5).roundToInt().mod(16)] } ?: labelText(R.string.common_missing)
 
 /** L’action occupe toute la carte. La zone de texte reste séparée du paysage. */
 @Composable
@@ -44,24 +45,24 @@ internal fun WeatherCard(title: String, action: String, image: Int,
         }
         Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(32.dp)
             .background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Text("›", color = Purple, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.common_chevron), color = Purple, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
 internal fun RainCard(h: Hour, zone: ZoneId, open: () -> Unit) {
-    WeatherCard("Pluie · ${h.risk?.let { "$it %" } ?: "—"}", "Voir le radar", R.drawable.rain_landscape,
+    WeatherCard(stringResource(R.string.weather_rain_card, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), stringResource(R.string.weather_radar_action), R.drawable.rain_landscape,
         open) {
-        val amount = h.mm?.let { "${it.toString().replace('.', ',')} mm" } ?: "Cumul inconnu"
-        Caption("${time(h.time, zone)} – ${time(h.time + 3600, zone)} · $amount")
+        val amount = h.mm?.let { stringResource(R.string.weather_amount, it.toString().replace('.', ',')) } ?: stringResource(R.string.weather_amount_missing)
+        Caption(stringResource(R.string.weather_rain_period, time(h.time, zone), time(h.time + 3600, zone), amount))
     }
 }
 
 @Composable
 internal fun WindCard(h: Hour, open: () -> Unit) {
-    WeatherCard("Vent · ${h.wind ?: "—"} km/h", "Détail du vent", R.drawable.wind_landscape, open) {
-        Caption("${h.origin()} · Rafales ${h.gust ?: "—"} km/h")
+    WeatherCard(stringResource(R.string.weather_wind_card, h.wind ?: labelText(R.string.common_missing)), stringResource(R.string.weather_wind_action), R.drawable.wind_landscape, open) {
+        Caption(stringResource(R.string.weather_wind_origin, h.origin(), h.gust ?: labelText(R.string.common_missing)))
     }
 }
 
@@ -72,12 +73,12 @@ internal fun WindDetail(f: Forecast, h: Hour, close: () -> Unit, select: (Int) -
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Vent et rafales", Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = close) { Text("Fermer") }
+                    Text(stringResource(R.string.weather_wind_title), Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = close) { Text(stringResource(R.string.action_close)) }
                 }
-                Caption("Vitesses en km/h · Direction d’origine du vent")
-                Caption("Touche une heure pour modifier ton départ.")
-                WindRow(listOf("Heure", "Origine", "Vent", "Rafales"), Purple)
+                Caption(stringResource(R.string.weather_wind_hint))
+                Caption(stringResource(R.string.weather_wind_select))
+                WindRow(listOf(stringResource(R.string.weather_hour), stringResource(R.string.weather_origin), stringResource(R.string.weather_wind), stringResource(R.string.weather_gust)), Purple)
                 LazyColumn(state = rememberLazyListState(f.hours.indexOf(h))) {
                     itemsIndexed(f.hours) { i, hour ->
                         val date = time(hour.time, f.zone, "EEE dd/MM")
@@ -85,7 +86,7 @@ internal fun WindDetail(f: Forecast, h: Hour, close: () -> Unit, select: (Int) -
                         Box(Modifier.fillMaxWidth().background(if (hour == h) WindTint else Color.White,
                             RoundedCornerShape(12.dp)).clickable { select(i); close() }) {
                             WindRow(listOf(time(hour.time, f.zone), hour.origin(),
-                                hour.wind?.toString() ?: "—", hour.gust?.toString() ?: "—"),
+                                hour.wind?.toString() ?: stringResource(R.string.common_missing), hour.gust?.toString() ?: stringResource(R.string.common_missing)),
                                 if (hour == h) WindInk else Ink)
                         }
                     }

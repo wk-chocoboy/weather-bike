@@ -1,12 +1,21 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
 import kotlin.math.*
 import fr.bikeweather.Gear.*
 
-enum class Effort(val title: String) { LOW("Léger"), NORMAL("Modéré"), HIGH("Intense") }
+enum class Effort(@StringRes private val titleRes: Int) {
+    LOW(R.string.outfit_effort_low),
+    NORMAL(R.string.outfit_effort_normal),
+    HIGH(R.string.outfit_effort_high);
 
-enum class Sensitivity(val title: String) {
-    COLD("Frileux"), NORMAL("Moyenne"), WARM("Peu frileux")
+    val title get() = labelText(titleRes)
+}
+
+enum class Sensitivity(@StringRes private val titleRes: Int) {
+    COLD(R.string.outfit_sensitive), NORMAL(R.string.outfit_normal), WARM(R.string.outfit_resistant);
+
+    val title get() = labelText(titleRes)
 }
 
 /** Profil du trajet. [speed] est la vitesse moyenne déclarée en km/h et [minutes] la durée prévue. */
@@ -30,16 +39,16 @@ data class Hour(
 }
 
 fun weatherDescription(code: Int?) = when (code) {
-    0 -> "Ciel dégagé"
-    1, 2 -> "Éclaircies"
-    3 -> "Couvert"
-    45, 48 -> "Brouillard"
-    56, 57, 66, 67 -> "Pluie verglaçante"
-    in 71..77, 85, 86 -> "Neige"
-    in 95..99 -> "Orage"
-    in 51..55 -> "Bruine"
-    in 61..65, in 80..82 -> "Pluie"
-    else -> "Météo partielle"
+    0 -> labelText(R.string.weather_clear)
+    1, 2 -> labelText(R.string.weather_breaks)
+    3 -> labelText(R.string.weather_overcast)
+    45, 48 -> labelText(R.string.weather_fog)
+    56, 57, 66, 67 -> labelText(R.string.weather_freezing)
+    in 71..77, 85, 86 -> labelText(R.string.weather_snow)
+    in 95..99 -> labelText(R.string.weather_storm)
+    in 51..55 -> labelText(R.string.weather_drizzle)
+    in 61..65, in 80..82 -> labelText(R.string.weather_rain)
+    else -> labelText(R.string.weather_partial)
 }
 
 /**
@@ -49,16 +58,18 @@ fun weatherDescription(code: Int?) = when (code) {
 fun apparentWind(speed: Int, wind: Int, angle: Double): Double =
     sqrt(max(0.0, speed * speed + wind * wind + 2.0 * speed * wind * cos(Math.toRadians(angle))))
 
-enum class Gear(val label: String) {
-    BASE("Sous-couche respirante"), THERMAL("Sous-couche thermique"),
-    WINTER("Maillot isolant"), LONG("Manches longues"), LIGHT("Maillot léger"),
-    SHELL("Coupe-vent"), RAIN("Imperméable"),
-    PANTS("Pantalon long"), TIGHTS("Collant thermique"), SHORTS("Short"),
-    ARM("Manchettes"), LEG("Jambières"), GLOVES("Gants longs"),
-    WARM_GLOVES("Gants chauds"), RAIN_GLOVES("Gants chauds imperméables"),
-    THIN_GLOVES("Gants fins"), EARS("Bandeau couvre-oreilles"), CAP("Sous-casque thermique"),
-    NECK("Tour de cou"), SOCKS("Chaussettes chaudes"), SHOES("Surchaussures"),
-    RAIN_PANTS("Surpantalon de pluie"), MITTS("Mitaines")
+enum class Gear(@StringRes private val labelRes: Int) {
+    BASE(R.string.outfit_base), THERMAL(R.string.outfit_thermal),
+    WINTER(R.string.outfit_winter), LONG(R.string.outfit_long), LIGHT(R.string.outfit_light),
+    SHELL(R.string.outfit_shell), RAIN(R.string.outfit_rain),
+    PANTS(R.string.outfit_pants), TIGHTS(R.string.outfit_tights), SHORTS(R.string.outfit_shorts),
+    ARM(R.string.outfit_sleeves), LEG(R.string.outfit_leg_warmers), GLOVES(R.string.outfit_gloves),
+    WARM_GLOVES(R.string.outfit_warm_gloves), RAIN_GLOVES(R.string.outfit_rain_gloves),
+    THIN_GLOVES(R.string.outfit_thin_gloves), EARS(R.string.outfit_ears), CAP(R.string.outfit_cap),
+    NECK(R.string.outfit_neck), SOCKS(R.string.outfit_socks), SHOES(R.string.outfit_shoes),
+    RAIN_PANTS(R.string.outfit_rain_pants), MITTS(R.string.outfit_mitts);
+
+    val label get() = labelText(labelRes)
 }
 
 /**
@@ -94,10 +105,10 @@ private fun Hour.exposed() = (wind ?: 0) >= 25 || (gust ?: 0) >= 45
 fun recommend(h: Hour, ride: Ride, later: List<Hour> = emptyList(), partial: Boolean = false): Advice? {
     val t = h.temp ?: return null
     val wind = h.wind
-    val air = if (wind == null) "Vent apparent indisponible" else {
+    val air = if (wind == null) labelText(R.string.outfit_air_missing) else {
         val min = apparentWind(ride.speed, wind, 180.0).roundToInt()
         val max = apparentWind(ride.speed, wind, 0.0).roundToInt()
-        if (min == max) "Vent apparent $max km/h" else "Vent apparent $min à $max km/h selon le cap"
+        if (min == max) labelText(R.string.outfit_apparent, max) else labelText(R.string.outfit_apparent_range, min, max)
     }
     val easy = ride.effort == Effort.LOW
     val hard = ride.effort == Effort.HIGH
@@ -117,13 +128,13 @@ fun recommend(h: Hour, ride: Ride, later: List<Hour> = emptyList(), partial: Boo
     val cooling = later.any { it.temp != null && it.temp < t && (it.temp < 13 || it.chilly()) }
     val shell = !rain && (t < 6 || t < 13 && (!hard || exposed))
     val comfort = when {
-        t <= 0 -> "Très froid"
-        cold -> "Froid"
-        t < 10 -> "Frais à froid"
-        t >= 27 && (h.humidity ?: 0) >= 65 -> "Chaud et humide"
-        t >= 25 -> "Chaud"
-        t >= 15 -> "Doux"
-        else -> "Frais"
+        t <= 0 -> labelText(R.string.outfit_very_cold)
+        cold -> labelText(R.string.outfit_cold)
+        t < 10 -> labelText(R.string.outfit_cool_cold)
+        t >= 27 && (h.humidity ?: 0) >= 65 -> labelText(R.string.outfit_hot_humid)
+        t >= 25 -> labelText(R.string.outfit_hot)
+        t >= 15 -> labelText(R.string.outfit_mild)
+        else -> labelText(R.string.outfit_cool)
     }
 
     val wear = buildList {
@@ -183,23 +194,23 @@ fun recommend(h: Hour, ride: Ride, later: List<Hour> = emptyList(), partial: Boo
     }
     val hours = listOf(h) + later
     val reasons = buildList {
-        if (hours.any { it.code in 95..99 }) add("Orage prévu, envisage de décaler ton départ.")
-        if (hours.any { it.freezingRain() }) add("Attention au risque de verglas.")
+        if (hours.any { it.code in 95..99 }) add(labelText(R.string.outfit_warning_storm))
+        if (hours.any { it.freezingRain() }) add(labelText(R.string.outfit_warning_ice))
         hours.mapNotNull { it.gust }.maxOrNull()?.takeIf { it >= 45 }?.let {
-            add("Rafales de $it km/h, prudence sur les portions exposées.")
+            add(labelText(R.string.outfit_warning_gusts, it))
         }
         when {
-            rain -> add("Garde une couche respirante sous la veste de pluie.")
-            packRain && !h.rainRisk() -> add("Pluie possible plus tard sur le trajet.")
-            packRain -> add("Averses possibles, emporte une veste compacte.")
-            cooling -> add("La température pourrait baisser pendant le trajet.")
-            SHELL in pack -> add("Garde le coupe-vent à portée de main pour les portions exposées.")
-            h.chilly() -> add("Le ressenti est bas, protège tes mains et tes pieds.")
-            hard || light -> add("Favorise l’aération pour évacuer la transpiration.")
-            else -> add("Retire une couche à l’arrêt si tu as trop chaud.")
+            rain -> add(labelText(R.string.outfit_tip_rain))
+            packRain && !h.rainRisk() -> add(labelText(R.string.outfit_tip_later_rain))
+            packRain -> add(labelText(R.string.outfit_tip_showers))
+            cooling -> add(labelText(R.string.outfit_tip_cooling))
+            SHELL in pack -> add(labelText(R.string.outfit_tip_wind))
+            h.chilly() -> add(labelText(R.string.outfit_tip_cold))
+            hard || light -> add(labelText(R.string.outfit_tip_hot))
+            else -> add(labelText(R.string.outfit_tip_stop))
         }
-        if (hours.any { it.risk == null }) add("Risque de pluie inconnu sur au moins un créneau.")
-        if (partial || later.any { it.temp == null }) add("Prévisions partielles pour la durée choisie.")
+        if (hours.any { it.risk == null }) add(labelText(R.string.outfit_warning_unknown))
+        if (partial || later.any { it.temp == null }) add(labelText(R.string.outfit_warning_partial))
     }
     return Advice(comfort, air, wear, pack, optional, reasons.joinToString(" "))
 }

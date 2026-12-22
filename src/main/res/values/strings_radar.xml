@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radar_age">Radar · il y a %1$s min</string>
+    <string name="radar_amount">%.2f mm</string>
+    <string name="radar_counter">%1$s / %2$s</string>
+    <string name="radar_coverage">Hors zone · couverture partielle</string>
+    <string name="radar_day">24 h</string>
+    <string name="radar_earlier">−%1$s</string>
+    <string name="radar_half_hour">30 min</string>
+    <string name="radar_hd_source">AROME HD · Météo-France</string>
+    <string name="radar_heavy">Forte</string>
+    <string name="radar_hour">1 h</string>
+    <string name="radar_hourly">Modèle horaire</string>
+    <string name="radar_later">+%1$s</string>
+    <string name="radar_later_hours">+%1$s h</string>
+    <string name="radar_later_minutes">+%1$s min</string>
+    <string name="radar_loading">Chargement de la zone…</string>
+    <string name="radar_local">Extrapolation locale · zone partielle</string>
+    <string name="radar_model">Modèle · %1$s</string>
+    <string name="radar_moderate">Modérée</string>
+    <string name="radar_observation">Image radar de %1$s · RainViewer</string>
+    <string name="radar_observed">Observé</string>
+    <string name="radar_pi_source">AROME-PI · Météo-France</string>
+    <string name="radar_projection">Extrapolé +%1$s min</string>
+    <string name="radar_quarter_hour">Modèle · pas de 15 min</string>
+    <string name="radar_rain_missing">Brun · pluie inconnue</string>
+    <string name="radar_rate">≈ %.2f mm/h</string>
+    <string name="radar_refreshing">Actualisation du radar…</string>
+    <string name="radar_regional">Régional · %1$s km</string>
+    <string name="radar_snow_legend">"Gris · nuages     Cyan à bleu vif · neige radar"</string>
+    <string name="radar_step">Pas · %1$s</string>
+    <string name="radar_time_control">Heure de la carte</string>
+    <string name="radar_time_description">%1$s · %2$s · %3$s</string>
+    <string name="radar_unknown">inconnu</string>
+    <string name="radar_weak">Pluie faible</string>
+</resources>

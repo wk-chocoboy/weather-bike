@@ -15,9 +15,9 @@ import kotlin.math.round
 
 fun now() = Instant.now().epochSecond
 fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
-    429 -> "Quota atteint. Réessaie plus tard."
-    403 -> "Accès au service refusé."
-    else -> "Données indisponibles. Vérifie la connexion."
+    429 -> labelText(R.string.error_quota)
+    403 -> labelText(R.string.error_denied)
+    else -> labelText(R.string.error_network)
 }
 
 /**
@@ -125,7 +125,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
                     throw e
                 } catch (e: Exception) {
                     if (e is Unavailable && e.status == 429) retryAt = now() + 1800
-                    message = networkError(e) + if (cached != null) " Prévisions en cache." else ""
+                    message = if (cached != null) labelText(R.string.error_cached, networkError(e)) else networkError(e)
                 }
             }
             loading = false
@@ -145,7 +145,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             air = cached
             airStatus = ""
             if (!force && age < 3600 && cached?.covers(now()) == true) return@launch
-            airStatus = "Actualisation de l’air…"
+            airStatus = labelText(R.string.weather_air_refresh)
             try {
                 if (now() < airRetryAt) throw Unavailable(429)
                 val (text, result) = withContext(Dispatchers.IO) {
@@ -159,8 +159,8 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 if (e is Unavailable && e.status == 429) airRetryAt = now() + 1800
-                airStatus = if (cached != null) "Air en cache · actualisation impossible."
-                    else "Air indisponible. " + networkError(e)
+                airStatus = if (cached != null) labelText(R.string.error_air_cache)
+                    else labelText(R.string.error_air, networkError(e))
             }
         }
     }
@@ -170,7 +170,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             stopLocation()
-            select(Place("Ma position", round(location.latitude * 100) / 100, round(location.longitude * 100) / 100))
+            select(Place(labelText(R.string.location_current), round(location.latitude * 100) / 100, round(location.longitude * 100) / 100))
         }
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) {}
@@ -190,13 +190,13 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     @Suppress("MissingPermission")
     fun locate() {
         stopLocation()
-        val failure = "Position indisponible. Recherche une ville."
+        val failure = labelText(R.string.error_location)
         try {
             if (manager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) != true) {
                 message = failure
                 return
             }
-            message = "Recherche de ta position…"
+            message = labelText(R.string.location_search)
             manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener)
             timeout = viewModelScope.launch {
                 delay(12000)

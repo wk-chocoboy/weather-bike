@@ -1,5 +1,7 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -74,9 +76,9 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
     Text(value, modifier, fontSize = 13.sp, lineHeight = 18.sp, color = Muted)
 }
 
-private enum class Tab(val title: String, val icon: Int) {
-    TODAY("Aujourd’hui", R.drawable.bike), TRIP("Trajet", R.drawable.route),
-    WEEK("Semaine", R.drawable.calendar), RADAR("Radar", R.drawable.rad)
+private enum class Tab(@StringRes val title: Int, val icon: Int) {
+    TODAY(R.string.tab_today, R.drawable.bike), TRIP(R.string.tab_trip, R.drawable.route),
+    WEEK(R.string.tab_week, R.drawable.calendar), RADAR(R.string.tab_radar, R.drawable.rad)
 }
 
 /**
@@ -97,7 +99,7 @@ internal fun App(model: WeatherModel) {
     val forecast = model.forecast
     var chosen by rememberSaveable(place) { mutableLongStateOf(0) }
     val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) model.locate() else model.message = "Localisation refusée. Recherche une ville."
+        if (allowed) model.locate() else model.message = labelText(R.string.error_location_denied)
     }
     LifecycleResumeEffect(Unit) {
         resumed = true
@@ -131,23 +133,23 @@ internal fun App(model: WeatherModel) {
         if (!trip) Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable { search = true }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.pin), "Changer de ville", Modifier.size(23.dp), tint = Purple)
+                Icon(painterResource(R.drawable.pin), stringResource(R.string.location_change), Modifier.size(23.dp), tint = Purple)
                 Column {
                     Text(place.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Caption(when {
-                        radar -> "Carte des précipitations"
-                        model.loading -> "Actualisation…"
-                        forecast == null -> "Choisir un lieu"
-                        else -> "Reçu le " + time(model.updated, forecast.zone, "dd/MM à HH:mm")
+                        radar -> stringResource(R.string.today_map_title)
+                        model.loading -> stringResource(R.string.today_refreshing)
+                        forecast == null -> stringResource(R.string.location_choose)
+                        else -> stringResource(R.string.today_received, time(model.updated, forecast.zone, "dd/MM"), time(model.updated, forecast.zone))
                     })
                 }
             }
             if (!radar) IconButton(onClick = { model.load(true) }, enabled = !model.loading) {
-                Text("↻", fontSize = 26.sp)
+                Text(stringResource(R.string.common_refresh), fontSize = 26.sp)
             }
             IconButton(onClick = { settings = true }) {
-                Icon(painterResource(R.drawable.sliders), "Réglages du trajet", Modifier.size(23.dp))
+                Icon(painterResource(R.drawable.sliders), stringResource(R.string.common_settings), Modifier.size(23.dp))
             }
         }
         Box(Modifier.weight(1f)) {
@@ -164,8 +166,8 @@ internal fun App(model: WeatherModel) {
                         else Today(forecast, chosen, model.ride, currentTime, model.updated, model.air, model.airStatus,
                             scroll, { chosen = it }, { tab = Tab.RADAR })
                     } else if (!model.loading) {
-                        Button(onClick = { model.load(true) }) { Text("Réessayer") }
-                        TextButton(onClick = { search = true }) { Text("Changer de ville") }
+                        Button(onClick = { model.load(true) }) { Text(stringResource(R.string.action_retry)) }
+                        TextButton(onClick = { search = true }) { Text(stringResource(R.string.location_change)) }
                     }
                 }
             }
@@ -183,7 +185,7 @@ internal fun App(model: WeatherModel) {
                         contentColor = if (selected) Color.White else Muted)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(item.icon), null, Modifier.size(21.dp))
-                        Text(item.title, fontSize = if (item == Tab.TODAY) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
+                        Text(stringResource(item.title), fontSize = if (item == Tab.TODAY) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
                     }
                 }
             }
@@ -271,8 +273,8 @@ private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: M
         Text(label, fontSize = 12.sp, color = color)
         if (light) Spacer(Modifier.size(24.dp))
         else Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
-        Text(item.temp?.let { "${it.roundToInt()}°" } ?: "—", fontWeight = FontWeight.Bold, color = color)
-        Text(item.risk?.let { "$it %" } ?: "—", fontSize = 12.sp,
+        Text(item.temp?.let { stringResource(R.string.common_degree, it.roundToInt()) } ?: stringResource(R.string.common_missing), fontWeight = FontWeight.Bold, color = color)
+        Text(item.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing), fontSize = 12.sp,
             color = if (light) Color(0xffb4d9ff) else Color(0xff28599f))
     }
 }
@@ -304,12 +306,12 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
     val advice = remember(f, h, ride, currentTime) { f.outfit(h, ride, currentTime) }
     RideWeather(h, advice, currentAir?.index, openWind = { windOpen = true }, openRain = {
         scope.launch { rainDetails.bringIntoView() }
-    }, openAir = { airOpen = true })
+    }, openAir = { airOpen = true }, avatarLabel = R.string.today_avatar_link)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Départ", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(stringResource(R.string.common_departure), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Caption("${ride.speed} km/h · ${ride.effort.title} · ${ride.minutes} min")
+            Caption(stringResource(R.string.today_profile, ride.speed, ride.effort.title, ride.minutes))
             if (h.time != f.hours.first().time && time(h.time, zone, "dd/MM") != time(f.hours.first().time, zone, "dd/MM"))
                 Caption(time(h.time, zone, "dd/MM · HH:mm z"))
         }
@@ -318,7 +320,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
         DeparturePicker(f.hours, zone, pager, choose)
     }
     HorizontalDivider()
-    if (advice == null) Text("Température manquante, tenue indisponible.")
+    if (advice == null) Text(stringResource(R.string.error_no_outfit))
     else {
         Outfit(advice)
         StoryButton(zone) { clock -> h.todayStory(advice, zone, updated, clock, h == f.hours.first()) }
@@ -328,28 +330,29 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
         WindCard(h) { windOpen = true }
         AirCard(currentAir, airStatus) { airOpen = true }
     }
-    Caption("Humidité ${h.humidity ?: "—"} %")
-    Caption("Heures locales · ${zone.id}. Conseils indicatifs selon le vent, la pluie et l’effort.")
-    TextButton(onClick = { scope.launch { scroll.animateScrollTo(0) } }) { Text("↑ Revenir au départ") }
+    Caption(stringResource(R.string.today_humidity, h.humidity ?: labelText(R.string.common_missing)))
+    Caption(stringResource(R.string.today_disclaimer, zone.id))
+    TextButton(onClick = { scope.launch { scroll.animateScrollTo(0) } }) { Text(stringResource(R.string.today_back_to_top)) }
     val uri = LocalUriHandler.current
-    TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text("Météo adaptée d’Open-Meteo · CC BY 4.0") }
+    TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text(stringResource(R.string.credit_weather)) }
 }
 
 @Composable
 internal fun RideWeather(h: Hour, advice: Advice?, aqi: Int?, openWind: (() -> Unit)? = null,
-                         openRain: (() -> Unit)? = null, openAir: (() -> Unit)? = null) {
+                         openRain: (() -> Unit)? = null, openAir: (() -> Unit)? = null,
+                         @StringRes avatarLabel: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(h.icon()), null, Modifier.size(22.dp))
                 Text(h.description, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
-            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
-            Text("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "—"),
+            Text(h.temp?.let { stringResource(R.string.common_celsius_short, it.roundToInt()) } ?: stringResource(R.string.common_missing), fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.today_feels_like, h.feels?.let { stringResource(R.string.common_celsius, it.roundToInt()) } ?: stringResource(R.string.common_missing)),
                 fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
             Indicators(h, aqi, openWind, openRain, openAir)
         }
-        AvatarButton(advice?.let { h.scene(it.wear) }, Modifier.weight(1.08f)) {
+        AvatarButton(advice?.let { h.scene(it.wear) }, Modifier.weight(1.08f), labelRes = avatarLabel) {
             AnimatedRide(h, advice, Modifier.fillMaxWidth().aspectRatio(1.21f))
         }
     }
@@ -388,7 +391,7 @@ internal fun Outfit(advice: Advice) {
         Caption(advice.air)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("À porter")
+        SectionLabel(stringResource(R.string.today_wear))
         Row(Modifier.fillMaxWidth()) {
             highlights.forEach { piece ->
                 val drawable = piece.illustration()
@@ -405,18 +408,18 @@ internal fun Outfit(advice: Advice) {
         Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp)) {
             if (advice.pack.isNotEmpty()) {
-                Text("À emporter", fontWeight = FontWeight.Bold, color = Purple, fontSize = 15.sp)
+                Text(stringResource(R.string.today_pack), fontWeight = FontWeight.Bold, color = Purple, fontSize = 15.sp)
                 Pieces(advice.pack)
                 if (advice.optional.isNotEmpty()) HorizontalDivider(color = Color(0xffdedbe9))
             }
             if (advice.optional.isNotEmpty()) {
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                    .clickable(onClickLabel = if (expanded) "Replier" else "Afficher") { expanded = !expanded },
+                    .clickable(onClickLabel = if (expanded) stringResource(R.string.action_collapse) else stringResource(R.string.action_show)) { expanded = !expanded },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Facultatif", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Purple)
-                    Text(" · ${advice.optional.size}", Modifier.weight(1f), color = Purple, fontSize = 14.sp)
-                    Text(if (expanded) "−" else "+", color = Purple, fontSize = 22.sp)
+                    Text(stringResource(R.string.today_optional), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Purple)
+                    Text(stringResource(R.string.today_optional_count, advice.optional.size), Modifier.weight(1f), color = Purple, fontSize = 14.sp)
+                    Text(if (expanded) stringResource(R.string.common_minus) else stringResource(R.string.common_plus), color = Purple, fontSize = 22.sp)
                 }
                 if (expanded) Pieces(advice.optional)
             }
@@ -434,22 +437,22 @@ private fun Pieces(pieces: List<Gear>) {
 @Composable
 private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Double?, save: (Ride) -> Unit) {
     var value by remember { mutableStateOf(ride) }
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Mon trajet") }, text = {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.common_my_trip)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Vitesse moyenne · ${value.speed} km/h")
+            Text(stringResource(R.string.settings_speed, value.speed))
             Slider(value.speed.toFloat(), { value = value.copy(speed = it.roundToInt()) },
                 valueRange = 10f..35f, steps = 24)
             if (trip) {
-                Caption(metres?.let { "Durée estimée · ${rideMinutes(it, value.speed)} min" }
-                    ?: "La durée sera calculée à partir de la distance.")
-                Caption("Vitesse, effort et sensibilité partagés avec Aujourd’hui.")
+                Caption(metres?.let { stringResource(R.string.settings_estimate, rideMinutes(it, value.speed)) }
+                    ?: stringResource(R.string.settings_distance_hint))
+                Caption(stringResource(R.string.settings_shared))
             } else {
-                Text("Durée · ${value.minutes} min")
+                Text(stringResource(R.string.settings_duration, value.minutes))
                 Slider(value.minutes.toFloat(), { value = value.copy(minutes = (it / 15).roundToInt() * 15) },
                     valueRange = 15f..180f, steps = 10,
-                    modifier = Modifier.semantics { contentDescription = "Durée du trajet" })
+                    modifier = Modifier.semantics { contentDescription = labelText(R.string.settings_duration_label) })
             }
-            Text("Effort", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.settings_effort), fontWeight = FontWeight.SemiBold)
             Effort.entries.forEach { effort ->
                 Row(Modifier.fillMaxWidth().clickable { value = value.copy(effort = effort) },
                     verticalAlignment = Alignment.CenterVertically) {
@@ -457,8 +460,8 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                     Text(effort.title)
                 }
             }
-            Caption("Sur un vélo électrique, estime ton effort avec assistance.")
-            Text("Sensibilité au froid", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
+            Caption(stringResource(R.string.settings_assistance))
+            Text(stringResource(R.string.settings_sensitivity), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold)
             Sensitivity.entries.forEach { option ->
                 Row(Modifier.fillMaxWidth().clickable { value = value.copy(sensitivity = option) },
                     verticalAlignment = Alignment.CenterVertically) {
@@ -467,8 +470,8 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                 }
             }
         }
-    }, confirmButton = { Button({ save(value) }) { Text("Appliquer") } },
-        dismissButton = { TextButton(dismiss) { Text("Annuler") } })
+    }, confirmButton = { Button({ save(value) }) { Text(stringResource(R.string.action_apply)) } },
+        dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable
@@ -489,7 +492,7 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
         scope.launch {
             try {
                 results = withContext(Dispatchers.IO) { cities(term) }
-                if (results.isEmpty()) feedback = "Aucune ville trouvée."
+                if (results.isEmpty()) feedback = labelText(R.string.error_city_empty)
             } catch (e: Exception) { feedback = networkError(e) }
             finally { busy = false }
         }
@@ -497,23 +500,23 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
     BackHandler(canClose) { close() }
     Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (canClose) TextButton(close) { Text("‹ Retour") }
+        if (canClose) TextButton(close) { Text(stringResource(R.string.action_back)) }
         AvatarRide(demoScene,Modifier.fillMaxWidth().height(150.dp))
-        Text("D’où pars-tu ?", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.location_origin), fontSize = 26.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
-            Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Ville") },
+            Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.location_city)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { search() }))
         Button(::search, Modifier.fillMaxWidth(), enabled = !busy && query.trim().length >= 2) {
-            Text(if (busy) "Recherche…" else "Rechercher")
+            Text(if (busy) stringResource(R.string.action_searching) else stringResource(R.string.action_search))
         }
         if (feedback.isNotBlank()) Text(feedback)
         results.forEach { city ->
             TextButton({ choose(city) }, Modifier.fillMaxWidth()) { Text(city.name) }
         }
-        OutlinedButton(locate, Modifier.fillMaxWidth()) { Text("Utiliser ma position approximative") }
+        OutlinedButton(locate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.location_use)) }
         if (message.isNotBlank()) Text(message)
-        Caption("Le dernier lieu reste sur cet appareil. Open-Meteo reçoit la recherche et les coordonnées pour la météo. Ouvrir le radar transmet la zone visible aux fournisseurs de cartes. Aucun suivi en arrière-plan.")
-        TextButton({ uri.openUri("https://www.geonames.org/") }) { Text("Villes · GeoNames via Open-Meteo") }
+        Caption(stringResource(R.string.today_privacy))
+        TextButton({ uri.openUri("https://www.geonames.org/") }) { Text(stringResource(R.string.credit_cities)) }
     }
 }

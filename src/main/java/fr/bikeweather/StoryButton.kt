@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -61,7 +62,7 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
     }
     Button(onClick = { draft = create(now()).copy(avatar = avatar) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text("Partager ma sortie →")
+        Text(stringResource(R.string.story_share_ride))
     }
     val story = draft ?: return
     if (preview) {
@@ -72,8 +73,8 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.safeDrawingPadding().widthIn(max = 520.dp).padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { close() }) { Text("Annuler") }
-                    Text("Ma Story", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    TextButton(onClick = { close() }) { Text(stringResource(R.string.action_cancel)) }
+                    Text(stringResource(R.string.story_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     AvatarButton(story.frames.first().scene)
                 }
@@ -83,13 +84,13 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = Color(0xfff6f5fb)) {
                         Column(Modifier.padding(14.dp)) {
                             SectionLabel(story.departure)
-                            Caption("${first.temperature} · ${first.weather}")
-                            if (story.trip) Caption("${story.distance} · Départ, mi-parcours et arrivée")
+                            Caption(stringResource(R.string.common_pair, first.temperature, first.weather))
+                            if (story.trip) Caption(stringResource(R.string.story_stops, story.distance))
                             if (story.stamp.isNotEmpty()) Text(story.stamp, color = Color(0xff983b00))
-                            TextButton(onClick = { close() }) { Text("Modifier le départ") }
+                            TextButton(onClick = { close() }) { Text(stringResource(R.string.story_change_departure)) }
                         }
                     }
-                    Text("Quel message partager ?", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.story_choose_message), style = MaterialTheme.typography.titleMedium)
                     StoryMessage.entries.forEach { message ->
                         val selected = story.message == message
                         val icon = when (message) {
@@ -112,14 +113,14 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                             }
                         }
                     }
-                    Text("Choisis ton fond", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.story_choose_background), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Paysage animé", "Photo personnelle").forEachIndexed { i, label ->
+                        listOf(stringResource(R.string.story_landscape), stringResource(R.string.story_photo)).forEachIndexed { i, label ->
                             val active = (i == 0) == (story.photo == null)
                             OutlinedButton(onClick = {
                                 if (i == 0) background(null)
                                 else try { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                                catch (_: Exception) { Toast.makeText(context,"Galerie indisponible",Toast.LENGTH_SHORT).show() }
+                                catch (_: Exception) { Toast.makeText(context,context.getString(R.string.error_gallery),Toast.LENGTH_SHORT).show() }
                             }, modifier = Modifier.weight(1f).heightIn(min = 84.dp),
                                 shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(6.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = if (active) Lavender else Color.White),
@@ -127,7 +128,7 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     if (i == 0) Image(painterResource(R.drawable.rain_landscape), null, Modifier.height(38.dp))
                                     else Icon(painterResource(R.drawable.photo), null, Modifier.size(38.dp))
-                                    Text(if (i == 1 && active) "Changer la photo" else label)
+                                    Text(if (i == 1 && active) stringResource(R.string.story_change_photo) else label)
                                 }
                             }
                         }
@@ -142,17 +143,17 @@ internal fun StoryButton(zone: ZoneId, create: (Long) -> Story) {
                         } catch (_: Exception) {
                             taking?.delete()
                             taking = null
-                            Toast.makeText(context,"Appareil photo indisponible",Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context,context.getString(R.string.error_camera),Toast.LENGTH_SHORT).show()
                         }
-                    }) { Text("Prendre une photo") }
-                    Caption("Lieu et coordonnées masqués. Vérifie les visages et les lieux visibles sur la photo recadrée.")
+                    }) { Text(stringResource(R.string.story_take_photo)) }
+                    Caption(stringResource(R.string.story_privacy))
                 }
                 Button(onClick = {
                     draft = story.copy(avatar = avatar, stamp = forecastStamp(story.updated, now(), zone))
                     preview = true
                 },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Voir l’aperçu →") }
-                Caption("Story verticale · 12 s · Sans son", Modifier.align(Alignment.CenterHorizontally).padding(6.dp))
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.story_preview_action)) }
+                Caption(stringResource(R.string.story_format), Modifier.align(Alignment.CenterHorizontally).padding(6.dp))
             }
         }
     }
@@ -180,19 +181,19 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
                         file.inputStream().use { it.copyTo(out) }
                     }
                 }
-                Toast.makeText(context,"Vidéo enregistrée",Toast.LENGTH_SHORT).show()
+                Toast.makeText(context,context.getString(R.string.story_saved),Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { error = "Enregistrement impossible." }
+            catch (_: Exception) { error = context.getString(R.string.error_save) }
             finally { saving = false }
         }
     }
     LaunchedEffect(story) {
         try { video = exportStory(context,story, { prep, render ->
-            timing = String.format(java.util.Locale.FRANCE, "Préparation %.1f s · Vidéo %.1f s",prep/1000.0,render/1000.0)
+            timing = String.format(java.util.Locale.FRANCE, context.getString(R.string.story_timings),prep/1000.0,render/1000.0)
         }) { percent = it } }
-        catch (_: TimeoutCancellationException) { error = "Export trop long. Réessaie." }
+        catch (_: TimeoutCancellationException) { error = context.getString(R.string.error_timeout) }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = "Export impossible. Vérifie l’espace disponible et la compatibilité vidéo." }
+        catch (_: Exception) { error = context.getString(R.string.error_export) }
     }
     Dialog(onDismissRequest = { if (!saving) modify() }) {
         Surface(shape = MaterialTheme.shapes.large) {
@@ -201,12 +202,12 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
                 val file = video
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(enabled = !saving, onClick = modify) { Text("‹ Modifier") }
-                    Text("Aperçu",style = MaterialTheme.typography.titleMedium)
-                    TextButton(enabled = !saving, onClick = close) { Text("Fermer") }
+                    TextButton(enabled = !saving, onClick = modify) { Text(stringResource(R.string.story_modify)) }
+                    Text(stringResource(R.string.story_preview),style = MaterialTheme.typography.titleMedium)
+                    TextButton(enabled = !saving, onClick = close) { Text(stringResource(R.string.action_close)) }
                 }
                 if (file == null && error == null) {
-                    Text("Création locale… $percent %")
+                    Text(stringResource(R.string.story_progress, percent))
                     LinearProgressIndicator(Modifier.padding(12.dp))
                 }
                 if (file != null) {
@@ -221,7 +222,7 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
                             }
                             setOnErrorListener { _, _, _ ->
                                 reading = false
-                                error = "Lecture impossible. Enregistre le MP4 pour le vérifier."
+                                error = context.getString(R.string.error_playback)
                                 true
                             }
                             setVideoURI(Uri.fromFile(file))
@@ -232,12 +233,12 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
                         TextButton(enabled = reading, onClick = {
                             if (paused) player?.start() else player?.pause()
                             paused = !paused
-                        }) { Text(if (paused) "Lire" else "Pause") }
+                        }) { Text(if (paused) stringResource(R.string.action_play) else stringResource(R.string.action_pause)) }
                         TextButton(enabled = reading, onClick = {
                             player?.seekTo(0)
                             player?.start()
                             paused = false
-                        }) { Text("Revoir") }
+                        }) { Text(stringResource(R.string.story_replay)) }
                     }
                     Button(modifier = Modifier.fillMaxWidth(), enabled = reading && !saving, onClick = {
                         try {
@@ -245,19 +246,19 @@ private fun StoryDialog(story: Story, modify: () -> Unit, close: () -> Unit) {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "video/mp4"
                                 putExtra(Intent.EXTRA_STREAM,uri)
-                                clipData = android.content.ClipData.newRawUri("Story",uri)
+                                clipData = android.content.ClipData.newRawUri(context.getString(R.string.story_clip_label),uri)
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(send,"Partager la Story"))
-                        } catch (_: Exception) { error = "Partage indisponible. Enregistre la vidéo." }
-                    }) { Text("Partager la Story") }
+                            context.startActivity(Intent.createChooser(send,context.getString(R.string.story_share)))
+                        } catch (_: Exception) { error = context.getString(R.string.error_share) }
+                    }) { Text(stringResource(R.string.story_share)) }
                     TextButton(enabled = !saving, onClick = {
                         try { save.launch("BikeWeather.mp4") }
-                        catch (_: Exception) { error = "Aucun sélecteur de fichiers disponible." }
-                    }) { Text(if (saving) "Copie…" else "Enregistrer le MP4") }
+                        catch (_: Exception) { error = context.getString(R.string.error_files) }
+                    }) { Text(if (saving) stringResource(R.string.story_copying) else stringResource(R.string.story_save)) }
                 }
                 error?.let { Text(it) }
-                if (file == null && error == null) TextButton(onClick = modify) { Text("Annuler") }
+                if (file == null && error == null) TextButton(onClick = modify) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }

@@ -3,7 +3,7 @@ package fr.bikeweather
 import org.junit.Assert.*
 import org.junit.Test
 
-class NowcastTest {
+class NowcastTest : ResourceFixture() {
     private val t = 1797809400L
     private val place = Place("Bezons", 48.92426, 2.2128)
     private val patch = RadarPatch(place)

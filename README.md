@@ -1,6 +1,21 @@
-# Bike Weather · Android 0.1.20
+# Bike Weather · Android 0.1.22
 
-**Version validée · ARM64 · code 25.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+**Version validée sur téléphone · ARM64 · code 27.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+
+- [Guide des libellés, partage et recette 0.1.22](docs/recette-0.1.22.md)
+- [Suivi et résultats de recette 0.1.22 (Excel)](docs/BikeWeather-0.1.22-UAT.xlsx)
+
+### Modifier les libellés · 0.1.22
+
+Les textes français sont regroupés dans [dix fichiers XML](src/main/res/values). Pour changer le lien sous la cycliste uniquement dans **Aujourd’hui**, modifier `today_avatar_link` dans [strings_today.xml](src/main/res/values/strings_today.xml). Le [guide](docs/recette-0.1.22.md) explique les références partagées et les formats dynamiques.
+
+**Contrôles 0.1.22** — 82 tests JVM réussis. L’APK contient les 393 chaînes et les 8 tableaux de la migration. Les tests d’interface ont été compilés. L’utilisateur a validé la version sur téléphone.
+
+### Partager ma sortie · 0.1.21
+
+Dans **Aujourd’hui** ou **Trajet**, toucher **Partager ma sortie** sous la tenue. Choisir un message et un fond, puis vérifier le MP4 avant de l’enregistrer ou de le partager. Aujourd’hui fonctionne sans itinéraire. Trajet ajoute la distance, le mini-vélo et les trois étapes.
+
+### Référence précédente · 0.1.20
 
 - [Guide et recette 0.1.20](docs/recette-0.1.20.md)
 - [Suivi et résultats de recette 0.1.20 (Excel)](docs/BikeWeather-0.1.20-UAT.xlsx)
@@ -11,7 +26,7 @@ Dans **Aujourd’hui**, faites défiler les heures sur 24 h et touchez la cyclis
 
 Dans **Trajet**, ouvrez **Météo et tenue** pour comparer les trois étapes et retrouver **Créer une Story** sous la tenue. Les deux onglets affichent les vêtements principaux en images et conservent les conseils et les équipements à emporter.
 
-**Contrôles 0.1.20** — 75 tests JVM réussis. APK ARM64 signé. Le rendu des dernières retouches reste à vérifier sur téléphone.
+**Contrôles 0.1.20** — 75 tests JVM réussis. APK ARM64 signé. Le rendu corrigé a été validé sur téléphone.
 
 ### Référence précédente · 0.1.19
 

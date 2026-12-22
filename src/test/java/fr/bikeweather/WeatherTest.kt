@@ -9,7 +9,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.hypot
 
-class WeatherTest {
+class WeatherTest : ResourceFixture() {
     private val t = Instant.parse("2026-03-29T00:00:00Z").epochSecond
     private val h = Hour(t, 8.0, 5.0, 80, 17, 120, 27, 5, 0.0, 1)
     private fun advice(hour: Hour, ride: Ride = Ride()) = recommend(hour, ride)!!

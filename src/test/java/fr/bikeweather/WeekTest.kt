@@ -7,7 +7,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 
-class WeekTest {
+class WeekTest : ResourceFixture() {
     private val zone = ZoneId.of("Europe/Paris")
     private val today = LocalDate.of(2026, 3, 29)
     private fun series(first: LocalDate): JSONObject {

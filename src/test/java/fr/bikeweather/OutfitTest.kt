@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.time.ZoneOffset
 
-class OutfitTest {
+class OutfitTest : ResourceFixture() {
     private val start = Hour(0, 8.0, 4.25, 80, 17, 120, 27, 10, 0.0, 0)
     private fun outfit(h: Hour = start, ride: Ride = Ride()) = recommend(h, ride)!!
 

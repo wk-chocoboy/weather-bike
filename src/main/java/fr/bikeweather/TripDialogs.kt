@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -39,22 +40,22 @@ internal fun KeyDialog(model: TripModel, close: () -> Unit) {
     }
     AlertDialog(onDismissRequest = { if (!saving) close() },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text("Clé openrouteservice") },
+        title = { Text(stringResource(R.string.trip_key_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Caption("Utilise ta clé personnelle Standard pour les adresses et les itinéraires. Elle reste chiffrée sur ce téléphone et sert uniquement à contacter HeiGIT.")
-                TextButton({ uri.openUri("https://openrouteservice.org/sign-up/") }) { Text("Obtenir une clé ↗") }
+                Caption(stringResource(R.string.trip_key_help))
+                TextButton({ uri.openUri("https://openrouteservice.org/sign-up/") }) { Text(stringResource(R.string.trip_key_site)) }
                 OutlinedTextField(value, { value = it.trim() }, Modifier.fillMaxWidth(), enabled = !saving,
-                    label = { Text(if (model.configured) "Nouvelle clé" else "Clé API") }, singleLine = true,
+                    label = { Text(if (model.configured) stringResource(R.string.trip_key_new) else stringResource(R.string.trip_key_label)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                if (value.isNotEmpty() && !valid) Caption("Colle uniquement la clé, sans espaces.")
-                if (error) Text("Impossible de modifier la clé sur ce téléphone.", color = MaterialTheme.colorScheme.error)
-                if (model.configured) TextButton({ save("") }, enabled = !saving) { Text("Retirer la clé et effacer le trajet") }
+                if (value.isNotEmpty() && !valid) Caption(stringResource(R.string.trip_key_format))
+                if (error) Text(stringResource(R.string.error_key), color = MaterialTheme.colorScheme.error)
+                if (model.configured) TextButton({ save("") }, enabled = !saving) { Text(stringResource(R.string.trip_key_remove)) }
             }
         },
-        confirmButton = { Button({ save(value) }, enabled = valid && !saving) { Text("Enregistrer") } },
-        dismissButton = { TextButton(close, enabled = !saving) { Text("Annuler") } })
+        confirmButton = { Button({ save(value) }, enabled = valid && !saving) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(close, enabled = !saving) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable
@@ -76,7 +77,7 @@ internal fun AddressDialog(model: TripModel, start: Boolean, current: Place, clo
         scope.launch {
             try {
                 results = model.search(query)
-                if (results.isEmpty()) feedback = "Aucun résultat. Essaie avec la rue et la commune."
+                if (results.isEmpty()) feedback = labelText(R.string.error_no_address)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -84,15 +85,15 @@ internal fun AddressDialog(model: TripModel, start: Boolean, current: Place, clo
             } finally { busy = false }
         }
     }
-    AlertDialog(onDismissRequest = close, title = { Text(if (start) "Départ" else "Arrivée") },
+    AlertDialog(onDismissRequest = close, title = { Text(if (start) stringResource(R.string.common_departure) else stringResource(R.string.common_arrival)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
-                    Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Adresse ou lieu") },
+                    Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text(stringResource(R.string.trip_address)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { search() }))
                 Button(::search, Modifier.fillMaxWidth(), enabled = !busy && query.trim().length >= 2) {
-                    Text(if (busy) "Recherche…" else "Rechercher")
+                    Text(if (busy) stringResource(R.string.action_searching) else stringResource(R.string.action_search))
                 }
                 if (feedback.isNotBlank()) Text(feedback)
                 for (p in results) {
@@ -100,10 +101,10 @@ internal fun AddressDialog(model: TripModel, start: Boolean, current: Place, clo
                     Text(p.name, Modifier.fillMaxWidth().clickable { choose(p) }.padding(vertical = 10.dp))
                 }
                 if (results.isEmpty() && !busy) {
-                    Caption("Dernier lieu d’Aujourd’hui · approximatif")
+                    Caption(stringResource(R.string.trip_last_place))
                     OutlinedButton({ choose(current) }, Modifier.fillMaxWidth()) { Text(current.name) }
-                    Caption("Pour un trajet précis, indique une adresse. HeiGIT reçoit ta recherche et les lieux choisis. Open-Meteo reçoit trois points arrondis.")
+                    Caption(stringResource(R.string.trip_privacy))
                 }
             }
-        }, confirmButton = { TextButton(close) { Text("Fermer") } })
+        }, confirmButton = { TextButton(close) { Text(stringResource(R.string.action_close)) } })
 }

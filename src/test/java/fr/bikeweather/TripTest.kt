@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 
-class TripTest {
+class TripTest : ResourceFixture() {
     private val zone = ZoneId.of("Europe/Paris")
     private val base = Instant.parse("2026-12-21T07:00:00Z").epochSecond
     private val line = listOf(Place("A", 0.0, 0.0), Place("B", 0.0, 0.1))

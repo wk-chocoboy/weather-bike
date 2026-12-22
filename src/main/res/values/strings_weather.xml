@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_air_action">Détail de l’air</string>
+    <string name="weather_air_bad">Très mauvaise</string>
+    <string name="weather_air_bad_tip">Évite les efforts intenses en extérieur. Envisage de reporter ta sortie.</string>
+    <string name="weather_air_badge">AQI %1$s · %2$s</string>
+    <string name="weather_air_bar">%1$s · AQI %2$s</string>
+    <string name="weather_air_card">Air · AQI %1$s</string>
+    <string name="weather_air_details">Voir la qualité de l’air</string>
+    <string name="weather_air_extreme">Extrêmement mauvaise</string>
+    <string name="weather_air_extreme_tip">Reporte ta sortie si possible et consulte les recommandations locales.</string>
+    <string name="weather_air_fair">Correcte</string>
+    <string name="weather_air_fair_tip">Pour limiter ton exposition, privilégie les rues peu fréquentées.</string>
+    <string name="weather_air_good">Bonne</string>
+    <string name="weather_air_good_tip">Conditions favorables. Profite des pistes cyclables éloignées du trafic.</string>
+    <string name="weather_air_missing">AQI —</string>
+    <string name="weather_air_missing_value">indisponible</string>
+    <string name="weather_air_moderate">Moyenne</string>
+    <string name="weather_air_moderate_tip">Si tu es sensible à la pollution, privilégie un parcours calme et un effort modéré.</string>
+    <string name="weather_air_period">Évolution sur %1$s h</string>
+    <string name="weather_air_poor">Mauvaise</string>
+    <string name="weather_air_poor_tip">Réduis les efforts intenses et cherche un horaire où l’air est meilleur.</string>
+    <string name="weather_air_refresh">Actualisation de l’air…</string>
+    <string name="weather_air_select">Touche une barre pour choisir ton départ.</string>
+    <string name="weather_air_source">Prévision régionale · CAMS ENSEMBLE et CAMS Global via Open-Meteo. La pollution peut varier d’une rue à l’autre.</string>
+    <string name="weather_air_title">Qualité de l’air</string>
+    <string name="weather_air_unavailable">Indice indisponible à cette heure</string>
+    <string name="weather_amount">%1$s mm</string>
+    <string name="weather_amount_missing">Cumul inconnu</string>
+    <string name="weather_breaks">Éclaircies</string>
+    <string name="weather_clear">Ciel dégagé</string>
+    <string name="weather_concentration">En µg/m³</string>
+    <string name="weather_cycling">À vélo</string>
+    <string name="weather_dominant">" · %1$s"</string>
+    <string name="weather_drizzle">Bruine</string>
+    <string name="weather_european_index">AQI européen</string>
+    <string name="weather_fog">Brouillard</string>
+    <string name="weather_freezing">Pluie verglaçante</string>
+    <string name="weather_gust">Rafales</string>
+    <string name="weather_hour">Heure</string>
+    <string name="weather_hour_missing">Pas de prévision pour cette heure.</string>
+    <string name="weather_loading">Météo du parcours…</string>
+    <string name="weather_no2">Dioxyde d’azote</string>
+    <string name="weather_no2_symbol">NO₂</string>
+    <string name="weather_origin">Origine</string>
+    <string name="weather_overcast">Couvert</string>
+    <string name="weather_ozone">Ozone</string>
+    <string name="weather_ozone_symbol">O₃</string>
+    <string name="weather_partial">Météo partielle</string>
+    <string name="weather_pm10">Particules en suspension</string>
+    <string name="weather_pm10_symbol">PM₁₀</string>
+    <string name="weather_pm25">Particules fines</string>
+    <string name="weather_pm25_symbol">PM₂,₅</string>
+    <string name="weather_pollutants">Polluants</string>
+    <string name="weather_radar_action">Voir le radar</string>
+    <string name="weather_rain">Pluie</string>
+    <string name="weather_rain_badge">Pluie %1$s</string>
+    <string name="weather_rain_card">Pluie · %1$s</string>
+    <string name="weather_rain_details">Voir la pluie prévue</string>
+    <string name="weather_rain_period">%1$s – %2$s · %3$s</string>
+    <string name="weather_snow">Neige</string>
+    <string name="weather_so2">Dioxyde de soufre</string>
+    <string name="weather_so2_symbol">SO₂</string>
+    <string name="weather_storm">Orage</string>
+    <string name="weather_wind">Vent</string>
+    <string name="weather_wind_action">Détail du vent</string>
+    <string name="weather_wind_badge">%1$s · raf. %2$s km/h</string>
+    <string name="weather_wind_card">Vent · %1$s km/h</string>
+    <string name="weather_wind_details">Voir le vent et les rafales</string>
+    <string name="weather_wind_hint">Vitesses en km/h · Direction d’origine du vent</string>
+    <string name="weather_wind_origin">%1$s · Rafales %2$s km/h</string>
+    <string name="weather_wind_select">Touche une heure pour modifier ton départ.</string>
+    <string name="weather_wind_title">Vent et rafales</string>
+    <string-array name="weather_compass">
+        <item>N</item>
+        <item>NNE</item>
+        <item>NE</item>
+        <item>ENE</item>
+        <item>E</item>
+        <item>ESE</item>
+        <item>SE</item>
+        <item>SSE</item>
+        <item>S</item>
+        <item>SSO</item>
+        <item>SO</item>
+        <item>OSO</item>
+        <item>O</item>
+        <item>ONO</item>
+        <item>NO</item>
+        <item>NNO</item>
+    </string-array>
+</resources>

@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -130,21 +131,21 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
                 history = frames
                 val stamp = now()
                 radarIssue = when {
-                    stamp - latest.time >= PROJECTION_MINUTES * 60 -> "Image trop ancienne"
-                    motionPair(frames, stamp) == null -> "Images espacées de 10 min manquantes"
+                    stamp - latest.time >= PROJECTION_MINUTES * 60 -> labelText(R.string.error_radar_outdated)
+                    motionPair(frames, stamp) == null -> labelText(R.string.error_radar_gap)
                     else -> try {
                         projection = model.radarData.motion.estimate(place, frames)
-                        if (projection == null) "Pas de mouvement fiable" else ""
+                        if (projection == null) labelText(R.string.error_radar_motion) else ""
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) {
                         retrySoon = true
-                        "Tuiles radar indisponibles"
+                        labelText(R.string.error_radar_tiles)
                     }
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 retrySoon = true
-                radarIssue = "Actualisation radar impossible"
+                radarIssue = labelText(R.string.error_radar_refresh)
             }
             clock = now()
             checking = false
@@ -220,21 +221,21 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
                     label = { Text(option.label) })
             }
             if (failed || forecastError.isNotEmpty()) {
-                TextButton({ retry++ }, contentPadding = PaddingValues(2.dp)) { Text("Réessayer") }
+                TextButton({ retry++ }, contentPadding = PaddingValues(2.dp)) { Text(stringResource(R.string.action_retry)) }
             }
         }
         if (short) {
             val age = history.lastOrNull()?.let { (clock - it.time).coerceAtLeast(0L) / 60 }
             val issue = when {
-                checking -> "Actualisation du radar…"
-                age != null && age >= PROJECTION_MINUTES -> "Image trop ancienne"
+                checking -> stringResource(R.string.radar_refreshing)
+                age != null && age >= PROJECTION_MINUTES -> stringResource(R.string.error_radar_outdated)
                 else -> radarIssue
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Caption(listOfNotNull(age?.let { "Radar · il y a $it min" },
+                Caption(listOfNotNull(age?.let { stringResource(R.string.radar_age, it) },
                     issue.takeIf { it.isNotEmpty() }).joinToString(" · "), Modifier.weight(1f))
                 if (!checking && issue.isNotEmpty() && !failed && forecastError.isEmpty()) {
-                    TextButton({ retry++ }, contentPadding = PaddingValues(3.dp)) { Text("Réessayer") }
+                    TextButton({ retry++ }, contentPadding = PaddingValues(3.dp)) { Text(stringResource(R.string.action_retry)) }
                 }
             }
         }
@@ -243,7 +244,7 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
             else LinearProgressIndicator(Modifier.fillMaxWidth())
             if (index != RadarWindow.NOW) TextButton({
                 index = RadarWindow.NOW
-            }) { Text("Maintenant") }
+            }) { Text(stringResource(R.string.common_now)) }
             return@Column
         }
         val interval = remember(tick, weather, short) {
@@ -252,13 +253,13 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
         val duration = interval?.let { ((it.end - it.start) / 60).toInt() }
         val period = time(tick.time, zone)
         val kind = when (tick) {
-            is RadarStep.Observed -> "Observé"
-            is RadarStep.Projected -> "Extrapolé +${tick.minutes} min"
-            is RadarStep.Model -> if (short) "Modèle · pas de 15 min" else "Modèle horaire"
+            is RadarStep.Observed -> stringResource(R.string.radar_observed)
+            is RadarStep.Projected -> stringResource(R.string.radar_projection, tick.minutes)
+            is RadarStep.Model -> if (short) stringResource(R.string.radar_quarter_hour) else stringResource(R.string.radar_hourly)
         }
         when {
-            failed -> Caption("Carte incomplète. Une zone vide ne garantit pas l’absence de pluie.")
-            forecastError.isNotEmpty() -> Caption("Prévisions indisponibles")
+            failed -> Caption(stringResource(R.string.error_map_partial))
+            forecastError.isNotEmpty() -> Caption(stringResource(R.string.error_forecast))
         }
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large)) {
             key(retry) {
@@ -269,9 +270,9 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
             }
             if (interval != null) {
                 val warning = when {
-                    zoomError -> "Extension indisponible · couverture partielle"
-                    displayed?.area?.stepKm != stepKm -> "Chargement de la zone…"
-                    outside -> "Hors zone · couverture partielle"
+                    zoomError -> stringResource(R.string.error_extension)
+                    displayed?.area?.stepKm != stepKm -> stringResource(R.string.radar_loading)
+                    outside -> stringResource(R.string.radar_coverage)
                     else -> null
                 }
                 if (warning != null) Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp),
@@ -281,30 +282,30 @@ fun Radar(place: Place, zone: ZoneId, active: Boolean, model: WeatherModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton({ uri.openUri("https://www.openstreetmap.org/copyright") }) { Text("© OpenStreetMap") }
-            if (interval == null) TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text("© RainViewer") }
-            else TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text("© Open-Meteo") }
+            TextButton({ uri.openUri("https://www.openstreetmap.org/copyright") }) { Text(stringResource(R.string.credit_osm)) }
+            if (interval == null) TextButton({ uri.openUri("https://www.rainviewer.com/") }) { Text(stringResource(R.string.credit_rainviewer)) }
+            else TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text(stringResource(R.string.credit_open_meteo)) }
         }
         RainLegend()
-        Caption("Gris · nuages     Cyan à bleu vif · neige radar")
+        Caption(stringResource(R.string.radar_snow_legend))
         if (interval == null) {
             val stamp = if (tick is RadarStep.Projected) tick.frame.time else tick.time
-            Caption("Image radar de ${time(stamp, zone)} · RainViewer")
+            Caption(stringResource(R.string.radar_observation, time(stamp, zone)))
         } else {
             val amount = interval.localMm?.let {
-                if (short) String.format(Locale.FRANCE, "≈ %.2f mm/h", it * 4)
-                else String.format(Locale.FRANCE, "%.2f mm", it)
-            } ?: "inconnu"
+                if (short) String.format(Locale.FRANCE, stringResource(R.string.radar_rate), it * 4)
+                else String.format(Locale.FRANCE, stringResource(R.string.radar_amount), it)
+            } ?: stringResource(R.string.radar_unknown)
             val source = when {
-                interval.hd == null -> "Régional · ${displayed?.area?.stepKm} km"
-                duration == 60 -> "AROME HD · Météo-France"
-                else -> "AROME-PI · Météo-France"
+                interval.hd == null -> stringResource(R.string.radar_regional, displayed?.area?.stepKm ?: stringResource(R.string.common_missing))
+                duration == 60 -> stringResource(R.string.radar_hd_source)
+                else -> stringResource(R.string.radar_pi_source)
             }
-            Caption("$amount · $source")
-            if (interval.amounts.any { it == null }) Caption("Brun · pluie inconnue")
+            Caption(stringResource(R.string.common_pair, amount, source))
+            if (interval.amounts.any { it == null }) Caption(stringResource(R.string.radar_rain_missing))
         }
         RadarControls(window, index, period, kind, tick.time, zone, playing, canPlay,
-            if (!short && interval != null) "${time(interval.start, zone)} – ${time(interval.end, zone)}"
+            if (!short && interval != null) stringResource(R.string.common_interval, time(interval.start, zone), time(interval.end, zone))
             else null,
             onSeek = { playing = false; index = it },
             onToggle = {
@@ -324,40 +325,40 @@ internal fun RadarControls(window: RadarWindow, index: Int, period: String, kind
                            accumulation: String?, onSeek: (Int) -> Unit, onToggle: () -> Unit) {
     val offset = index - RadarWindow.NOW
     val position = when (offset) {
-        -1 -> "−${window.stepLabel}"
-        0 -> "Maintenant"
-        else -> if (window == RadarWindow.DAY) "+$offset h" else "+${offset * window.minutes} min"
+        -1 -> stringResource(R.string.radar_earlier, window.stepLabel)
+        0 -> stringResource(R.string.common_now)
+        else -> if (window == RadarWindow.DAY) stringResource(R.string.radar_later_hours, offset) else stringResource(R.string.radar_later_minutes, offset * window.minutes)
     }
     Slider(index.toFloat(), { onSeek(it.roundToInt()) },
         modifier = Modifier.semantics {
-            contentDescription = "Heure de la carte"
-            stateDescription = "$position · $period · $kind"
+            contentDescription = labelText(R.string.radar_time_control)
+            stateDescription = labelText(R.string.radar_time_description, position, period, kind)
         },
         valueRange = 0f..window.lastIndex.toFloat(), steps = window.lastIndex - 1)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Caption("−${window.stepLabel}")
-        Caption("Pas · ${window.stepLabel}")
-        Caption("+${window.label}")
+        Caption(stringResource(R.string.radar_earlier, window.stepLabel))
+        Caption(stringResource(R.string.radar_step, window.stepLabel))
+        Caption(stringResource(R.string.radar_later, window.label))
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledIconButton(onClick = onToggle, enabled = canPlay) {
             Icon(painterResource(if (playing && canPlay) R.drawable.pause else R.drawable.play),
-                if (playing && canPlay) "Pause" else "Lire")
+                if (playing && canPlay) stringResource(R.string.action_pause) else stringResource(R.string.action_play))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(period, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Text(position, color = Purple, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
-            Caption(if (accumulation == null) kind else "Modèle · $accumulation")
+            Caption(if (accumulation == null) kind else stringResource(R.string.radar_model, accumulation))
         }
-        Text("${index + 1} / ${window.lastIndex + 1}", color = Purple, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.radar_counter, index + 1, window.lastIndex + 1), color = Purple, fontWeight = FontWeight.Bold)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically) {
         Caption(time(stamp, zone, "dd/MM z"))
-        TextButton({ onSeek(RadarWindow.NOW) }) { Text("Maintenant") }
+        TextButton({ onSeek(RadarWindow.NOW) }) { Text(stringResource(R.string.common_now)) }
     }
 }
 
@@ -366,9 +367,9 @@ internal fun RadarControls(window: RadarWindow, index: Int, period: String, kind
 private fun RainLegend() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
-        Caption("Pluie faible")
-        Caption("Modérée")
-        Caption("Forte")
+        Caption(stringResource(R.string.radar_weak))
+        Caption(stringResource(R.string.radar_moderate))
+        Caption(stringResource(R.string.radar_heavy))
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(MaterialTheme.shapes.small)) {
         rainColors.forEach { color ->
@@ -512,23 +513,23 @@ private fun RainMap(place: Place, tick: RadarStep, projection: Projection?, area
         if (shiftedBounds != null && visible?.let { !shiftedBounds.covers(it) } == true) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 62.dp),
                 color = Ink.copy(alpha = 0.9f), contentColor = Color.White) {
-                Text("Extrapolation locale · zone partielle", Modifier.padding(6.dp), fontSize = 12.sp)
+                Text(stringResource(R.string.radar_local), Modifier.padding(6.dp), fontSize = 12.sp)
             }
         }
         Surface(Modifier.align(Alignment.TopStart).padding(8.dp),
             color = Color(0xee11647d), contentColor = Color.White, shape = MaterialTheme.shapes.medium) {
             Column {
                 for (delta in listOf(1.0, -1.0)) {
-                    val label = if (delta > 0) "Zoom avant" else "Zoom arrière"
+                    val label = if (delta > 0) stringResource(R.string.action_zoom_in) else stringResource(R.string.action_zoom_out)
                     IconButton(onClick = { map?.easeCamera(CameraUpdateFactory.zoomBy(delta), 300) },
                         modifier = Modifier.semantics { contentDescription = label }) {
-                        Text(if (delta > 0) "+" else "−", fontSize = 26.sp)
+                        Text(if (delta > 0) stringResource(R.string.common_plus) else stringResource(R.string.common_minus), fontSize = 26.sp)
                     }
                 }
             }
         }
         Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp), shape = MaterialTheme.shapes.medium) {
-            TextButton({ map?.easeCamera(center, 450) }) { Text("Recentrer") }
+            TextButton({ map?.easeCamera(center, 450) }) { Text(stringResource(R.string.action_recenter)) }
         }
     }
 }

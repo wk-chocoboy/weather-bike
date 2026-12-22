@@ -1,16 +1,21 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-internal enum class Pollutant(val symbol: String, val label: String, val field: String, val suffix: String) {
-    FINE("PM₂,₅", "Particules fines", "pm2_5", "pm2_5"),
-    DUST("PM₁₀", "Particules en suspension", "pm10", "pm10"),
-    NO2("NO₂", "Dioxyde d’azote", "nitrogen_dioxide", "no2"),
-    O3("O₃", "Ozone", "ozone", "o3"),
-    SO2("SO₂", "Dioxyde de soufre", "sulphur_dioxide", "so2");
+internal enum class Pollutant(@StringRes private val symbolRes: Int, @StringRes private val labelRes: Int, val field: String, val suffix: String) {
+    FINE(R.string.weather_pm25_symbol, R.string.weather_pm25, "pm2_5", "pm2_5"),
+    DUST(R.string.weather_pm10_symbol, R.string.weather_pm10, "pm10", "pm10"),
+    NO2(R.string.weather_no2_symbol, R.string.weather_no2, "nitrogen_dioxide", "no2"),
+    O3(R.string.weather_ozone_symbol, R.string.weather_ozone, "ozone", "o3"),
+    SO2(R.string.weather_so2_symbol, R.string.weather_so2, "sulphur_dioxide", "so2");
+
+    val symbol get() = labelText(symbolRes)
+    val label get() = labelText(labelRes)
+
 
     val indexField get() = "european_aqi_$suffix"
 }

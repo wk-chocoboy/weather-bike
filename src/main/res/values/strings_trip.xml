@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_address">Adresse ou lieu</string>
+    <string name="trip_air_missing">Indice indisponible</string>
+    <!-- Remplacer la référence par un texte pour personnaliser cet onglet uniquement. -->
+    <string name="trip_avatar_link">@string/avatar_link</string>
+    <string name="trip_choose_places">Choisis les deux lieux pour calculer l’itinéraire vélo.</string>
+    <string name="trip_clear">Effacer le trajet</string>
+    <string name="trip_computing">Calcul de l’itinéraire vélo…</string>
+    <string name="trip_conditions_action">"Météo et tenue   →"</string>
+    <string name="trip_conditions_title">Météo et tenue</string>
+    <string name="trip_departure_date">Départ le %1$s · %2$s</string>
+    <string name="trip_departure_time">Heure de départ</string>
+    <string name="trip_detail">Détail par étape</string>
+    <string name="trip_distance">Distance</string>
+    <string name="trip_duration">%1$d h %2$02d</string>
+    <string name="trip_duration_estimate">Durée estimée</string>
+    <string name="trip_edit">Modifier le trajet</string>
+    <string name="trip_estimate">Durée estimée à vitesse constante, hors pauses et dénivelé. Heures du départ · %1$s.</string>
+    <string name="trip_forecast_hint">Trois prévisions horaires aux heures de passage estimées · %1$s. Des averses restent possibles entre ces points.</string>
+    <string name="trip_gusts">Rafales %1$s km/h</string>
+    <string name="trip_help">Choisis tes deux adresses pour voir la durée, la météo en chemin et ta tenue.</string>
+    <string name="trip_incomplete">Données partielles</string>
+    <string name="trip_key_add">Ajouter ma clé openrouteservice</string>
+    <string name="trip_key_format">Colle uniquement la clé, sans espaces.</string>
+    <string name="trip_key_help">Utilise ta clé personnelle Standard pour les adresses et les itinéraires. Elle reste chiffrée sur ce téléphone et sert uniquement à contacter HeiGIT.</string>
+    <string name="trip_key_label">Clé API</string>
+    <string name="trip_key_manage">Gérer ma clé</string>
+    <string name="trip_key_new">Nouvelle clé</string>
+    <string name="trip_key_remove">Retirer la clé et effacer le trajet</string>
+    <string name="trip_key_required">Une clé personnelle est nécessaire pour calculer le trajet. Les autres onglets fonctionnent sans clé.</string>
+    <string name="trip_key_site">Obtenir une clé ↗</string>
+    <string name="trip_key_title">Clé openrouteservice</string>
+    <string name="trip_kilometres">%.1f km</string>
+    <string name="trip_last_place">Dernier lieu d’Aujourd’hui · approximatif</string>
+    <string name="trip_loading">Chargement…</string>
+    <string name="trip_low_risk">Risque faible</string>
+    <string name="trip_max">Maximum prévu au départ, à mi-parcours et à l’arrivée</string>
+    <string name="trip_on_route">Sur le trajet</string>
+    <string name="trip_partial">Prévisions partielles</string>
+    <string name="trip_prepare">Prépare ta sortie à vélo</string>
+    <string name="trip_privacy">Pour un trajet précis, indique une adresse. HeiGIT reçoit ta recherche et les lieux choisis. Open-Meteo reçoit trois points arrondis.</string>
+    <string name="trip_private_key">Clé intégrée · Usage privé</string>
+    <string name="trip_profile">%1$s km/h · %2$s · %3$s</string>
+    <string name="trip_reload">Recharger la météo</string>
+    <string name="trip_route">%1$s → %2$s</string>
+    <string name="trip_step_detail">"%1$s · %2$s  ·  %3$s"</string>
+    <string name="trip_summary">%1$s · %2$s · %3$s km/h · %4$s</string>
+    <string name="trip_swap">Inverser le trajet</string>
+    <string name="trip_swap_symbol">⇅</string>
+    <string name="trip_wind_gusts">%1$s km/h · Rafales %2$s km/h</string>
+</resources>

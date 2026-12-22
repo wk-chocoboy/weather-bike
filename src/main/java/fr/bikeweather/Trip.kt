@@ -50,7 +50,7 @@ internal class CycleRoute(val metres: Double, val line: List<Place>) {
                 val b = line[i+1]
                 val fraction = remaining / length
                 val delta = (b.lon - a.lon + 540) % 360 - 180
-                middle = Place("Mi-parcours", a.lat + (b.lat - a.lat) * fraction,
+                middle = Place(labelText(R.string.common_middle), a.lat + (b.lat - a.lat) * fraction,
                     (a.lon + delta * fraction + 540) % 360 - 180)
                 break
             }
@@ -132,7 +132,7 @@ internal fun parseTripWeather(raw: String, now: Long, count: Int): List<Forecast
     require(results.length() == 3)
     return List(3) { i ->
         runCatching { parseForecast(results.getJSONObject(i).toString(), now, count) }.getOrNull()
-    }.also { if (it.first() == null) throw IOException("Prévisions de départ absentes") }
+    }.also { if (it.first() == null) throw IOException(labelText(R.string.error_start_forecast)) }
 }
 
 internal data class Passage(val instant: Long, val hour: Hour?, val aqi: Int? = null)

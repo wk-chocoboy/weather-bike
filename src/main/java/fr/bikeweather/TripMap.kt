@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,14 +101,14 @@ internal fun TripMap(route: CycleRoute) = key(route) {
             shape = RoundedCornerShape(18.dp), shadowElevation = 2.dp) {
             Column {
                 for (delta in listOf(1.0, -1.0)) {
-                    val label = if (delta > 0) "Zoom avant" else "Zoom arrière"
+                    val label = if (delta > 0) stringResource(R.string.action_zoom_in) else stringResource(R.string.action_zoom_out)
                     IconButton({ map?.easeCamera(CameraUpdateFactory.zoomBy(delta), 300) },
                         Modifier.size(42.dp).semantics { contentDescription = label }) {
-                        Text(if (delta > 0) "+" else "−", fontSize = 23.sp)
+                        Text(if (delta > 0) stringResource(R.string.common_plus) else stringResource(R.string.common_minus), fontSize = 23.sp)
                     }
                 }
                 IconButton({ map?.easeCamera(fit, 350) }, Modifier.size(42.dp)) {
-                    Icon(painterResource(R.drawable.pin), "Recentrer", Modifier.size(19.dp), tint = Purple)
+                    Icon(painterResource(R.drawable.pin), stringResource(R.string.action_recenter), Modifier.size(19.dp), tint = Purple)
                 }
             }
         }

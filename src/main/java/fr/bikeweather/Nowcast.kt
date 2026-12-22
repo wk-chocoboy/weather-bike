@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.annotation.StringRes
 import kotlin.math.*
 
 internal const val RADAR_FEED = "https://api.rainviewer.com/public/weather-maps.json"
@@ -28,10 +29,11 @@ sealed class RadarStep(val time: Long) {
  * L’index 0 correspond au premier cran de chaque boucle. Les indices suivants sont des
  * décalages depuis maintenant, indépendants du nombre de mesures reçues.
  */
-internal enum class RadarWindow(val label: String, val minutes: Int, val lastIndex: Int) {
-    HALF_HOUR("30 min", 5, 7), HOUR("1 h", 10, 7), DAY("24 h", 60, 25);
+internal enum class RadarWindow(@StringRes private val labelRes: Int, val minutes: Int, val lastIndex: Int) {
+    HALF_HOUR(R.string.radar_half_hour, 5, 7), HOUR(R.string.radar_hour, 10, 7), DAY(R.string.radar_day, 60, 25);
 
-    val stepLabel get() = if (minutes == 60) "1 h" else "$minutes min"
+    val label get() = labelText(labelRes)
+    val stepLabel get() = if (minutes == 60) labelText(R.string.radar_hour) else labelText(R.string.common_minutes, minutes)
     fun timeAt(center: Long, index: Int) = center + (index - NOW) * minutes * 60L
     fun next(index: Int) = if (index >= lastIndex) 0 else index + 1
 

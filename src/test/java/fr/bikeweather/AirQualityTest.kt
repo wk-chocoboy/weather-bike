@@ -7,7 +7,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 
-class AirQualityTest {
+class AirQualityTest : ResourceFixture() {
     private val zone = ZoneId.of("Europe/Paris")
 
     @Test fun thresholdsIncludeUpperEndpointAndDoNotClampExtremeValues() {

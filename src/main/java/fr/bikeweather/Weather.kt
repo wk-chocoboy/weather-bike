@@ -81,7 +81,7 @@ fun parseForecast(raw: String, now: Long, limit: Int = 24): Forecast {
     val stamps = data.getJSONArray("time")
     val current = json.optJSONObject("current")?.takeIf { now - it.optLong("time") in 0..1800 }
     val start = (0 until stamps.length()).lastOrNull { now - stamps.getLong(it) in 0..3599 }
-        ?: throw IOException("Période expirée")
+        ?: throw IOException(labelText(R.string.error_expired))
     fun hourly(key: String, index: Int) = data.optJSONArray(key)?.opt(index).number()
     val hours = (start until minOf(start + limit, stamps.length())).map { i ->
         val time = stamps.getLong(i)

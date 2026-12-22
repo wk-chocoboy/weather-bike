@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,27 +32,27 @@ private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
 internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String) {
     val days = forecast.days
     val today = Instant.ofEpochSecond(forecast.hours.first().time).atZone(forecast.zone).toLocalDate()
-    Text("Tendance sur 7 jours", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.week_title), fontSize = 23.sp, fontWeight = FontWeight.Bold)
     if (days.isEmpty()) {
-        Text("Tendance indisponible. Actualise la météo pour réessayer.")
+        Text(stringResource(R.string.error_week))
         return
     }
-    if (days.size < 7) Caption("Prévisions partielles · ${days.size} / 7 jours")
+    if (days.size < 7) Caption(stringResource(R.string.week_partial, days.size))
     val min = days.mapNotNull { it.low }.minOrNull() ?: 0
     val max = days.mapNotNull { it.high }.maxOrNull() ?: 0
     var expanded by rememberSaveable(today) { mutableStateOf<Long?>(null) }
     if (airStatus.isNotEmpty()) Caption(airStatus)
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Caption("Journée")
-            Caption("Air · pic AQI")
+            Caption(stringResource(R.string.week_day))
+            Caption(stringResource(R.string.week_peak))
         }
         days.forEach { day ->
             val id = day.date.toEpochDay()
             val open = expanded == id
             val label = when (day.date) {
-                today -> "Aujourd’hui"
-                today.plusDays(1) -> "Demain"
+                today -> stringResource(R.string.tab_today)
+                today.plusDays(1) -> stringResource(R.string.week_tomorrow)
                 else -> day.date.format(weekday).replaceFirstChar { it.uppercase() }
             }
             val peak = air?.peak(day.date, forecast.zone)
@@ -59,9 +60,9 @@ internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String) {
             DayRow(day, label, min, max, peak, peakTime, open) { expanded = if (open) null else id }
         }
     }
-    Caption("Air · pic de l’indice européen par jour sur 4 jours au plus. Un tiret indique une prévision indisponible, un astérisque une journée incomplète.")
-    Caption("Mini et maxi en °C. Risque de précipitations et vitesse du vent au plus fort de la journée.")
-    Caption("Touche une journée pour voir le cumul et les rafales. Les prévisions lointaines sont plus incertaines.")
+    Caption(stringResource(R.string.week_air_help))
+    Caption(stringResource(R.string.week_values_help))
+    Caption(stringResource(R.string.week_details_help))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -77,7 +78,7 @@ private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, 
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
         .background(if (open) Lavender else Color.White)
-        .clickable(onClickLabel = if (open) "Masquer les détails" else "Afficher les détails", onClick = toggle)
+        .clickable(onClickLabel = if (open) stringResource(R.string.week_hide) else stringResource(R.string.week_show), onClick = toggle)
         .padding(horizontal = 4.dp, vertical = 11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Column(Modifier.weight(0.41f)) {
@@ -88,37 +89,37 @@ private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, 
             else Spacer(Modifier.size(23.dp))
             Column(Modifier.weight(0.59f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(day.low?.let { "$it°" } ?: "—", Modifier.width(29.dp), textAlign = TextAlign.End, color = Muted, fontSize = 14.sp)
+                    Text(day.low?.let { stringResource(R.string.common_degree, it) } ?: stringResource(R.string.common_missing), Modifier.width(29.dp), textAlign = TextAlign.End, color = Muted, fontSize = 14.sp)
                     TemperatureBand(day, min, max, Modifier.weight(1f).height(8.dp))
-                    Text(day.high?.let { "$it°" } ?: "—", Modifier.width(29.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(day.high?.let { stringResource(R.string.common_degree, it) } ?: stringResource(R.string.common_missing), Modifier.width(29.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
-                val risk = day.risk?.let { "$it %" } ?: "—"
-                val wind = day.wind?.let { "$it km/h" } ?: "—"
+                val risk = day.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing)
+                val wind = day.wind?.let { stringResource(R.string.common_speed, it) } ?: stringResource(R.string.common_missing)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Indicator(rainBadge, risk, compact = true, description = "Risque de précipitations")
-                    Indicator(windBadge, wind, compact = true, description = "Vent maximal")
+                    Indicator(rainBadge, risk, compact = true, description = stringResource(R.string.week_probability))
+                    Indicator(windBadge, wind, compact = true, description = stringResource(R.string.week_max_wind))
                 }
             }
-            Indicator(airBadge(index), if (peak == null) "—" else "$index" + (if (peak.partial) "*" else ""),
-                compact = true, description = "Pic AQI · ${style.label}")
-            Text(if (open) "−" else "+", color = Purple, fontSize = 18.sp,
+            Indicator(airBadge(index), if (peak == null) stringResource(R.string.common_missing) else "$index" + (if (peak.partial) stringResource(R.string.week_partial_marker) else ""),
+                compact = true, description = stringResource(R.string.week_air_level, style.label))
+            Text(if (open) stringResource(R.string.common_minus) else stringResource(R.string.common_plus), color = Purple, fontSize = 18.sp,
                 modifier = Modifier.clearAndSetSemantics {})
         }
         if (open) {
             Spacer(Modifier.height(9.dp))
-            val mm = day.mm?.let { String.format(Locale.FRANCE, "%.1f mm", it) } ?: "—"
-            val gust = day.gust?.let { "$it km/h" } ?: "—"
+            val mm = day.mm?.let { String.format(Locale.FRANCE, stringResource(R.string.week_amount), it) } ?: stringResource(R.string.common_missing)
+            val gust = day.gust?.let { stringResource(R.string.common_speed, it) } ?: stringResource(R.string.common_missing)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Indicator(airBadge(index), if (index == null) "Qualité de l’air indisponible"
-                    else "Air · ${style.label} · pic de $index à $peakTime")
+                Indicator(airBadge(index), if (index == null) stringResource(R.string.error_air_unavailable)
+                    else stringResource(R.string.week_air_detail, style.label, index, peakTime ?: stringResource(R.string.common_missing)))
                 if (day.code != null) {
                     Indicator(IndicatorStyle(symbol, Color.White, Purple, Color.Unspecified), description)
                 } else {
                     Caption(description)
                 }
-                Indicator(rainBadge, "Cumul $mm", compact = true)
-                Indicator(windBadge, "Rafales max. $gust", compact = true)
+                Indicator(rainBadge, stringResource(R.string.week_total, mm), compact = true)
+                Indicator(windBadge, stringResource(R.string.week_gust, gust), compact = true)
             }
         }
     }

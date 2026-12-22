@@ -36,7 +36,7 @@ internal class StoryOverlay(
     private val shade = LinearGradient(0f,0f,0f,640f,
         intArrayOf(0xf2141435.toInt(),0x95141435.toInt(),0x00141435,0x15141435,0xed161735.toInt(),0xff14132e.toInt()),
         floatArrayOf(0f,.19f,.41f,.59f,.69f,.86f),Shader.TileMode.CLAMP)
-    private val stageNames = listOf("Départ","Mi-parcours","Arrivée")
+    private val stageNames = listOf(labelText(R.string.common_departure),labelText(R.string.common_middle),labelText(R.string.common_arrival))
     private val accent = 0xffffcc72.toInt()
     private val destination = Rect(0,0,360,640)
     private fun text(s: String, y: Int, size: Float, bold: Boolean = false, x: Int = 180,
@@ -147,10 +147,10 @@ internal class StoryOverlay(
         c.drawPath(bike,p)
         c.restore()
         p.style = Paint.Style.FILL
-        data.frames.forEachIndexed { i, frame ->
+        data.frames.forEachIndexed { i, _ ->
             val x = 58+122*i
             text(stageNames[i],498,12f,true,x,104,if (i==stage) accent else Color.WHITE)
-            text(frame.localTime+" · "+frame.temperature,516,12f,false,x,105)
+            text(times[i],516,12f,false,x,105)
         }
     }
     private fun drawKit(y: Int) {
@@ -166,6 +166,19 @@ internal class StoryOverlay(
             icon.draw(c)
         }
     }
+
+    private val commonUnavailable = labelText(R.string.common_unavailable)
+    private val storyReply = labelText(R.string.story_reply)
+    private val creditStory = labelText(R.string.credit_story)
+    private val creditOsmContributors = labelText(R.string.credit_osm_contributors)
+    private val creditWeather = labelText(R.string.credit_weather)
+    private val appName = labelText(R.string.app_name)
+    private val gloves = data.gear.getOrNull(2)?.label
+    private val temperatures = data.frames.mapIndexed { i, frame ->
+        labelText(R.string.common_pair, stageNames[i], frame.temperature)
+    }
+    private val times = data.frames.map { labelText(R.string.common_pair, it.localTime, it.temperature) }
+    private val messageTitle = data.message.title
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val t = presentationTimeUs / 1000000f
@@ -196,30 +209,30 @@ internal class StoryOverlay(
         rider.draw(c)
         c.restore()
         text(data.headline,56,12f,true,color=accent)
-        text(data.message.title,85,26f,true,width=246)
+        text(messageTitle,85,26f,true,width=246)
         text(data.departure,105,13f,color=0xffe6e5fa.toInt())
         p.color = 0xcc121333.toInt()
         c.drawRoundRect(80f,118f,280f,169f,20f,20f,p)
-        text(stageNames[stage]+" · "+frame.temperature,139,14f,true,width=182)
-        text(if (frame.scene == null) "Indisponible" else frame.weather,157,12f,width=182)
+        text(temperatures[stage],139,14f,true,width=182)
+        text(if (frame.scene == null) commonUnavailable else frame.weather,157,12f,width=182)
         if (kit.isNotEmpty()) drawKit(if (data.trip) 192 else 453)
         if (data.trip) {
             text(data.outfit,434,14f,true)
             timeline(fraction,stage)
         } else {
             text(data.outfit,493,16f,true)
-            data.gear.getOrNull(2)?.let { text(it.label,513,14f,true) }
+            gloves?.let { text(it,513,14f,true) }
         }
-        if (data.message == StoryMessage.INVITE) text("Partant ? Réponds-moi en privé.",536,13f,true,color=accent)
+        if (data.message == StoryMessage.INVITE) text(storyReply,536,13f,true,color=accent)
         if (data.stamp.isNotEmpty()) text(data.stamp,554,11f,color=accent)
         val muted = 0xffaaaac5.toInt()
         p.textAlign = Paint.Align.LEFT
         if (data.trip) {
-            text("Open-Meteo · CC BY 4.0 · openrouteservice.org",576,9f,x=15,width=205,color=muted)
-            text("© OpenStreetMap contributors",589,9f,x=15,width=205,color=muted)
-        } else text("Météo adaptée d’Open-Meteo · CC BY 4.0",588,10f,x=15,width=205,color=muted)
+            text(creditStory,576,9f,x=15,width=205,color=muted)
+            text(creditOsmContributors,589,9f,x=15,width=205,color=muted)
+        } else text(creditWeather,588,10f,x=15,width=205,color=muted)
         p.textAlign = Paint.Align.RIGHT
-        text("Bike Weather",590,17f,true,x=346,width=116)
+        text(appName,590,17f,true,x=346,width=116)
         p.textAlign = Paint.Align.CENTER
         return image
     }
