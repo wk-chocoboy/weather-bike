@@ -90,7 +90,8 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     var page by mutableStateOf(TripPage.EDIT)
     var departure by mutableLongStateOf(0L)
     var selected by mutableIntStateOf(0)
-    private var updated = 0L
+    var updated = 0L
+        private set
     private var job: Job? = null
 
     suspend fun saveKey(value: String) {

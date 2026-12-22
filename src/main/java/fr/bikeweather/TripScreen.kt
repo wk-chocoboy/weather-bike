@@ -60,6 +60,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 Text("←", fontSize = 23.sp)
             }
             Text(page.label, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            AvatarButton(plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
             IconButton(settings) {
                 Icon(painterResource(R.drawable.sliders), "Réglages du trajet", Modifier.size(22.dp))
             }
@@ -70,7 +71,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 if (page == TripPage.EDIT) {
                     TripPlaces(model) { if (model.configured) start = it else keyOpen = true }
                     if (!model.configured) {
-                        Image(painterResource(R.drawable.ride_dry), null, Modifier.fillMaxWidth().height(162.dp))
+                        AvatarRide(demoScene,Modifier.fillMaxWidth().height(162.dp))
                         Text("Prépare ta sortie à vélo", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Text("Choisis tes deux adresses pour voir la durée, la météo en chemin et ta tenue.")
                         TripButton("Ajouter ma clé openrouteservice") { keyOpen = true }
@@ -133,6 +134,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                         TripHero(plan, 0, zone, true)
                         ProfileRow(profile, settings)
                         TripSummary(plan, zone, model.loadingAir)
+                        if (plan.advice != null) StoryButton(plan, zone, model.updated, requireNotNull(path).metres)
                         if (plan.advice != null) Outfit(plan.advice, trip = true)
                         else Text("Température de départ indisponible. Impossible de conseiller une tenue.")
                         Caption("Air · CAMS via Open-Meteo · AQI européen")
@@ -227,12 +229,7 @@ private fun TripHero(plan: TripPlan, index: Int, zone: ZoneId, outfit: Boolean) 
             }
         }
         if (hour != null) {
-            val image = when (hour.icon()) {
-                R.drawable.sun -> R.drawable.ride_dry
-                R.drawable.wet -> R.drawable.ride_wet
-                else -> R.drawable.ride_cloud
-            }
-            AnimatedRide(hour, plan.advice, image, Modifier.weight(1.12f).aspectRatio(1.21f))
+            AnimatedRide(hour, plan.advice, Modifier.weight(1.12f).aspectRatio(1.21f))
         }
     }
 }

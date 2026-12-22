@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Purple, surface = Color.White,
                 background = Color.White, onSurface = Ink, onBackground = Ink)) {
-                Surface(Modifier.fillMaxSize()) { App(weather) }
+                Surface(Modifier.fillMaxSize()) { AvatarProvider { App(weather) } }
             }
         }
     }
@@ -302,12 +302,6 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
         scope.launch { pager.scrollToPage(index) }
     }
     val advice = remember(f, h, ride, currentTime) { f.outfit(h, ride, currentTime) }
-    val image = when (h.icon()) {
-        R.drawable.wet -> R.drawable.ride_wet
-        R.drawable.cloud -> R.drawable.ride_cloud
-        R.drawable.moon -> R.drawable.ride_cloud
-        else -> R.drawable.ride_dry
-    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -321,7 +315,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
                 scope.launch { rainDetails.bringIntoView() }
             }, openAir = { airOpen = true })
         }
-        AnimatedRide(h, advice, image, Modifier.weight(1.08f).aspectRatio(1.21f))
+        AnimatedRide(h, advice, Modifier.weight(1.08f).aspectRatio(1.21f))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -332,7 +326,10 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
     }
     HorizontalDivider()
     Column {
-        Text("Ma tenue à vélo", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text("Ma tenue à vélo",Modifier.weight(1f),fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            AvatarButton(advice?.let { h.scene(it.wear) })
+        }
         Caption("${ride.speed} km/h · ${ride.effort.title} · ${ride.minutes} min")
     }
     if (advice == null) Text("Température manquante, tenue indisponible.")
@@ -491,7 +488,7 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
     Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (canClose) TextButton(close) { Text("‹ Retour") }
-        Image(painterResource(R.drawable.ride_dry), null, Modifier.fillMaxWidth().height(150.dp))
+        AvatarRide(demoScene,Modifier.fillMaxWidth().height(150.dp))
         Text("D’où pars-tu ?", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
             Modifier.fillMaxWidth(), enabled = !busy, singleLine = true, label = { Text("Ville") },

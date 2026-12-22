@@ -11,8 +11,9 @@ android {
         applicationId 'fr.bikeweather'
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName '0.1.13'
+        versionCode 24
+        if (project.hasProperty("arm64Only")) ndk { abiFilters "arm64-v8a" }
+        versionName '0.1.19'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true }
@@ -24,6 +25,8 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.media3:media3-transformer:1.5.1'
+    implementation 'androidx.media3:media3-effect:1.5.1'
     implementation 'com.airbnb.android:lottie:6.6.7'
     implementation platform('androidx.compose:compose-bom:2025.04.01')
     implementation 'androidx.compose.material3:material3'
