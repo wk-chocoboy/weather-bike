@@ -156,7 +156,7 @@ internal fun App(model: WeatherModel) {
             else key(tab, place) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (tab == Tab.WEEK) 12.dp else 8.dp)) {
                     if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
@@ -302,36 +302,22 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
         scope.launch { pager.scrollToPage(index) }
     }
     val advice = remember(f, h, ride, currentTime) { f.outfit(h, ride, currentTime) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(h.icon()), null, Modifier.size(22.dp))
-                Text(h.description, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 44.sp, lineHeight = 49.sp, fontWeight = FontWeight.Bold)
-            Text("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "—"),
-                fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
-            Indicators(h, currentAir, openWind = { windOpen = true }, openRain = {
-                scope.launch { rainDetails.bringIntoView() }
-            }, openAir = { airOpen = true })
+    RideWeather(h, advice, currentAir?.index, openWind = { windOpen = true }, openRain = {
+        scope.launch { rainDetails.bringIntoView() }
+    }, openAir = { airOpen = true })
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Départ", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Caption("${ride.speed} km/h · ${ride.effort.title} · ${ride.minutes} min")
+            if (h.time != f.hours.first().time && time(h.time, zone, "dd/MM") != time(f.hours.first().time, zone, "dd/MM"))
+                Caption(time(h.time, zone, "dd/MM · HH:mm z"))
         }
-        AnimatedRide(h, advice, Modifier.weight(1.08f).aspectRatio(1.21f))
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Départ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(if (h == f.hours.first()) "Maintenant" else time(h.time, zone, "dd/MM · HH:mm z"), color = Purple)
     }
     key(f.hours.first().time) {
         DeparturePicker(f.hours, zone, pager, choose)
     }
     HorizontalDivider()
-    Column {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text("Ma tenue à vélo",Modifier.weight(1f),fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            AvatarButton(advice?.let { h.scene(it.wear) })
-        }
-        Caption("${ride.speed} km/h · ${ride.effort.title} · ${ride.minutes} min")
-    }
     if (advice == null) Text("Température manquante, tenue indisponible.")
     else Outfit(advice)
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -346,12 +332,37 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long,
     TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text("Météo adaptée d’Open-Meteo · CC BY 4.0") }
 }
 
+@Composable
+internal fun RideWeather(h: Hour, advice: Advice?, aqi: Int?, openWind: (() -> Unit)? = null,
+                         openRain: (() -> Unit)? = null, openAir: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(h.icon()), null, Modifier.size(22.dp))
+                Text(h.description, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Text(h.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold)
+            Text("Ressenti météo " + (h.feels?.let { "${it.roundToInt()} °C" } ?: "—"),
+                fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
+            Indicators(h, aqi, openWind, openRain, openAir)
+        }
+        AvatarButton(advice?.let { h.scene(it.wear) }, Modifier.weight(1.08f)) {
+            AnimatedRide(h, advice, Modifier.fillMaxWidth().aspectRatio(1.21f))
+        }
+    }
+}
+
+@Composable
+internal fun SectionLabel(label: String) {
+    Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp)
+}
+
 /**
  * Présente les groupes de [Advice] sans recalculer les seuils. Les illustrations résument
- * la couche extérieure, les jambes et les mains. Les autres pièces restent listées en texte.
+ * la couche extérieure, les jambes et les mains. Les pièces à emporter et les options restent listées séparément.
  */
 @Composable
-internal fun Outfit(advice: Advice, trip: Boolean = false) {
+internal fun Outfit(advice: Advice) {
     val worn = advice.wear
     val highlights = listOfNotNull(
         worn.lastOrNull { it in listOf(Gear.RAIN, Gear.SHELL, Gear.WINTER, Gear.LONG, Gear.LIGHT) },
@@ -359,11 +370,11 @@ internal fun Outfit(advice: Advice, trip: Boolean = false) {
         worn.firstOrNull { it in listOf(Gear.WARM_GLOVES, Gear.GLOVES, Gear.THIN_GLOVES, Gear.RAIN_GLOVES) }
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(advice.comfort, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Purple)
+        Text(advice.comfort, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Purple)
         Caption(advice.air)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("À porter", fontWeight = FontWeight.Bold)
+        SectionLabel("À porter")
         Row(Modifier.fillMaxWidth()) {
             highlights.forEach { piece ->
                 val drawable = when (piece) {
@@ -375,21 +386,14 @@ internal fun Outfit(advice: Advice, trip: Boolean = false) {
                     else -> R.drawable.gloves
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(drawable), null, Modifier.height(54.dp))
+                    Image(painterResource(drawable), null, Modifier.height(46.dp))
                     Text(piece.label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
-        val (layers, extras) = (worn - highlights.toSet()).partition {
-            it in listOf(Gear.THERMAL, Gear.BASE, Gear.WINTER, Gear.LONG, Gear.LIGHT)
-        }
-        if (layers.isNotEmpty()) {
-            val prefix = if (Gear.SHELL in worn || Gear.RAIN in worn) "Sous la veste" else "Sous le maillot"
-            Text("$prefix · " + layers.joinToString(" + ") { it.label }, fontSize = 14.sp)
-        }
-        if (extras.isNotEmpty()) Text(extras.joinToString(" · ") { it.label }, fontSize = 14.sp)
     }
+    Text(advice.reason, fontSize = 14.sp, lineHeight = 20.sp)
     if (advice.pack.isNotEmpty() || advice.optional.isNotEmpty()) {
         Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -399,7 +403,7 @@ internal fun Outfit(advice: Advice, trip: Boolean = false) {
                 if (advice.optional.isNotEmpty()) HorizontalDivider(color = Color(0xffdedbe9))
             }
             if (advice.optional.isNotEmpty()) {
-                var expanded by rememberSaveable(trip) { mutableStateOf(trip) }
+                var expanded by rememberSaveable { mutableStateOf(false) }
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
                     .clickable(onClickLabel = if (expanded) "Replier" else "Afficher") { expanded = !expanded },
                     verticalAlignment = Alignment.CenterVertically) {
@@ -411,7 +415,6 @@ internal fun Outfit(advice: Advice, trip: Boolean = false) {
             }
         }
     }
-    Text(advice.reason, fontSize = 14.sp, lineHeight = 20.sp)
 }
 
 @Composable

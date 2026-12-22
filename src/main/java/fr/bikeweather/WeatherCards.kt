@@ -30,21 +30,21 @@ private fun Hour.origin() = direction?.let { compass[(it / 22.5).roundToInt().mo
 
 /** L’action occupe toute la carte. La zone de texte reste séparée du paysage. */
 @Composable
-internal fun WeatherCard(title: String, action: String, image: Int, background: Color, ink: Color,
+internal fun WeatherCard(title: String, action: String, image: Int,
                          open: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(background)
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
         .clickable(onClickLabel = action, role = Role.Button, onClick = open)) {
         Image(painterResource(image), null,
             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.36f).aspectRatio(210f / 146f))
         Column(Modifier.fillMaxWidth(.64f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+            SectionLabel(title)
             content()
-            Text(action, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(action, color = Purple, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(32.dp)
             .background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Text("›", color = ink, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+            Text("›", color = Purple, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -52,18 +52,16 @@ internal fun WeatherCard(title: String, action: String, image: Int, background: 
 @Composable
 internal fun RainCard(h: Hour, zone: ZoneId, open: () -> Unit) {
     WeatherCard("Pluie · ${h.risk?.let { "$it %" } ?: "—"}", "Voir le radar", R.drawable.rain_landscape,
-        Lavender, Purple, open) {
-        Caption("${time(h.time, zone)} – ${time(h.time + 3600, zone)}")
-        Caption(h.mm?.let { "${it.toString().replace('.', ',')} mm" } ?: "Cumul inconnu")
+        open) {
+        val amount = h.mm?.let { "${it.toString().replace('.', ',')} mm" } ?: "Cumul inconnu"
+        Caption("${time(h.time, zone)} – ${time(h.time + 3600, zone)} · $amount")
     }
 }
 
 @Composable
 internal fun WindCard(h: Hour, open: () -> Unit) {
-    WeatherCard("Vent · ${h.origin()}", "Voir le vent sur 24 h", R.drawable.wind_landscape,
-        WindTint, WindInk, open) {
-        Text("${h.wind ?: "—"} km/h", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Caption("Rafales · ${h.gust ?: "—"} km/h")
+    WeatherCard("Vent · ${h.wind ?: "—"} km/h", "Détail du vent", R.drawable.wind_landscape, open) {
+        Caption("${h.origin()} · Rafales ${h.gust ?: "—"} km/h")
     }
 }
 

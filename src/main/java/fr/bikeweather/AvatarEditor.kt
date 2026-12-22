@@ -32,11 +32,16 @@ internal fun AvatarProvider(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun AvatarButton(scene: RideScene? = null) {
+internal fun AvatarButton(scene: RideScene? = null, modifier: Modifier = Modifier, preview: (@Composable () -> Unit)? = null) {
     val saved = LocalAvatar.current
     val save = LocalSave.current
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
-    TextButton(onClick={ draft = saved.id }) { Text("Mon avatar") }
+    if (preview == null) TextButton(onClick = { draft = saved.id }) { Text("Mon avatar") }
+    else Column(modifier.clickable(onClickLabel = "Modifier mon avatar", role = Role.Button) { draft = saved.id },
+        horizontalAlignment = Alignment.End) {
+        preview()
+        Text("Mon avatar ›", color = Purple, fontSize = 12.sp, lineHeight = 16.sp)
+    }
     val a = Avatar.decode(draft ?: return)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Dialog(onDismissRequest={ draft=null }) {

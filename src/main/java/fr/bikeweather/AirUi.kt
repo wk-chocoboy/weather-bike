@@ -45,13 +45,13 @@ internal val windBadge = IndicatorStyle(R.drawable.wind, WindTint, WindInk)
 internal fun airBadge(index: Int?) = airStyle(index).let { IndicatorStyle(R.drawable.leaf, it.background, it.text) }
 
 @Composable
-internal fun Indicators(h: Hour, air: AirHour?, openWind: () -> Unit, openRain: () -> Unit, openAir: () -> Unit) {
+internal fun Indicators(h: Hour, aqi: Int?, openWind: (() -> Unit)?, openRain: (() -> Unit)?, openAir: (() -> Unit)?) {
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Indicator(rainBadge, "Pluie ${h.risk?.let { "$it %" } ?: "—"}",
             action = "Voir la pluie prévue", open = openRain)
         Indicator(windBadge, "${h.wind ?: "—"} · raf. ${h.gust ?: "—"} km/h",
             action = "Voir le vent et les rafales", open = openWind)
-        Indicator(airBadge(air?.index), air?.let { "AQI ${it.index} · ${airStyle(it.index).label}" } ?: "AQI —",
+        Indicator(airBadge(aqi), aqi?.let { "AQI $it · ${airStyle(it).label}" } ?: "AQI —",
             action = "Voir la qualité de l’air", open = openAir)
     }
 }
@@ -73,14 +73,9 @@ internal fun Indicator(style: IndicatorStyle, label: String, compact: Boolean = 
 @Composable
 internal fun AirCard(air: AirHour?, status: String, open: () -> Unit) {
     val style = airStyle(air?.index)
-    WeatherCard("Qualité de l’air", "Voir l’air sur 24 h", R.drawable.air_landscape,
-        style.background, style.text, open) {
+    WeatherCard("Air · AQI ${air?.index ?: "—"}", "Détail de l’air", R.drawable.air_landscape, open) {
         if (air != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${air.index} ", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(style.label, Modifier.weight(1f), color = style.text, fontWeight = FontWeight.Bold, lineHeight = 19.sp)
-            }
-            if (air.dominant.isNotEmpty()) Caption("Polluant dominant · ${air.dominant}")
+            Caption(style.label + if (air.dominant.isEmpty()) "" else " · ${air.dominant}")
         } else if (status.isEmpty()) Caption("Indice indisponible à cette heure")
         if (status.isNotEmpty()) Caption(status)
     }

@@ -49,11 +49,11 @@ internal fun StoryButton(plan: TripPlan, zone: ZoneId, updated: Long, metres: Do
             choose = false
         } else resetCapture()
     }
-    OutlinedButton(onClick = {
+    Button(onClick = {
         pending = plan.story(zone,updated,now(),metres).copy(avatar=avatar)
         choose = true
-    }, Modifier.fillMaxWidth()) {
-        Text("Créer une Story · MP4")
+    }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text("Créer une Story →")
     }
     if (choose) AlertDialog(
         onDismissRequest = { choose = false },

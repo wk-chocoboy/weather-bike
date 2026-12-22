@@ -61,7 +61,7 @@ internal fun routingError(e: Exception): String = when ((e as? Unavailable)?.sta
 }
 
 internal enum class TripPage(val label: String) {
-    EDIT("Mon trajet"), WEATHER("Météo du trajet"), OUTFIT("Ma tenue à vélo")
+    EDIT("Mon trajet"), WEATHER("Météo et tenue")
 }
 
 /** Adresses et tracé restent en mémoire avec le modèle. Une nouvelle paire invalide

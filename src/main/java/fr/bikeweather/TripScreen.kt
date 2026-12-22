@@ -48,7 +48,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
     val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
     val page = if (plan == null) TripPage.EDIT else model.page
     fun back() {
-        model.page = if (page == TripPage.OUTFIT) TripPage.WEATHER else TripPage.EDIT
+        model.page = TripPage.EDIT
     }
     BackHandler(page != TripPage.EDIT) { back() }
     Column(Modifier.fillMaxSize()) {
@@ -60,14 +60,14 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 Text("←", fontSize = 23.sp)
             }
             Text(page.label, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            AvatarButton(plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
+            if (page == TripPage.EDIT) AvatarButton(plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
             IconButton(settings) {
                 Icon(painterResource(R.drawable.sliders), "Réglages du trajet", Modifier.size(22.dp))
             }
         }
         key(page) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page == TripPage.EDIT) {
                     TripPlaces(model) { if (model.configured) start = it else keyOpen = true }
                     if (!model.configured) {
@@ -106,7 +106,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                                 val pager = rememberPagerState(initialPage = hours.indexOf(selected)) { hours.size }
                                 DeparturePicker(hours, zone, pager) { model.departure = it }
                             }
-                            TripButton("Météo sur le trajet   →") {
+                            TripButton("Météo et tenue   →") {
                                 model.selected = 0
                                 model.page = TripPage.WEATHER
                             }
@@ -124,22 +124,18 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                     val last = model.to?.name.orEmpty().substringBefore(',')
                     Text("$first → $last", fontWeight = FontWeight.Bold, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                    Caption(time(departure, zone, "dd/MM · HH:mm") + " → " +
-                        time(plan.stops.last().instant, zone, "dd/MM · HH:mm") + " · " + elapsed(plan.ride.minutes))
-                    if (page == TripPage.WEATHER) {
-                        TripConditions(plan, zone, model.selected) { model.selected = it }
-                        TripButton("Voir ma tenue   →") { model.page = TripPage.OUTFIT }
-                        Caption("Trois prévisions horaires aux heures de passage estimées · ${zone.id}. Des averses restent possibles entre ces points.")
-                    } else {
-                        TripHero(plan, 0, zone, true)
-                        ProfileRow(profile, settings)
-                        TripSummary(plan, zone, model.loadingAir)
-                        if (plan.advice != null) StoryButton(plan, zone, model.updated, requireNotNull(path).metres)
-                        if (plan.advice != null) Outfit(plan.advice, trip = true)
-                        else Text("Température de départ indisponible. Impossible de conseiller une tenue.")
-                        Caption("Air · CAMS via Open-Meteo · AQI européen")
-                        TripButton("Modifier le trajet") { model.page = TripPage.EDIT }
-                    }
+                    val route = requireNotNull(path)
+                    Caption("${route.distanceLabel()} · ${elapsed(plan.ride.minutes)} · ${profile.speed} km/h · ${profile.effort.title}")
+                    TripConditions(plan, zone, model.selected) { model.selected = it }
+                    HorizontalDivider()
+                    if (plan.advice != null) {
+                        Outfit(plan.advice)
+                        StoryButton(plan, zone, model.updated, route.metres)
+                    } else Text("Température de départ indisponible. Impossible de conseiller une tenue.")
+                    TripSummary(plan, zone, model.loadingAir)
+                    Caption("Trois prévisions horaires aux heures de passage estimées · ${zone.id}. Des averses restent possibles entre ces points.")
+                    Credits()
+                    TripButton("Modifier le trajet") { model.page = TripPage.EDIT }
                 }
             }
         }
@@ -195,8 +191,7 @@ private fun TripStats(path: CycleRoute, ride: Ride, plan: TripPlan?, zone: ZoneI
     val end = plan?.stops?.last()?.instant
     val day = if (plan != null && end != null && time(plan.stops.first().instant, zone, "dd/MM") != time(end, zone, "dd/MM"))
         time(end, zone, "dd/MM") else "Arrivée"
-    val km = if (path.metres < 1000) "${path.metres.roundToInt()} m"
-        else String.format(Locale.FRANCE, "%.1f km", path.metres / 1000)
+    val km = path.distanceLabel()
     val values = listOf(km, elapsed(rideMinutes(path.metres, ride.speed)), end?.let { time(it, zone) } ?: "—")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         values.forEachIndexed { index, text ->
@@ -209,65 +204,33 @@ private fun TripStats(path: CycleRoute, ride: Ride, plan: TripPlan?, zone: ZoneI
     }
 }
 
-@Composable
-private fun TripHero(plan: TripPlan, index: Int, zone: ZoneId, outfit: Boolean) {
-    val stop = plan.stops[index]
-    val hour = stop.hour
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (outfit) {
-                Text(elapsed(plan.ride.minutes), color = Purple, fontWeight = FontWeight.Bold)
-                Caption("${hour.degrees()} au départ")
-                Caption("${plan.stops.last().hour.degrees()} à l’arrivée")
-            } else {
-                Caption(hour?.description ?: "Météo indisponible")
-                Text(hour?.temp?.let { "${it.roundToInt()}°C" } ?: "—", fontWeight = FontWeight.Bold,
-                    fontSize = 36.sp, lineHeight = 40.sp)
-                Text("${steps[index]} · ${time(stop.instant, zone)}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Pluie ${hour.rainLabel()}", Modifier.background(Lavender, CircleShape)
-                    .padding(horizontal = 9.dp, vertical = 4.dp), color = Purple, fontSize = 13.sp)
-            }
-        }
-        if (hour != null) {
-            AnimatedRide(hour, plan.advice, Modifier.weight(1.12f).aspectRatio(1.21f))
-        }
-    }
-}
+private fun CycleRoute.distanceLabel() = if (metres < 1000) "${metres.roundToInt()} m"
+    else String.format(Locale.FRANCE, "%.1f km", metres / 1000)
 
 @Composable
 private fun TripConditions(plan: TripPlan, zone: ZoneId, selected: Int, select: (Int) -> Unit) {
-    TripHero(plan, selected, zone, false)
-    val wet = plan.stops.indexOfFirst { it.hour?.let { h -> h.precipitation || (h.risk ?: 0) >= 30 } == true }
-    val unknown = plan.stops.any { it.hour?.risk == null || it.hour.temp == null }
-    val summary = when {
-        wet >= 0 -> "Précipitations possibles · ${steps[wet]} vers ${time(plan.stops[wet].instant, zone)}"
-        unknown -> "Prévisions partielles sur le parcours"
-        else -> "Risque de pluie faible aux trois points"
-    }
-    Column(Modifier.fillMaxWidth().background(if (wet >= 0) Color(0xffeaf4ff) else Lavender, panel)
-        .padding(14.dp)) {
-        Text(summary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        if (unknown && wet >= 0) Caption("Certaines prévisions sont incomplètes.")
-        plan.advice?.let { Caption(it.reason) }
-    }
-    Text("Sur le parcours", fontWeight = FontWeight.Bold)
-    Column {
+    val day = time(plan.stops.first().instant, zone, "dd/MM")
+    Caption("Départ le $day · ${zone.id}")
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         plan.stops.forEachIndexed { index, stop ->
-            val h = stop.hour
-            Row(Modifier.fillMaxWidth().clip(panel).background(if (selected == index) Lavender else Color.White)
-                .clickable { select(index) }.padding(horizontal = 10.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(11.dp).border(3.dp, if (index == 2) sea else Purple, CircleShape))
-                Column(Modifier.weight(1f)) {
-                    Text("${steps[index]} · ${time(stop.instant, zone)}", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Caption(h?.wind?.let { "Vent $it km/h" } ?: "Vent inconnu")
-                }
-                if (h != null) Image(painterResource(h.icon()), h.description, Modifier.size(23.dp))
-                Text(h.degrees(), fontWeight = FontWeight.Bold)
-                Text(h.rainLabel(), fontSize = 13.sp, color = Color(0xff28599f))
+            val active = selected == index
+            val date = time(stop.instant, zone, "dd/MM")
+            Column(Modifier.weight(1f).fillMaxHeight().clip(panel)
+                .background(if (active) Lavender else Color(0xfff6f5fb))
+                .then(if (active) Modifier.border(1.dp, Purple, panel) else Modifier)
+                .semantics { this.selected = active }
+                .clickable { select(index) }.padding(vertical = 8.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(steps[index], fontSize = 12.sp, lineHeight = 16.sp, color = if (active) Purple else Muted)
+                if (date != day) Caption(date)
+                Text(time(stop.instant, zone), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("${stop.hour.degrees()} · ${stop.hour.rainLabel()}", fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
     }
+    val stop = plan.stops[selected]
+    if (stop.hour == null) Caption("Météo indisponible à cette étape")
+    else RideWeather(stop.hour, plan.advice, stop.aqi)
 }
 
 @Composable
@@ -282,37 +245,42 @@ private fun Credits() {
 
 @Composable
 private fun TripSummary(plan: TripPlan, zone: ZoneId, loadingAir: Boolean) {
-    Column(Modifier.fillMaxWidth().background(Color(0xfff6f5fb), panel).padding(horizontal = 13.dp, vertical = 10.dp)) {
-        Text("Sur le trajet", fontWeight = FontWeight.Bold)
-        Caption("Maximum prévu au départ, à mi-parcours et à l’arrivée")
-        fun speed(wind: Int?, gust: Int?) = "${wind ?: "—"} km/h · Rafales ${gust ?: "—"} km/h"
-        fun air(index: Int?) = when {
-            loadingAir -> "Chargement…"
-            index == null -> "Indisponible"
-            else -> "$index · ${airStyle(index).label}"
-        }
-        TripMetric(rainBadge, "Pluie", plan.rain?.let { "$it %" } ?: "—", plan, zone) { it.hour.rainLabel() }
-        HorizontalDivider()
-        TripMetric(windBadge, "Vent", speed(plan.wind, plan.gust), plan, zone) { speed(it.hour?.wind, it.hour?.gust) }
-        HorizontalDivider()
-        TripMetric(airBadge(plan.aqi), "Air · AQI", air(plan.aqi), plan, zone) { air(it.aqi) }
-        Caption(if (plan.partial && !loadingAir) "Données partielles · Détail par étape au toucher"
-            else "Touche une ligne pour voir les trois étapes.")
+    SectionLabel("Sur le trajet")
+    Caption("Maximum prévu au départ, à mi-parcours et à l’arrivée")
+    val wet = plan.stops.indexOfFirst { it.hour?.let { h -> h.precipitation || (h.risk ?: 0) >= 30 } == true }
+    val rain = when {
+        wet >= 0 -> "${steps[wet]} · ${time(plan.stops[wet].instant, zone)}"
+        plan.stops.any { it.hour?.risk == null } -> "Prévisions partielles"
+        else -> "Risque faible"
     }
+    TripMetric("Pluie · ${plan.rain?.let { "$it %" } ?: "—"}", rain, R.drawable.rain_landscape, plan, zone) {
+        it.hour.rainLabel()
+    }
+    TripMetric("Vent · ${plan.wind ?: "—"} km/h", "Rafales ${plan.gust ?: "—"} km/h",
+        R.drawable.wind_landscape, plan, zone) {
+        "${it.hour?.wind ?: "—"} km/h · Rafales ${it.hour?.gust ?: "—"} km/h"
+    }
+    val air = when {
+        loadingAir -> "Chargement…"
+        plan.aqi == null -> "Indice indisponible"
+        else -> airStyle(plan.aqi).label
+    }
+    TripMetric("Air · AQI ${plan.aqi ?: "—"}", air, R.drawable.air_landscape, plan, zone) { stop ->
+        stop.aqi?.let { "$it · ${airStyle(it).label}" } ?: "—"
+    }
+    if (plan.partial && !loadingAir) Caption("Données partielles")
 }
 
 @Composable
-private fun TripMetric(style: IndicatorStyle, label: String, value: String, plan: TripPlan, zone: ZoneId, detail: (Passage) -> String) {
+private fun TripMetric(title: String, subtitle: String, image: Int, plan: TripPlan, zone: ZoneId,
+                       detail: (Passage) -> String) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .clickable(onClickLabel = if (open) "Replier" else "Voir les étapes") { open = !open },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Indicator(style, label)
-        Text(value, Modifier.weight(1f), color = style.ink, fontSize = 13.sp, lineHeight = 18.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Bold)
-        Text(if (open) "−" else "›", color = Purple, fontSize = 22.sp)
-    }
-    if (open) plan.stops.forEachIndexed { i, stop ->
-        Caption("${steps[i]} · ${time(stop.instant, zone)}  ·  ${detail(stop)}", Modifier.padding(bottom = 6.dp))
+    Column {
+        WeatherCard(title, if (open) "Replier" else "Détail par étape", image, { open = !open }) {
+            Caption(subtitle)
+        }
+        if (open) plan.stops.forEachIndexed { i, stop ->
+            Caption("${steps[i]} · ${time(stop.instant, zone)}  ·  ${detail(stop)}", Modifier.padding(vertical = 5.dp))
+        }
     }
 }

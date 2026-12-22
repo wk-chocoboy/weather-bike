@@ -129,9 +129,9 @@ class AppTest {
         ui.onNodeWithText("Vent et rafales").assertIsDisplayed()
         ui.onNodeWithText("37").performClick()
         ui.onNodeWithText("85 %").assertIsSelected()
-        ui.onNodeWithText("Voir le vent sur 24 h").performScrollTo().performClick()
+        ui.onNodeWithText("Détail du vent").performScrollTo().performClick()
         ui.onNodeWithText("Fermer").performClick()
-        ui.onNodeWithText("Voir l’air sur 24 h").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Détail de l’air").performScrollTo().assertIsDisplayed()
     }
 
     private fun seedForecast() {
@@ -172,7 +172,7 @@ class AppTest {
         ui.onNodeWithText("85 %").performClick()
         checkSelection()
         ui.onNodeWithText("Imperméable").assertExists()
-        ui.onNodeWithText("Sous la veste", substring = true).assertExists()
+        ui.onNodeWithText("Sous la veste", substring = true).assertDoesNotExist()
         ui.onNodeWithContentDescription("Réglages du trajet").performClick()
         ui.onNodeWithText("Léger").performScrollTo().performClick()
         ui.onNodeWithText("Appliquer").performClick()

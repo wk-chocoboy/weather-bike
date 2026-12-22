@@ -11,9 +11,9 @@ android {
         applicationId 'fr.bikeweather'
         minSdk 26
         targetSdk 35
-        versionCode 24
+        versionCode 25
         if (project.hasProperty("arm64Only")) ndk { abiFilters "arm64-v8a" }
-        versionName '0.1.19'
+        versionName '0.1.20'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true }
