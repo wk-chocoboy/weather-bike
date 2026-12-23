@@ -150,6 +150,37 @@ class AppTest {
         ui.onNodeWithText(app.getString(R.string.weather_air_action)).performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun compareThenPlanInTripAndToday() {
+        seedForecast()
+        val data = JSONObject(prefs.getString("raw",null)!!)
+        val hourly = data.getJSONObject("hourly")
+        for (field in listOf("weather_code","precipitation","is_day","wind_speed_10m",
+                "wind_gusts_10m","precipitation_probability")) {
+            hourly.put(field,JSONArray((0..24).map { i ->
+                when (field) {
+                    "is_day" -> 1
+                    "precipitation_probability" -> if (i == 9) 12 else 0
+                    "wind_gusts_10m" -> if (i == 5) 55 else 10
+                    else -> 0
+                }
+            }))
+        }
+        prefs.edit().putString("raw",data.toString()).commit()
+        start()
+        ui.onNodeWithTag("tab-WHEN_RIDE").performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("whenChart").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("whenChart").performScrollToIndex(4)
+        ui.onNodeWithTag("whenHour-4").assertIsSelected()
+        ui.onNodeWithTag("whenChoose").assertIsNotEnabled()
+        ui.onNodeWithTag("whenChart").performScrollToIndex(8)
+        ui.onNodeWithTag("whenHour-8").performClick()
+        ui.onNodeWithTag("whenChoose").performScrollTo().performClick()
+        ui.onNodeWithTag("tripPlannedTime").assertExists()
+        ui.onNodeWithTag("tab-TODAY").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText(app.getString(R.string.common_percent,12)).assertIsSelected()
+    }
+
     @Test fun bestDepartureSelectsTheRecommendedHour() {
         seedForecast()
         val data = JSONObject(prefs.getString("raw",null)!!)

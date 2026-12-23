@@ -53,7 +53,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         private set
     private var airRequest: Job? = null
     private var airRetryAt = 0L
-    val radarData = RadarData(app.cacheDir)
+    val radarData by lazy { RadarData(app.cacheDir) }
     internal val trip = TripModel(TripKey(app, store), viewModelScope)
     private var request: Job? = null
     private var retryAt = 0L

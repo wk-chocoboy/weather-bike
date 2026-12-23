@@ -82,19 +82,17 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
 
 private enum class Tab(@StringRes val title: Int, val icon: Int) {
     TODAY(R.string.tab_today, R.drawable.bike), TRIP(R.string.tab_trip, R.drawable.route),
-    WEEK(R.string.tab_week, R.drawable.calendar), RADAR(R.string.tab_radar, R.drawable.rad)
+    WEEK(R.string.tab_week, R.drawable.calendar), WHEN_RIDE(R.string.tab_when, R.drawable.story_clock)
 }
 
 /**
  * Racine Compose des quatre onglets. Le choix du départ dépend du lieu.
- * La reprise réactive le contrôle de fraîcheur. La pause arrête la localisation
- * et signale au radar de suspendre la lecture.
+ * La reprise réactive le contrôle de fraîcheur. La pause arrête la localisation.
  */
 @Composable
 internal fun App(model: WeatherModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     val trip = tab == Tab.TRIP
-    val radar = tab == Tab.RADAR
     var settings by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
@@ -142,14 +140,13 @@ internal fun App(model: WeatherModel) {
                     Text(place.name, style = MaterialTheme.typography.titleLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     Caption(when {
-                        radar -> stringResource(R.string.today_map_title)
                         model.loading -> stringResource(R.string.today_refreshing)
                         forecast == null -> stringResource(R.string.location_choose)
                         else -> stringResource(R.string.today_received, time(model.updated, forecast.zone, "dd/MM"), time(model.updated, forecast.zone))
                     })
                 }
             }
-            if (!radar) IconButton(onClick = { model.load(true) }, enabled = !model.loading) {
+            IconButton(onClick = { model.load(true) }, enabled = !model.loading) {
                 Text(stringResource(R.string.common_refresh), fontSize = 26.sp)
             }
             IconButton(onClick = { settings = true }) {
@@ -157,18 +154,24 @@ internal fun App(model: WeatherModel) {
             }
         }
         Box(Modifier.weight(1f)) {
-            if (trip) TripScreen(model.trip, place, model.ride, currentTime, resumed) { settings = true }
-            else if (radar) key(place) { Radar(place, forecast?.zone ?: ZoneId.systemDefault(), resumed, model) }
+            if (trip) TripScreen(model.trip, place, model.ride, currentTime, resumed, forecast?.zone) { settings = true }
             else key(tab, place) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(if (tab == Tab.WEEK) 12.dp else 8.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(when (tab) { Tab.WEEK -> 12.dp; Tab.WHEN_RIDE -> 5.dp; else -> 8.dp })) {
                     if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
                         if (tab == Tab.WEEK) Week(forecast, model.air, model.airStatus)
+                        else if (tab == Tab.WHEN_RIDE) WhenRide(forecast,model.ride,currentTime,
+                            model.updated,model.air,model::settings) { departure ->
+                            chosen = departure
+                            model.trip.departure = departure
+                            model.trip.page = TripPage.EDIT
+                            tab = Tab.TRIP
+                        }
                         else Today(forecast, chosen, model.ride, currentTime, model.updated, model.air, model.airStatus,
-                            scroll, { chosen = it }, { tab = Tab.RADAR })
+                            scroll, { chosen = it }, { tab = Tab.WHEN_RIDE })
                     } else if (!model.loading) {
                         Button(onClick = { model.load(true) }) { Text(stringResource(R.string.action_retry)) }
                         TextButton(onClick = { search = true }) { Text(stringResource(R.string.location_change)) }
@@ -183,13 +186,14 @@ internal fun App(model: WeatherModel) {
                 Button({
                     if (item == Tab.TRIP && selected) model.trip.page = TripPage.EDIT
                     tab = item
-                }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
+                }, Modifier.weight(if (item == Tab.WHEN_RIDE) 1.35f else 1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
                         containerColor = if (selected) Ink else Color.White,
                         contentColor = if (selected) Color.White else Muted)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(item.icon), null, Modifier.size(21.dp))
-                        Text(stringResource(item.title), fontSize = if (item == Tab.TODAY) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
+                        Text(stringResource(item.title), fontSize = 11.sp, lineHeight = 14.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
                     }
                 }
             }
@@ -214,7 +218,7 @@ internal fun Hour.icon(): Int = when {
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
 @Composable
-internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, choose: (Long) -> Unit) {
+internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, chart: Boolean = false, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
         snapshotFlow { pager.currentPage }.collect { index ->
@@ -232,13 +236,13 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
         val slide = Modifier.offset {
             IntOffset(layout.shift(pager.currentPage, pager.currentPageOffsetFraction), 0)
         }
-        val foot = if (plan == null) 0.dp else 8.dp
+        val foot = if (plan == null || chart) 0.dp else 8.dp
         Box(Modifier.matchParentSize().padding(bottom = foot), contentAlignment = Alignment.Center) {
             Box(slide.width(width).padding(horizontal = gap).fillMaxHeight().background(Ink, pill)
                 .testTag("departureFocus"))
         }
         HorizontalPager(
-            state = pager, modifier = Modifier.fillMaxWidth().testTag("departures"),
+            state = pager, modifier = Modifier.fillMaxWidth().testTag(if (chart) "whenChart" else "departures"),
             pageSize = PageSize.Fixed(width), beyondViewportPageCount = layout.slots / 2,
             contentPadding = with(density) { PaddingValues(start = layout.start.toDp(), end = layout.end.toDp()) }
         ) { index ->
@@ -247,8 +251,10 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
             val rating = plan?.ratings?.getOrNull(index)
             val grade = rating?.grade()
             val status = grade?.let { stringResource(rating.hazard?.label() ?: it.label) }
-            val recommended = plan?.compatible?.contains(index) == true
+            val result = if (chart) rating ?: DepartureRating() else null
+            val recommended = !chart && plan?.compatible?.contains(index) == true
             Column(slide.fillMaxWidth().padding(horizontal = gap)
+                .then(if (chart) Modifier.testTag("whenHour-$index") else Modifier)
                 .semantics {
                     selected = pager.currentPage == index
                     if (status != null) stateDescription = status
@@ -256,9 +262,9 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                 .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
               Box(Modifier.fillMaxWidth().background(
                   if (recommended && pager.currentPage != index) Color(0x192da05d) else Color.Transparent,pill)) {
-                DepartureHour(item, label, false, Modifier.fillMaxWidth())
+                DepartureHour(item, label, result, false, Modifier.fillMaxWidth())
                 // Seule la partie du texte qui traverse le cadre devient claire.
-                DepartureHour(item, label, true, Modifier.matchParentSize().clearAndSetSemantics {}
+                DepartureHour(item, label, result, true, Modifier.matchParentSize().clearAndSetSemantics {}
                     .drawWithCache {
                         val mask = Path().apply { addOutline(pill.createOutline(size, layoutDirection, this@drawWithCache)) }
                         val direction = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
@@ -275,12 +281,12 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                             }
                         }
                     })
-                if (grade == DepartureGrade.DANGER)
+                if (!chart && grade == DepartureGrade.DANGER)
                     Text(stringResource(R.string.slot_symbol),Modifier.align(Alignment.TopEnd)
                         .background(grade.color,pill).padding(horizontal = 2.dp),
                         color = Color.White,fontSize = 10.sp,lineHeight = 13.sp)
               }
-              if (plan != null) Box(Modifier.fillMaxWidth().height(foot).padding(horizontal = 5.dp)
+              if (!chart && plan != null) Box(Modifier.fillMaxWidth().height(foot).padding(horizontal = 5.dp)
                   .padding(top = 4.dp).background(grade?.color ?: Color.Transparent,pill))
             }
         }
@@ -288,14 +294,23 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
 }
 
 @Composable
-private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: Modifier) {
+private fun DepartureHour(item: Hour, label: String, result: DepartureRating?, light: Boolean, modifier: Modifier) {
     val color = if (light) Color.White else Ink
     Column(modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 12.sp, color = color)
         if (light) Spacer(Modifier.size(24.dp))
         else Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
         Text(item.temp?.let { stringResource(R.string.common_degree, it.roundToInt()) } ?: stringResource(R.string.common_missing), fontWeight = FontWeight.Bold, color = color)
-        Text(item.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing), fontSize = 12.sp,
+        if (result != null) {
+            val grade = result.grade()
+            Box(Modifier.fillMaxWidth().height(64.dp).padding(4.dp),contentAlignment = Alignment.BottomCenter) {
+                if (!light) Box(Modifier.fillMaxWidth().fillMaxHeight(((result.score ?: 0.0)/100).toFloat().coerceIn(.1f,1f))
+                    .background(grade.color,RoundedCornerShape(5.dp)))
+            }
+            Text(if (result.hazard != null) stringResource(R.string.slot_symbol)
+                else result.displayScore()?.toString() ?: stringResource(R.string.common_missing),
+                color = if (!light && result.hazard != null) grade.color else color,fontSize = 12.sp)
+        } else Text(item.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing), fontSize = 12.sp,
             color = if (light) Color(0xffb4d9ff) else Color(0xff28599f))
     }
 }
@@ -307,7 +322,7 @@ private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: M
 @Composable
 private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
                   air: AirForecast?, airStatus: String, scroll: ScrollState,
-                  choose: (Long) -> Unit, openRadar: () -> Unit) {
+                  choose: (Long) -> Unit, openComparison: () -> Unit) {
     val f = remember(full) { full.copy(hours = full.hours.take(DepartureRules.horizon)) }
     val plan = remember(full, ride, currentTime, updated, air) {
         DepartureRules.rank(full.hours,currentTime,updated,ride,air)
@@ -345,7 +360,7 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         scope.launch { pager.animateScrollToPage(index) }
     }
     key(f.hours.first().time) {
-        DeparturePicker(f.hours, zone, pager, plan, choose)
+        DeparturePicker(f.hours, zone, pager, plan, choose = choose)
     }
     HorizontalDivider()
     if (advice == null) Text(stringResource(R.string.error_no_outfit))
@@ -356,7 +371,7 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         }
     }
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RainCard(h, zone, openRadar)
+        RainCard(h, zone, openComparison)
         WindCard(h) { windOpen = true }
         AirCard(currentAir, airStatus) { airOpen = true }
     }

@@ -67,7 +67,7 @@
     <string name="settings_sensitivity">Sensibilité au froid</string>
     <string name="settings_shared">Vitesse, effort et sensibilité partagés avec Aujourd’hui.</string>
     <string name="settings_speed">Vitesse moyenne · %1$s km/h</string>
-    <string name="tab_radar">Radar</string>
+    <string name="tab_when">Quand rouler ?</string>
     <string name="tab_today">Aujourd’hui</string>
     <string name="tab_trip">Trajet</string>
     <string name="tab_week">Semaine</string>

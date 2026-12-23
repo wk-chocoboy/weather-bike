@@ -52,7 +52,7 @@ internal fun WeatherCard(title: String, action: String, image: Int,
 
 @Composable
 internal fun RainCard(h: Hour, zone: ZoneId, open: () -> Unit) {
-    WeatherCard(stringResource(R.string.weather_rain_card, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), stringResource(R.string.weather_radar_action), R.drawable.rain_landscape,
+    WeatherCard(stringResource(R.string.weather_rain_card, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), stringResource(R.string.when_compare), R.drawable.rain_landscape,
         open) {
         val amount = h.mm?.let { stringResource(R.string.weather_amount, it.toString().replace('.', ',')) } ?: stringResource(R.string.weather_amount_missing)
         Caption(stringResource(R.string.weather_rain_period, time(h.time, zone), time(h.time + 3600, zone), amount))

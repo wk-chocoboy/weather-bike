@@ -1,5 +1,7 @@
 package fr.bikeweather
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -34,7 +36,7 @@ private fun elapsed(minutes: Int) = if (minutes < 60) labelText(R.string.common_
 
 @Composable
 internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: Long,
-                        resumed: Boolean, settings: () -> Unit) {
+                        resumed: Boolean, originZone: ZoneId?, settings: () -> Unit) {
     var keyOpen by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf<Boolean?>(null) }
     if (keyOpen) KeyDialog(model) { keyOpen = false }
@@ -45,7 +47,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
     val hours = forecasts.firstOrNull()?.hours.orEmpty().filter { it.time + 3600 > stamp }.take(24)
     val selected = hours.find { it.time == model.departure } ?: hours.firstOrNull()
     val departure = maxOf(stamp, selected?.time ?: stamp)
-    val zone = forecasts.firstOrNull()?.zone ?: ZoneId.systemDefault()
+    val zone = forecasts.firstOrNull()?.zone ?: originZone ?: ZoneId.systemDefault()
     val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
     val page = if (plan == null) TripPage.EDIT else model.page
     fun back() {
@@ -71,6 +73,10 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page == TripPage.EDIT) {
                     TripPlaces(model) { if (model.configured) start = it else keyOpen = true }
+                    if (hours.isEmpty() && model.departure > stamp) {
+                        Caption(stringResource(R.string.when_start,comparisonTime(model.departure,stamp,zone)),
+                            Modifier.testTag("tripPlannedTime"))
+                    }
                     if (!model.configured) {
                         AvatarRide(demoScene,Modifier.fillMaxWidth().height(162.dp))
                         Text(stringResource(R.string.trip_prepare), fontSize = 19.sp, fontWeight = FontWeight.Bold)

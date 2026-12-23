@@ -43,12 +43,13 @@ internal fun Hazard.label() = when (this) {
     Hazard.AIR -> R.string.slot_air_danger
 }
 
+internal data class DepartureSummary(val title: String, val reason: String)
+
 @Composable
-internal fun DepartureBanner(plan: DeparturePlan, zone: ZoneId, now: Long, selected: Int, select: (Int) -> Unit) {
+internal fun departureSummary(plan: DeparturePlan, zone: ZoneId, now: Long, selected: Int): DepartureSummary {
     val index = plan.pick
     val current = plan.ratings.getOrNull(selected)
     val danger = current?.hazard
-    val red = DepartureGrade.DANGER.color
     val title: String
     val reason: String
     if (index == null) {
@@ -90,6 +91,16 @@ internal fun DepartureBanner(plan: DeparturePlan, zone: ZoneId, now: Long, selec
         reason = if (plan.compatible.any { plan.ratings[it].airMissing })
             stringResource(R.string.common_pair,detail,stringResource(R.string.slot_no_air)) else detail
     }
+    return DepartureSummary(title,reason)
+}
+
+@Composable
+internal fun DepartureBanner(plan: DeparturePlan, zone: ZoneId, now: Long, selected: Int, select: (Int) -> Unit) {
+    val index = plan.pick
+    val current = plan.ratings.getOrNull(selected)
+    val danger = current?.hazard
+    val red = DepartureGrade.DANGER.color
+    val (title,reason) = departureSummary(plan,zone,now,selected)
     val clickable = if (index == null) Modifier else Modifier.clickable { select(index) }
     Row(Modifier.fillMaxWidth().background(Color(0xfff0ebfc),RoundedCornerShape(11.dp))
         .then(clickable).heightIn(min = 50.dp).padding(horizontal = 10.dp, vertical = 6.dp),

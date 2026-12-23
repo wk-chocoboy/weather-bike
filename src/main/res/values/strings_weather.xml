@@ -52,7 +52,6 @@
     <string name="weather_pm25">Particules fines</string>
     <string name="weather_pm25_symbol">PM₂,₅</string>
     <string name="weather_pollutants">Polluants</string>
-    <string name="weather_radar_action">Voir le radar</string>
     <string name="weather_rain">Pluie</string>
     <string name="weather_rain_badge">Pluie %1$s</string>
     <string name="weather_rain_card">Pluie · %1$s</string>
