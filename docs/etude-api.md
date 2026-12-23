@@ -1,10 +1,14 @@
 # Bike Weather · Choix des API avant diffusion sur Google Play
 
-Document de travail du 23 décembre 2026 · [0.1.29 validée](recette-0.1.29.md) · commit `4531e4a`. Les essais concernent la disponibilité des champs. Ils ne mesurent ni la justesse des prévisions ni les performances Android.
+Étude initiale du 23 décembre 2026 · [0.1.29 validée](recette-0.1.29.md) · commit `4531e4a`. Les essais concernent la disponibilité des champs. Ils ne mesurent ni la justesse des prévisions ni les performances Android.
+
+## Projection pour 1 000 utilisateurs mensuels · 0.1.30
+
+Le compteur local estime les unités Open-Meteo. Avec 30 chargements complets à 3,8 unités, 4 trajets à 6,3 et 4 recherches à 1 par utilisateur, on obtient **143 200 unités par mois**. Doubler ces usages donne **286 400**, au-dessus de la marge de prudence proposée de 240 000 (80 % du plafond mensuel). Ces hypothèses ne mesurent ni les pics journaliers ni les économies réelles du cache. Les appels HeiGIT et les tuiles sont suivis séparément.
 
 ## Décision à prendre selon l’usage
 
-**Recommandation actuelle — conserver Open-Meteo pour les essais personnels non commerciaux.** La version actuelle utilise son API hébergée pour la météo, la recherche de villes et l’air, y compris les prévisions aux trois points de Trajet. Quand rouler ? réutilise les prévisions chargées. Le remplacement de Radar évite ses appels dans le parcours normal. Son code reste dans le dépôt et la branche `radar-actif` conserve la version antérieure.
+**Recommandation actuelle — conserver Open-Meteo pour les essais personnels non commerciaux.** La version actuelle utilise son API hébergée pour la météo, la recherche de villes et l’air, y compris les prévisions aux trois points de Trajet. Quand rouler ? réutilise les prévisions chargées. Le remplacement de Radar évite ses appels dans le parcours normal. La [0.1.30](recette-0.1.30.md) retire le code Radar de main. La branche `radar-actif` conserve la version antérieure.
 
 | Situation | Conduite recommandée |
 |---|---|
@@ -69,7 +73,7 @@ Deux appels HTTPS à `api.weatherapi.com/v1/forecast.json` avec les mêmes coord
 1. Confirmer le forfait Free après l’essai. Refaire les deux appels, vérifier les 26 heures continues, les champs de pluie et rafales, les six polluants et la consommation effective au tableau de bord. Tester un départ tardif et le changement d’heure. Garder les clés hors du dépôt, des APK, URL partagées et journaux.
 2. Si ces contrôles passent, comparer WeatherAPI pour Aujourd’hui, Quand rouler ? et Trajet, puis MET Norway pour les jours 4 à 7. Tester les trois points du trajet, la cohérence entre les jours 3 et 4, les codes météo, la tenue et les alertes. Vérifier la recherche de villes séparément. Aucune migration décidée.
 3. Mesurer les appels par utilisateur, y compris recherches et trajets. Avec 20 % de réserve, 80 000 appels/mois permettent théoriquement 2 666 utilisateurs à 30 appels ou 1 000 à 80 appels. Ces hypothèses ne garantissent pas un coût nul.
-4. Avant diffusion, confirmer le droit d’usage commercial et les quotas [openrouteservice](https://openrouteservice.org/plans/) pour les adresses et itinéraires. Conserver MapLibre sous réserve des notices et vérifier la [politique des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/), notamment attribution, identification et cache. Aucun test de charge effectué.
+4. Avant diffusion, vérifier les quotas du compte et les conditions du forfait [openrouteservice](https://openrouteservice.org/plans/) pour les adresses et itinéraires. Conserver MapLibre sous réserve des notices et vérifier la [politique des tuiles OSM](https://operations.osmfoundation.org/policies/tiles/), notamment attribution, identification et cache. Aucun test de charge effectué.
 5. Si une clé partagée devient nécessaire, étudier un intermédiaire avec plafonnement, cache autorisé et limitation des données de localisation. [Cloudflare Workers Free](https://developers.cloudflare.com/workers/platform/limits/) annonçait 100 000 requêtes/jour et 10 ms de CPU par invocation. Aucun déploiement testé. Météo-France Open Data et CAMS en accès direct restent des pistes non testées.
 
-Sources consultées le 23/12/2026, sauf les conditions commerciales openrouteservice qui restent à confirmer. Revoir les offres et archiver les réponses écrites avant publication.
+Sources de l’étude initiale consultées le 23/12/2026. [Réponse de l’équipe openrouteservice](https://ask.openrouteservice.org/t/8164) sur l’usage commercial dans les limites du forfait Standard. Revoir les offres et archiver les réponses écrites avant publication.

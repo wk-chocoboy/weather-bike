@@ -27,7 +27,7 @@ data class Ride(
 /**
  * Conditions du départ [time] en secondes Unix. Températures en °C, vent et rafales en km/h.
  * [risk] en % et [mm] en millimètres concernent l’heure qui commence à [time].
- * [wetNow] indique un cumul actuel positif dans la réponse météo, indépendamment du radar.
+ * [wetNow] indique un cumul actuel positif dans la réponse météo.
  */
 data class Hour(
     val time: Long, val temp: Double?, val feels: Double?, val humidity: Int?,

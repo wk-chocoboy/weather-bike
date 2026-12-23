@@ -67,8 +67,30 @@ internal enum class TripPage(@StringRes private val labelRes: Int) {
     val label get() = labelText(labelRes)
 }
 
-/** Adresses et tracé restent en mémoire avec le modèle. Une nouvelle paire invalide
- * le trajet complet. Une actualisation météo réutilise la géométrie existante. */
+// Deux trajets au maximum, en mémoire uniquement. Le sens de parcours compte.
+internal class RecentTrips {
+    class Entry(val at: Long, val path: CycleRoute) {
+        var weather: Pair<Long, List<Forecast?>>? = null
+        var air: Pair<Long, List<AirForecast?>>? = null
+    }
+    private val paths = LinkedHashMap<Pair<Place, Place>, Entry>()
+    fun remember(a: Place, b: Place, at: Long, path: CycleRoute): Entry {
+        paths.remove(a to b)
+        val entry = Entry(at, path)
+        paths[a to b] = entry
+        if (paths.size > 2) paths.remove(paths.keys.first())
+        return entry
+    }
+    fun find(a: Place, b: Place, stamp: Long): Entry? {
+        paths.entries.removeAll { stamp - it.value.at !in 0 until 1800L }
+        return paths[a to b]
+    }
+    fun clear() = paths.clear()
+}
+
+internal fun recentTripWeather(stamp: Long, updated: Long, first: Long?) =
+    first != null && stamp - first in 0..3599 && !needsWeather(stamp - updated, false)
+
 internal class TripModel(private val key: TripKey, private val scope: CoroutineScope) {
     val bundledKey get() = key.bundled
     var configured by mutableStateOf(key.configured)
@@ -97,9 +119,13 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
         private set
     private var job: Job? = null
 
+    private val paths = RecentTrips()
+    private var active: RecentTrips.Entry? = null
+
     suspend fun saveKey(value: String) {
         check(!key.bundled)
         withContext(Dispatchers.IO) { key.save(value) }
+        paths.clear()
         configured = key.configured
         if (!configured) clear() else calculate()
     }
@@ -107,6 +133,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     suspend fun search(term: String) = withContext(Dispatchers.IO) { Ors.search(key.read(), term) }
 
     fun clear() {
+        paths.clear()
         from = null
         to = null
         departure = 0L
@@ -135,6 +162,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
         page = TripPage.EDIT
         selected = 0
         forecasts = emptyList()
+        active = null
         route = null
         val a = from ?: return
         val b = to ?: return
@@ -146,9 +174,12 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
         job = scope.launch {
             pending = labelText(R.string.trip_computing)
             try {
-                val path = withContext(Dispatchers.IO) { Ors.route(key.read(), a, b) }
-                route = path
-                loadWeather(path)
+                val entry = paths.find(a, b, now()) ?: withContext(Dispatchers.IO) {
+                    Ors.route(key.read(), a, b)
+                }.let { paths.remember(a, b, now(), it) }
+                active = entry
+                route = entry.path
+                loadWeather(entry)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -159,34 +190,55 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     }
 
     fun refresh(stamp: Long, force: Boolean = false) {
-        val path = route ?: return
+        val entry = active ?: return
         if (pending.isNotEmpty()) return
         val first = forecasts.firstOrNull()?.hours?.firstOrNull()
-        if (!force && (error.isNotEmpty() || stamp - updated in 0..1799 &&
-                first != null && stamp - first.time in 0..3599)) return
-        job = scope.launch { loadWeather(path) }
+        if (!force && error.isNotEmpty()) return
+        if (recentTripWeather(stamp, updated, first?.time) && !needsWeather(stamp - updated, force)) return
+        job = scope.launch { loadWeather(entry, force) }
     }
 
-    private suspend fun loadWeather(path: CycleRoute) {
+    private suspend fun loadWeather(entry: RecentTrips.Entry, force: Boolean = false) {
         // Les deux séries restent en mémoire avec ce tracé. La tenue n’attend jamais CAMS.
-        airJob?.cancel()
-        loadingAir = true
-        air = emptyList()
-        airJob = scope.launch {
-            air = try {
-                withContext(Dispatchers.IO) { routeAir(path) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
+        val stamp = now()
+        val path = entry.path
+        val savedAir = entry.air?.takeIf { (time, data) ->
+            stamp - time in 0..3599 && data.all { it?.covers(stamp) == true }
+        }
+        if (savedAir != null) {
+            air = savedAir.second
             loadingAir = false
+        } else if (!loadingAir) {
+            loadingAir = true
+            air = emptyList()
+            airJob = scope.launch {
+                air = try {
+                    withContext(Dispatchers.IO) { routeAir(path) }.also {
+                        entry.air = now() to it
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                loadingAir = false
+            }
+        }
+        if (!force) entry.weather?.let { (time, data) ->
+            if (data.all { recentTripWeather(stamp, time, it?.hours?.firstOrNull()?.time) }) {
+                forecasts = data
+                updated = time
+                pending = ""
+                error = ""
+                return
+            }
         }
         pending = labelText(R.string.weather_loading)
         error = ""
         try {
             forecasts = withContext(Dispatchers.IO) { routeWeather(path) }
             updated = now()
+            entry.weather = updated to forecasts
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -103,17 +103,4 @@ class WeatherTest : ResourceFixture() {
         assertTrue(runCatching { parseForecast("{}",t) }.isFailure)
         assertTrue(runCatching { parseForecast("not JSON",t) }.isFailure)
     }
-    private fun manifest(host: String) = """{"host":"$host","radar":{
-        "past":[{"time":$t,"path":"/v2/radar/$t"},{"time":${t-600},"path":"/v2/radar/${t-600}"},
-                {"time":${t+600},"path":"/v2/radar/x"},{"time":$t,"path":"/v2/radar/$t"}],
-        "nowcast":[{"time":$t,"path":"/v2/radar/forecast"}]}}"""
-    @Test fun onlyUniqueObservedFrames() {
-        val frames = observations(manifest("https://tilecache.rainviewer.com"),t)
-        assertEquals(listOf(t-600,t),frames.map { it.time })
-        assertTrue(frames.last().tiles.endsWith("/512/{z}/{x}/{y}/2/1_1.png"))
-    }
-    @Test fun untrustedAndExpiredRadar() {
-        assertTrue(runCatching { observations(manifest("https://example.com"),t) }.isFailure)
-        assertTrue(runCatching { observations(manifest("https://tilecache.rainviewer.com"),t+15000) }.isFailure)
-    }
 }

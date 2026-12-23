@@ -26,17 +26,14 @@ class Unavailable(val status: Int) : IOException()
  * Lecture HTTPS bloquante des réponses texte. Les appelants Android utilisent Dispatchers.IO.
  * Le statut HTTP est conservé dans [Unavailable] pour distinguer quota, refus et panne.
  */
-fun fetch(url: String, revalidate: Boolean = false): String {
+fun fetch(url: String): String {
     val connection = URL(url).openConnection() as HttpsURLConnection
     return try {
-        if (revalidate) {
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache")
-        }
         connection.connectTimeout = 8000
         connection.readTimeout = 12000
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)")
+        ApiUsage.weather(url)
         if (connection.responseCode != 200) throw Unavailable(connection.responseCode)
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally { connection.disconnect() }
@@ -63,7 +60,7 @@ internal const val fields = "temperature_2m,apparent_temperature,relative_humidi
  */
 fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
     "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
-    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=${DepartureRules.coverage + 2}&past_hours=1" +
+    "&current=${fields.replace("wind_gusts_10m,", "")}&hourly=$fields,precipitation_probability&forecast_hours=${DepartureRules.coverage + 2}&past_hours=1" +
     "&forecast_days=7&daily=weather_code,temperature_2m_min,temperature_2m_max," +
     "precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max"
 

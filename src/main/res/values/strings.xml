@@ -26,7 +26,6 @@
     <string name="common_close">×</string>
     <string name="common_degree">%1$s°</string>
     <string name="common_departure">Départ</string>
-    <string name="common_interval">%1$s – %2$s</string>
     <string name="common_metres">%1$s m</string>
     <string name="common_middle">Mi-parcours</string>
     <string name="common_minus">−</string>
@@ -47,7 +46,6 @@
     <string name="credit_open_meteo">© Open-Meteo</string>
     <string name="credit_osm">© OpenStreetMap</string>
     <string name="credit_osm_contributors">© OpenStreetMap contributors</string>
-    <string name="credit_rainviewer">© RainViewer</string>
     <string name="credit_story">Open-Meteo · CC BY 4.0 · openrouteservice.org</string>
     <string name="credit_trip">© openrouteservice.org by HeiGIT · © OpenStreetMap contributors · Météo adaptée d’Open-Meteo · Air © CAMS</string>
     <string name="credit_weather">Météo adaptée d’Open-Meteo · CC BY 4.0</string>
@@ -71,4 +69,8 @@
     <string name="tab_today">Aujourd’hui</string>
     <string name="tab_trip">Trajet</string>
     <string name="tab_week">Semaine</string>
+    <string name="api_usage">Consommation des API</string>
+    <string name="api_totals">Open-Meteo · %1$,.1f unités estimées\nMétéo · %2$d\nQualité de l’air · %3$d\nRecherche de villes · %4$d\nTrajet · météo %5$d · air %6$d\n\nHeiGIT · adresses %7$d · itinéraires %8$d\nOpenStreetMap · tuiles %9$d</string>
+    <string name="api_month">Ce mois</string>
+    <string name="api_note">Tentatives sur ce téléphone depuis la mise à jour, erreurs comprises. Les unités sont une estimation du quota Open-Meteo. Aucun lieu enregistré par le compteur.</string>
 </resources>

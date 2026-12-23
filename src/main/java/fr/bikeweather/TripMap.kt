@@ -30,6 +30,15 @@ import org.maplibre.android.style.sources.*
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
+internal val tileClient by lazy {
+    okhttp3.OkHttpClient.Builder().followRedirects(false).addInterceptor { chain ->
+        val request = chain.request().newBuilder()
+            .header("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)").build()
+        if (request.url.host == "tile.openstreetmap.org") ApiUsage.record(ApiCall.TILE)
+        chain.proceed(request)
+    }.build()
+}
+
 private fun Place.geoPoint() = Point.fromLngLat(lon, lat)
 
 private fun tripStyle(route: CycleRoute): Style.Builder {

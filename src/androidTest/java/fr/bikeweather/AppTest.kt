@@ -55,15 +55,15 @@ class AppTest {
         Assert.assertFalse(storage.configured)
     }
 
-    @Test fun radarStartsAtThirtyMinutesEvenAfterUpgrade() {
-        prefs.edit().putBoolean("shortRadar", false).commit()
-        val model = WeatherModel(app, "test-weather")
-        // En arrière-plan, les sélecteurs restent testables sans carte ni accès réseau.
-        ui.setContent { Radar(Place("Bezons", 48.93, 2.21), ZoneId.of("Europe/Paris"), false, model) }
-        ui.onNodeWithText(app.getString(R.string.radar_half_hour)).assertIsSelected()
-        for (window in listOf(app.getString(R.string.radar_hour), app.getString(R.string.radar_day), app.getString(R.string.radar_half_hour))) {
-            ui.onNodeWithText(window).performClick().assertIsSelected()
-        }
+    @Test fun usageIsAvailableInTestSettings() {
+        seedForecast()
+        start()
+        ui.onNodeWithContentDescription(app.getString(R.string.common_settings)).performClick()
+        ui.onNodeWithText(app.getString(R.string.api_usage)).performScrollTo().performClick()
+        ui.onNodeWithText(app.getString(R.string.api_month)).assertExists()
+        ui.onNodeWithText(app.getString(R.string.api_note)).assertExists()
+        ui.onNodeWithText(app.getString(R.string.action_close)).performClick()
+        ui.onNodeWithText(app.getString(R.string.action_cancel)).performClick()
     }
 
     @Test fun rideSettingsSurviveRestartAndUpgrade() {
@@ -86,8 +86,8 @@ class AppTest {
     @Test fun weekOpensDetailsAndPreservesDeparture() {
         seedForecast()
         start()
-        ui.waitUntil(5000) { ui.onAllNodesWithText(app.getString(R.string.common_percent, 85)).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("departureHour-1").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("departureHour-1").performClick()
         ui.waitForIdle()
         ui.onNodeWithText(app.getString(R.string.tab_week)).performClick()
         ui.onNodeWithText(app.getString(R.string.week_title)).assertIsDisplayed()
@@ -95,14 +95,14 @@ class AppTest {
         ui.onNodeWithText(app.getString(R.string.week_total, "2,1 mm")).assertIsDisplayed()
         ui.onNodeWithText(app.getString(R.string.week_gust, app.getString(R.string.common_speed, 34))).assertIsDisplayed()
         ui.onNodeWithTag("tab-TODAY").performClick()
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).assertIsSelected()
+        ui.onNodeWithTag("departureHour-1").assertIsSelected()
     }
 
     @Test fun todayStoryKeepsDepartureWhenCancelled() {
         seedForecast()
         start()
-        ui.waitUntil(5000) { ui.onAllNodesWithText(app.getString(R.string.common_percent, 85)).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).performClick()
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("departureHour-1").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("departureHour-1").performClick()
         ui.waitForIdle()
         ui.onNodeWithText(app.getString(R.string.story_share_ride)).performScrollTo().performClick()
         for (message in StoryMessage.entries) {
@@ -111,7 +111,7 @@ class AppTest {
         ui.onNodeWithText(app.getString(R.string.story_photo)).assertExists()
         ui.onNodeWithText(app.getString(R.string.story_landscape)).assertExists()
         ui.onNodeWithText(app.getString(R.string.action_cancel)).performClick()
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).assertIsSelected()
+        ui.onNodeWithTag("departureHour-1").assertIsSelected()
     }
 
     @Test fun offlineDepartureAndSettings() {
@@ -130,7 +130,7 @@ class AppTest {
         ui.onNodeWithTag("air-hour-1").assertIsSelected()
         ui.onNodeWithContentDescription(app.getString(R.string.action_close)).performClick()
         ui.onNodeWithText(app.getString(R.string.weather_air_badge, 67, app.getString(R.string.weather_air_poor))).assertIsDisplayed()
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).assertIsSelected()
+        ui.onNodeWithTag("departureHour-1").assertIsSelected()
         ui.onNodeWithText(app.getString(R.string.weather_rain_badge, app.getString(R.string.common_percent, 85))).performClick()
         ui.onNodeWithText(app.getString(R.string.weather_rain_card, app.getString(R.string.common_percent, 85)), substring = true).assertIsDisplayed()
         ui.onNodeWithText(app.getString(R.string.today_back_to_top)).performScrollTo().performClick()
@@ -144,7 +144,7 @@ class AppTest {
         ui.onNodeWithText(app.getString(R.string.weather_wind_badge, 12, 23)).assertIsDisplayed().performClick()
         ui.onNodeWithText(app.getString(R.string.weather_wind_title)).assertIsDisplayed()
         ui.onNodeWithText("37").performClick()
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).assertIsSelected()
+        ui.onNodeWithTag("departureHour-1").assertIsSelected()
         ui.onNodeWithText(app.getString(R.string.weather_wind_action)).performScrollTo().performClick()
         ui.onNodeWithText(app.getString(R.string.action_close)).performClick()
         ui.onNodeWithText(app.getString(R.string.weather_air_action)).performScrollTo().assertIsDisplayed()
@@ -168,17 +168,25 @@ class AppTest {
         prefs.edit().putString("raw",data.toString()).commit()
         start()
         ui.onNodeWithTag("tab-WHEN_RIDE").performClick()
-        ui.waitUntil(5000) { ui.onAllNodesWithTag("whenChart").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithTag("whenChart").performScrollToIndex(4)
-        ui.onNodeWithTag("whenHour-4").assertIsSelected()
+        ui.waitUntil(5000) { ui.onAllNodesWithTag("departures").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("departures").performScrollToIndex(4)
+        ui.onNodeWithTag("departureHour-4").assertIsSelected()
         ui.onNodeWithTag("whenChoose").assertIsNotEnabled()
-        ui.onNodeWithTag("whenChart").performScrollToIndex(8)
-        ui.onNodeWithTag("whenHour-8").performClick()
+        ui.onNodeWithTag("departures").performScrollToIndex(8)
+        ui.onNodeWithTag("departureHour-8").performClick()
+        fun compareScore(): String {
+            ui.onNodeWithText(app.getString(R.string.when_compare)).assertExists()
+            ui.onNodeWithText(app.getString(R.string.when_score)).assertExists()
+            val texts = ui.onNodeWithTag("departureHour-8").assertIsSelected().fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+            return texts.single { it.text.toIntOrNull() in 0..100 }.text
+        }
+        val score = compareScore()
         ui.onNodeWithTag("whenChoose").performScrollTo().performClick()
         ui.onNodeWithTag("tripPlannedTime").assertExists()
         ui.onNodeWithTag("tab-TODAY").performClick()
         ui.waitForIdle()
-        ui.onNodeWithText(app.getString(R.string.common_percent,12)).assertIsSelected()
+        Assert.assertEquals(score, compareScore())
     }
 
     @Test fun bestDepartureSelectsTheRecommendedHour() {
@@ -201,7 +209,7 @@ class AppTest {
         ui.waitUntil(5000) { ui.onAllNodesWithText(choose).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(choose).performScrollTo().performClick()
         ui.waitForIdle()
-        ui.onNodeWithText(app.getString(R.string.common_percent,2)).assertIsSelected()
+        ui.onNodeWithTag("departureHour-7").assertIsSelected()
         ui.onNodeWithText(app.getString(R.string.slot_chosen)).assertExists()
     }
 
@@ -240,7 +248,7 @@ class AppTest {
         }
         checkSelection()
         Assert.assertEquals(bounds.left, focus().left, ui.density.density * 4)
-        ui.onNodeWithText(app.getString(R.string.common_percent, 85)).performClick()
+        ui.onNodeWithTag("departureHour-1").performClick()
         checkSelection()
         ui.onNodeWithText(app.getString(R.string.outfit_rain)).assertExists()
         ui.onNodeWithText("Sous la veste", substring = true).assertDoesNotExist()

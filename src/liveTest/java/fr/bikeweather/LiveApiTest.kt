@@ -85,43 +85,4 @@ class LiveApiTest : ResourceFixture() {
         tile("https://tile.openstreetmap.org/{z}/{x}/{y}.png", 9, 256)
     }
 
-    @Test fun precipitationMap() {
-        val area = Area(Place("Bezons",48.92426,2.2128))
-        val grid = parseGrid(fetch(area.url()),area,now())
-        val quarters = grid.intervals(15)
-        check(quarters.size == 96 && quarters.first().start <= now() && quarters.first().end > now())
-        val hours = grid.intervals(60)
-        check(hours.size == 24 && hours.last().end > now())
-        hours.forEachIndexed { index, hour ->
-            check(hour.amounts.size == SIDE*SIDE)
-            val sum = quarters.subList(4*index,4*index+4).sumOf { it.localMm!! }
-            check(abs(sum-hour.localMm!!) < 1e-6)
-        }
-        println("Début UTC ${Instant.ofEpochSecond(grid.first)}, cumuls horaires au centre : ${hours.map { it.localMm }}")
-    }
-
-    @Test fun aromeMap() {
-        val place = Place("Bezons", 48.92426, 2.2128)
-        val box = AromeBox.around(place)!!
-        val forecast = box.parse(fetch(box.url()))
-        val area = Area(place)
-        val grid = parseGrid(fetch(area.url()), area, now())
-        val frames = forecast.frames(grid.first, 15)
-        check(frames.isNotEmpty() && frames.last().end >= grid.first + 86400)
-        val images = grid.intervals(15, frames)
-        check(images.all { it.hd != null && it.localMm != null && it.pixels(area).size == IMAGE_SIDE * IMAGE_SIDE })
-        println("AROME HD · ${images.size} images, dont ${images.count { it.end - it.start == 900L }} au quart d'heure")
-    }
-
-    @Test fun rainHistory() {
-        val raw = fetch(RADAR_FEED, revalidate = true)
-        val stamp = now()
-        val frames = observations(raw, stamp)
-        println("${Instant.ofEpochSecond(stamp)} · ${frames.size} images · ${frames.map { Instant.ofEpochSecond(it.time) }}")
-        check(frames.size >= 2 && stamp - frames.last().time in 0..1800)
-        check(frames.zipWithNext().all { (a,b) -> a.time < b.time })
-        val distinct = frames.map { tile(it.tiles, 7, 512) }.distinct().size
-        // Une série entièrement sèche peut contenir des images identiques.
-        println("$distinct images distinctes")
-    }
 }

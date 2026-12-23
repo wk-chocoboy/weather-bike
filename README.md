@@ -1,10 +1,21 @@
-# Bike Weather · Android 0.1.29
+# Bike Weather · Android 0.1.30
 
-**Version corrigée validée sur téléphone · ARM64 · code 34.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Sélecteur V3 validé sur téléphone · ARM64 · code 35.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+
+### Comparer les départs
+
+Dans **Aujourd’hui** et **Quand rouler ?**, faites défiler les 24 prochaines heures. Sous la température, la note sur 100 évalue toute la sortie. Touchez **Score sur 100 ⓘ** pour comprendre les couleurs. L’heure choisie reste sur fond sombre. Les départs recommandés apparaissent en vert pâle.
+
+Dans Aujourd’hui, la sélection actualise la tenue. Les probabilités de pluie restent visibles dans les informations météo et dans les sélecteurs de Trajet et Ma Story.
+
+La version de test permet de suivre les appels depuis **Réglages → Mon trajet → Consommation des API**. Les totaux concernent uniquement ce téléphone.
+
+- [Recette et maintenance · 0.1.30](docs/recette-0.1.30.md)
+- [Suivi Excel · 0.1.30](docs/BikeWeather-0.1.30-UAT.xlsx)
 
 ### Quand rouler ?
 
-Le quatrième onglet remplace Radar. Ouvrez-le depuis la navigation ou la carte **Pluie** d’Aujourd’hui. Faites glisser les heures ou touchez une barre pour comparer les départs sur 24 h. La note tient compte de toute la sortie. Touchez le bandeau pour retrouver le départ conseillé.
+Le quatrième onglet remplace Radar. Ouvrez-le depuis la navigation ou la carte **Pluie** d’Aujourd’hui. Touchez le bandeau pour retrouver le départ conseillé.
 
 **Planifier un trajet** ouvre Trajet et sélectionne aussi le départ dans Aujourd’hui, même pour demain. Une simple comparaison conserve le choix précédent. Les mentions de Radar dans les anciennes versions décrivent la branche `radar-actif`.
 
@@ -39,7 +50,7 @@ Le pédalage est accéléré de 10 %. Les rayons à contour sombre et intérieur
 
 ### Modifier les libellés · 0.1.22
 
-Les textes français sont regroupés dans [dix fichiers XML](src/main/res/values). Pour changer le lien sous la cycliste uniquement dans **Aujourd’hui**, modifier `today_avatar_link` dans [strings_today.xml](src/main/res/values/strings_today.xml). Le [guide](docs/recette-0.1.22.md) explique les références partagées et les formats dynamiques.
+Les textes français sont regroupés dans [neuf fichiers XML](src/main/res/values). Pour changer le lien sous la cycliste uniquement dans **Aujourd’hui**, modifier `today_avatar_link` dans [strings_today.xml](src/main/res/values/strings_today.xml). Le [guide](docs/recette-0.1.22.md) explique les références partagées et les formats dynamiques.
 
 **Contrôles 0.1.22** — 82 tests JVM réussis. L’APK contient les 393 chaînes et les 8 tableaux de la migration. Les tests d’interface ont été compilés. L’utilisateur a validé la version sur téléphone.
 

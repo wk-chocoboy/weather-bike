@@ -78,6 +78,7 @@ internal object Ors {
     private fun call(key: String, request: Request.Builder): String {
         val message = request.header("Authorization", key)
             .header("User-Agent", "BikeWeather/0.1.12 (Android fr.bikeweather)").build()
+        ApiUsage.record(if (message.method == "POST") ApiCall.ROUTE else ApiCall.ADDRESS)
         return http.newCall(message).execute().use {
             if (!it.isSuccessful) throw Unavailable(it.code)
             it.body?.string() ?: throw IOException()
@@ -109,8 +110,11 @@ private fun CycleRoute.query(): String {
         "&timeformat=unixtime&forecast_hours=$horizon&past_hours=1"
 }
 
+internal fun routeAirUrl(route: CycleRoute) =
+    "https://air-quality-api.open-meteo.com/v1/air-quality?${route.query()}&hourly=european_aqi"
+
 internal fun routeAir(route: CycleRoute): List<AirForecast?> {
-    val raw = fetch("https://air-quality-api.open-meteo.com/v1/air-quality?${route.query()}&hourly=european_aqi")
+    val raw = fetch(routeAirUrl(route))
     return parseTripAir(raw)
 }
 
@@ -120,10 +124,13 @@ internal fun parseTripAir(raw: String): List<AirForecast?> {
     return List(3) { i -> runCatching { parseAir(results.getJSONObject(i).toString()) }.getOrNull() }
 }
 
+internal fun routeWeatherUrl(route: CycleRoute) =
+    "https://api.open-meteo.com/v1/forecast?${route.query()}&timezone=auto&wind_speed_unit=kmh" +
+        "&hourly=$fields,precipitation_probability"
+
 internal fun routeWeather(route: CycleRoute): List<Forecast?> {
     val count = route.horizon
-    val raw = fetch("https://api.open-meteo.com/v1/forecast?${route.query()}&timezone=auto&wind_speed_unit=kmh" +
-        "&hourly=$fields,precipitation_probability")
+    val raw = fetch(routeWeatherUrl(route))
     return parseTripWeather(raw, now(), count)
 }
 

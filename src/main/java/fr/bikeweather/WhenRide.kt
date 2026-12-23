@@ -2,6 +2,7 @@ package fr.bikeweather
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +50,6 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
     val selected = pager.currentPage.coerceIn(hours.indices)
     val current = hours[selected]
     val rating = plan.ratings.getOrNull(selected) ?: DepartureRating()
-    var info by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tab_when),Modifier.weight(1f),style = MaterialTheme.typography.titleLarge)
         DurationMenu(ride.minutes) { settings(ride.copy(minutes = it)) }
@@ -79,19 +79,7 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
         }
         if (pick != null) AnimatedRide(best,bestKit,Modifier.fillMaxWidth(.39f).aspectRatio(1.21f))
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.when_compare),Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { info = true },contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(stringResource(R.string.when_score),fontSize = 12.sp)
-        }
-    }
-    if (info) AlertDialog(onDismissRequest = { info = false },
-        title = { Text(stringResource(R.string.when_compare)) },
-        text = { Text(stringResource(R.string.when_about),Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = { info = false }) { Text(stringResource(R.string.action_close)) } })
-
-    DeparturePicker(hours,f.zone,pager,plan,chart = true) {}
-    GradeLegend()
+    DepartureComparison(hours, f.zone, pager, plan) {}
     HorizontalDivider()
     DepartureDetails(f,current,ride,now,rating,air,plan.stale)
     Button(enabled = rating.score != null && !pager.isScrollInProgress,modifier = Modifier.testTag("whenChoose").fillMaxWidth().heightIn(min = 48.dp),
@@ -181,6 +169,28 @@ private fun DepartureDetails(f: Forecast, hour: Hour, ride: Ride, now: Long, rat
                 Caption(stringResource(R.string.when_later,later.gust!!,comparisonTime(later.time,now,f.zone)))
             else if (gust != null) Caption(stringResource(R.string.when_gust,gust))
         }
+    }
+}
+
+@Composable
+internal fun DepartureComparison(
+    hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan, choose: (Long) -> Unit
+) {
+    var info by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.when_compare),Modifier.weight(1f),style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { info = true },contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(stringResource(R.string.when_score),fontSize = 12.sp)
+            }
+        }
+        if (info) AlertDialog(onDismissRequest = { info = false },
+            title = { Text(stringResource(R.string.when_compare)) },
+            text = { Text(stringResource(R.string.when_about),Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { info = false }) { Text(stringResource(R.string.action_close)) } })
+
+        DeparturePicker(hours, zone, pager, plan, choose)
+        GradeLegend()
     }
 }
 

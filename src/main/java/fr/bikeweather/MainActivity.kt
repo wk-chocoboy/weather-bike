@@ -218,7 +218,7 @@ internal fun Hour.icon(): Int = when {
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
 @Composable
-internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, chart: Boolean = false, choose: (Long) -> Unit) {
+internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
         snapshotFlow { pager.currentPage }.collect { index ->
@@ -236,25 +236,24 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
         val slide = Modifier.offset {
             IntOffset(layout.shift(pager.currentPage, pager.currentPageOffsetFraction), 0)
         }
-        val foot = if (plan == null || chart) 0.dp else 8.dp
+        val foot = if (plan == null) 0.dp else 8.dp
         Box(Modifier.matchParentSize().padding(bottom = foot), contentAlignment = Alignment.Center) {
             Box(slide.width(width).padding(horizontal = gap).fillMaxHeight().background(Ink, pill)
                 .testTag("departureFocus"))
         }
         HorizontalPager(
-            state = pager, modifier = Modifier.fillMaxWidth().testTag(if (chart) "whenChart" else "departures"),
+            state = pager, modifier = Modifier.fillMaxWidth().testTag("departures"),
             pageSize = PageSize.Fixed(width), beyondViewportPageCount = layout.slots / 2,
             contentPadding = with(density) { PaddingValues(start = layout.start.toDp(), end = layout.end.toDp()) }
         ) { index ->
             val item = hours[index]
             val label = time(item.time, zone, "HH'h'mm")
-            val rating = plan?.ratings?.getOrNull(index)
+            val rating = plan?.let { it.ratings.getOrNull(index) ?: DepartureRating() }
             val grade = rating?.grade()
             val status = grade?.let { stringResource(rating.hazard?.label() ?: it.label) }
-            val result = if (chart) rating ?: DepartureRating() else null
-            val recommended = !chart && plan?.compatible?.contains(index) == true
+            val recommended = plan?.compatible?.contains(index) == true
             Column(slide.fillMaxWidth().padding(horizontal = gap)
-                .then(if (chart) Modifier.testTag("whenHour-$index") else Modifier)
+                .testTag("departureHour-$index")
                 .semantics {
                     selected = pager.currentPage == index
                     if (status != null) stateDescription = status
@@ -262,9 +261,9 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                 .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
               Box(Modifier.fillMaxWidth().background(
                   if (recommended && pager.currentPage != index) Color(0x192da05d) else Color.Transparent,pill)) {
-                DepartureHour(item, label, result, false, Modifier.fillMaxWidth())
+                DepartureHour(item, label, rating, false, Modifier.fillMaxWidth())
                 // Seule la partie du texte qui traverse le cadre devient claire.
-                DepartureHour(item, label, result, true, Modifier.matchParentSize().clearAndSetSemantics {}
+                DepartureHour(item, label, rating, true, Modifier.matchParentSize().clearAndSetSemantics {}
                     .drawWithCache {
                         val mask = Path().apply { addOutline(pill.createOutline(size, layoutDirection, this@drawWithCache)) }
                         val direction = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
@@ -281,12 +280,8 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                             }
                         }
                     })
-                if (!chart && grade == DepartureGrade.DANGER)
-                    Text(stringResource(R.string.slot_symbol),Modifier.align(Alignment.TopEnd)
-                        .background(grade.color,pill).padding(horizontal = 2.dp),
-                        color = Color.White,fontSize = 10.sp,lineHeight = 13.sp)
               }
-              if (!chart && plan != null) Box(Modifier.fillMaxWidth().height(foot).padding(horizontal = 5.dp)
+              if (plan != null) Box(Modifier.fillMaxWidth().height(foot).padding(horizontal = 5.dp)
                   .padding(top = 4.dp).background(grade?.color ?: Color.Transparent,pill))
             }
         }
@@ -301,17 +296,17 @@ private fun DepartureHour(item: Hour, label: String, result: DepartureRating?, l
         if (light) Spacer(Modifier.size(24.dp))
         else Image(painterResource(item.icon()), item.description, Modifier.size(24.dp))
         Text(item.temp?.let { stringResource(R.string.common_degree, it.roundToInt()) } ?: stringResource(R.string.common_missing), fontWeight = FontWeight.Bold, color = color)
-        if (result != null) {
-            val grade = result.grade()
-            Box(Modifier.fillMaxWidth().height(64.dp).padding(4.dp),contentAlignment = Alignment.BottomCenter) {
-                if (!light) Box(Modifier.fillMaxWidth().fillMaxHeight(((result.score ?: 0.0)/100).toFloat().coerceIn(.1f,1f))
-                    .background(grade.color,RoundedCornerShape(5.dp)))
-            }
-            Text(if (result.hazard != null) stringResource(R.string.slot_symbol)
-                else result.displayScore()?.toString() ?: stringResource(R.string.common_missing),
-                color = if (!light && result.hazard != null) grade.color else color,fontSize = 12.sp)
-        } else Text(item.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing), fontSize = 12.sp,
-            color = if (light) Color(0xffb4d9ff) else Color(0xff28599f))
+        val value = when {
+            result == null -> item.risk?.let { stringResource(R.string.common_percent, it) }
+            result.hazard != null -> stringResource(R.string.slot_symbol)
+            else -> result.displayScore()?.toString()
+        }
+        Text(value ?: stringResource(R.string.common_missing), fontSize = 12.sp,
+            color = when {
+                light -> Color(0xffb4d9ff)
+                result?.hazard != null -> DepartureGrade.DANGER.color
+                else -> Color(0xff28599f)
+            })
     }
 }
 
@@ -348,8 +343,6 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         scope.launch { rainDetails.bringIntoView() }
     }, openAir = { airOpen = true }, avatarLabel = R.string.today_avatar_link)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.common_departure), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Caption(stringResource(R.string.today_profile, ride.speed, ride.effort.title, ride.minutes))
             if (h.time != f.hours.first().time && time(h.time, zone, "dd/MM") != time(f.hours.first().time, zone, "dd/MM"))
@@ -360,7 +353,7 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         scope.launch { pager.animateScrollToPage(index) }
     }
     key(f.hours.first().time) {
-        DeparturePicker(f.hours, zone, pager, plan, choose = choose)
+        DepartureComparison(f.hours, zone, pager, plan, choose)
     }
     HorizontalDivider()
     if (advice == null) Text(stringResource(R.string.error_no_outfit))
@@ -513,6 +506,24 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                     RadioButton(value.sensitivity == option, { value = value.copy(sensitivity = option) })
                     Text(option.title)
                 }
+            }
+            if (BuildConfig.DEBUG) {
+                var show by remember { mutableStateOf(false) }
+                TextButton(onClick = { show = true }) { Text(stringResource(R.string.api_usage)) }
+                if (show) AlertDialog(onDismissRequest = { show = false },
+                    title = { Text(stringResource(R.string.api_usage)) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            for (month in listOf(false, true)) {
+                                SectionLabel(stringResource(if (month) R.string.api_month else R.string.tab_today))
+                                Text(ApiUsage.summary(month), fontSize = 14.sp)
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            Caption(stringResource(R.string.api_note))
+                        }
+                    }, confirmButton = {
+                        TextButton(onClick = { show = false }) { Text(stringResource(R.string.action_close)) }
+                    })
             }
         }
     }, confirmButton = { Button({ save(value) }) { Text(stringResource(R.string.action_apply)) } },

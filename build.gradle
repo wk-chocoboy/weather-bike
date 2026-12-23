@@ -11,13 +11,16 @@ android {
         applicationId 'fr.bikeweather'
         minSdk 26
         targetSdk 35
-        versionCode 34
+        versionCode 35
         if (project.hasProperty("arm64Only")) ndk { abiFilters "arm64-v8a" }
-        versionName '0.1.29'
+        versionName '0.1.30'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.test.resources.srcDir 'src/main/res/values'
-    buildFeatures { compose true }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

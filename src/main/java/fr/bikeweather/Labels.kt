@@ -8,6 +8,7 @@ import java.util.Locale
 class BikeWeatherApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        ApiUsage.init(this)
         Labels.read = resources::getString
     }
 }

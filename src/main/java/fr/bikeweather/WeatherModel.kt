@@ -23,7 +23,6 @@ fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
 /**
  * État partagé des quatre onglets. Le ViewModel survit à la rotation de l’écran.
  * [store] sépare les préférences de l’application de celles des tests Android.
- * La fiche météo et les grilles de [RadarData] ont des durées de validité distinctes.
  */
 class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, "weather")
@@ -53,7 +52,6 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         private set
     private var airRequest: Job? = null
     private var airRetryAt = 0L
-    val radarData by lazy { RadarData(app.cacheDir) }
     internal val trip = TripModel(TripKey(app, store), viewModelScope)
     private var request: Job? = null
     private var retryAt = 0L
@@ -75,30 +73,37 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
      * d’afficher les conditions de la ville précédente sous le nouveau nom.
      */
     fun select(value: Place) {
-        if (place != value) {
-            airRequest?.cancel()
-            air = null
-            airStatus = ""
-            forecast = null
-            updated = 0
-            prefs.edit {
-                putString("name", value.name).putString("lat", value.lat.toString())
-                putString("lon", value.lon.toString()).remove("raw").remove("time")
-                    .remove("air").remove("airTime")
+        val previous = place
+        if (previous != null && previous.lat == value.lat && previous.lon == value.lon) {
+            if (previous.name != value.name) {
+                place = value
+                prefs.edit { putString("name", value.name) }
             }
-            place = value
+            if (!loading) load()
+            return
         }
+        airRequest?.cancel()
+        air = null
+        airStatus = ""
+        forecast = null
+        updated = 0
+        prefs.edit {
+            putString("name", value.name).putString("lat", value.lat.toString())
+            putString("lon", value.lon.toString()).remove("raw").remove("time")
+                .remove("air").remove("airTime")
+        }
+        place = value
         load()
     }
 
     /**
      * Recalcule les heures disponibles à partir du JSON local avant tout appel réseau.
-     * [force] permet de relire la météo avant 30 min. Le délai après HTTP 429 reste prioritaire.
+     * [force] permet de relire la météo après 2 min au lieu de 30 min. Le délai après HTTP 429 reste prioritaire.
      * Une fiche de moins de 6 h peut servir de secours si elle contient encore l’heure courante.
      */
     fun load(force: Boolean = false) {
         val target = place ?: return
-        loadAir(target, force)
+        loadAir(target)
         request?.cancel()
         request = viewModelScope.launch {
             loading = true
@@ -111,7 +116,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             else null
             forecast = cached
             updated = saved
-            if (cached == null || cached.days.isEmpty() || age >= 1800 || force) {
+            if (cached == null || cached.days.isEmpty() || needsWeather(age, force)) {
                 try {
                     if (now() < retryAt) throw Unavailable(429)
                     val (text, result) = withContext(Dispatchers.IO) {
@@ -133,7 +138,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     }
 
     // L’air a son propre cache et son propre quota. Une panne ne bloque jamais la météo.
-    private fun loadAir(target: Place, force: Boolean) {
+    private fun loadAir(target: Place) {
         if (airRequest?.isActive == true) return
         airRequest = viewModelScope.launch {
             val saved = prefs.getLong("airTime", 0)
@@ -144,7 +149,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             } else null
             air = cached
             airStatus = ""
-            if (!force && age < 3600 && cached?.covers(now()) == true) return@launch
+            if (age < 3600 && cached?.covers(now()) == true) return@launch
             airStatus = labelText(R.string.weather_air_refresh)
             try {
                 if (now() < airRetryAt) throw Unavailable(429)
