@@ -8,6 +8,7 @@ Le quatrième onglet remplace Radar. Ouvrez-le depuis la navigation ou la carte 
 
 **Planifier un trajet** ouvre Trajet et sélectionne aussi le départ dans Aujourd’hui, même pour demain. Une simple comparaison conserve le choix précédent. Les mentions de Radar dans les anciennes versions décrivent la branche `radar-actif`.
 
+- [Étude des API, essais Paris–Marseille et conditions de diffusion](docs/etude-api.md)
 - [Recette et maintenance · 0.1.29](docs/recette-0.1.29.md)
 - [Suivi Excel · 0.1.29](docs/BikeWeather-0.1.29-UAT.xlsx)
 
