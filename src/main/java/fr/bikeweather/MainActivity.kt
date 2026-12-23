@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -213,7 +214,7 @@ internal fun Hour.icon(): Int = when {
  * La valeur 0 suit « Maintenant ». Les autres choix gardent leur instant Unix.
  */
 @Composable
-internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, choose: (Long) -> Unit) {
+internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
         snapshotFlow { pager.currentPage }.collect { index ->
@@ -231,7 +232,8 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
         val slide = Modifier.offset {
             IntOffset(layout.shift(pager.currentPage, pager.currentPageOffsetFraction), 0)
         }
-        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+        val foot = if (plan == null) 0.dp else 8.dp
+        Box(Modifier.matchParentSize().padding(bottom = foot), contentAlignment = Alignment.Center) {
             Box(slide.width(width).padding(horizontal = gap).fillMaxHeight().background(Ink, pill)
                 .testTag("departureFocus"))
         }
@@ -242,9 +244,18 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
         ) { index ->
             val item = hours[index]
             val label = time(item.time, zone, "HH'h'mm")
-            Box(slide.fillMaxWidth().padding(horizontal = gap)
-                .semantics { selected = pager.currentPage == index }
+            val rating = plan?.ratings?.getOrNull(index)
+            val grade = rating?.grade()
+            val status = grade?.let { stringResource(rating.hazard?.label() ?: it.label) }
+            val recommended = plan?.compatible?.contains(index) == true
+            Column(slide.fillMaxWidth().padding(horizontal = gap)
+                .semantics {
+                    selected = pager.currentPage == index
+                    if (status != null) stateDescription = status
+                }
                 .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
+              Box(Modifier.fillMaxWidth().background(
+                  if (recommended && pager.currentPage != index) Color(0x192da05d) else Color.Transparent,pill)) {
                 DepartureHour(item, label, false, Modifier.fillMaxWidth())
                 // Seule la partie du texte qui traverse le cadre devient claire.
                 DepartureHour(item, label, true, Modifier.matchParentSize().clearAndSetSemantics {}
@@ -264,6 +275,13 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                             }
                         }
                     })
+                if (grade == DepartureGrade.DANGER)
+                    Text(stringResource(R.string.slot_symbol),Modifier.align(Alignment.TopEnd)
+                        .background(grade.color,pill).padding(horizontal = 2.dp),
+                        color = Color.White,fontSize = 10.sp,lineHeight = 13.sp)
+              }
+              if (plan != null) Box(Modifier.fillMaxWidth().height(foot).padding(horizontal = 5.dp)
+                  .padding(top = 4.dp).background(grade?.color ?: Color.Transparent,pill))
             }
         }
     }
@@ -287,9 +305,13 @@ private fun DepartureHour(item: Hour, label: String, light: Boolean, modifier: M
  * La durée du trajet agit sur la tenue. L’encart pluie reste celui du créneau sélectionné.
  */
 @Composable
-private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
+private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
                   air: AirForecast?, airStatus: String, scroll: ScrollState,
                   choose: (Long) -> Unit, openRadar: () -> Unit) {
+    val f = remember(full) { full.copy(hours = full.hours.take(DepartureRules.horizon)) }
+    val plan = remember(full, ride, currentTime, updated, air) {
+        DepartureRules.rank(full.hours,currentTime,updated,ride,air)
+    }
     val h = f.hours.find { it.time == chosen } ?: f.hours.first()
     val zone = f.zone
     val currentAir = air?.hours?.get(h.time)
@@ -306,7 +328,7 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
     if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }) { index ->
         scope.launch { pager.scrollToPage(index) }
     }
-    val advice = remember(f, h, ride, currentTime) { f.outfit(h, ride, currentTime) }
+    val advice = remember(full, h, ride, currentTime) { full.outfit(h, ride, currentTime) }
     RideWeather(h, advice, currentAir?.index, openWind = { windOpen = true }, openRain = {
         scope.launch { rainDetails.bringIntoView() }
     }, openAir = { airOpen = true }, avatarLabel = R.string.today_avatar_link)
@@ -319,15 +341,18 @@ private fun Today(f: Forecast, chosen: Long, ride: Ride, currentTime: Long, upda
                 Caption(time(h.time, zone, "dd/MM · HH:mm z"))
         }
     }
+    DepartureBanner(plan,zone,currentTime,pager.currentPage) { index ->
+        scope.launch { pager.animateScrollToPage(index) }
+    }
     key(f.hours.first().time) {
-        DeparturePicker(f.hours, zone, pager, choose)
+        DeparturePicker(f.hours, zone, pager, plan, choose)
     }
     HorizontalDivider()
     if (advice == null) Text(stringResource(R.string.error_no_outfit))
     else {
         Outfit(advice)
-        StoryButton(zone, f.hours.take(24), h) { slot, clock ->
-            f.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
+        StoryButton(zone, f.hours, h) { slot, clock ->
+            full.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
         }
     }
     Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -150,6 +150,30 @@ class AppTest {
         ui.onNodeWithText(app.getString(R.string.weather_air_action)).performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun bestDepartureSelectsTheRecommendedHour() {
+        seedForecast()
+        val data = JSONObject(prefs.getString("raw",null)!!)
+        val hourly = data.getJSONObject("hourly")
+        for (field in listOf("weather_code","precipitation","is_day","wind_speed_10m",
+                "wind_gusts_10m","precipitation_probability")) {
+            hourly.put(field,JSONArray((0..24).map { i ->
+                when (field) {
+                    "is_day" -> 1
+                    "precipitation_probability" -> if (i == 8) 2 else 90
+                    else -> 0
+                }
+            }))
+        }
+        prefs.edit().putString("raw",data.toString()).commit()
+        start()
+        val choose = app.getString(R.string.slot_choose)
+        ui.waitUntil(5000) { ui.onAllNodesWithText(choose).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(choose).performScrollTo().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText(app.getString(R.string.common_percent,2)).assertIsSelected()
+        ui.onNodeWithText(app.getString(R.string.slot_chosen)).assertExists()
+    }
+
     private fun seedForecast() {
         val start = now() / 3600 * 3600
         val data = JSONObject().put("timezone","Europe/Paris").put("hourly",JSONObject()

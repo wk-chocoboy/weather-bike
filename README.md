@@ -1,6 +1,15 @@
-# Bike Weather · Android 0.1.27
+# Bike Weather · Android 0.1.28
 
-**Version validée sur téléphone · ARM64 · code 32.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+**Version validée sur téléphone · ARM64 · code 33.** Bike Weather aide les cyclistes à préparer un trajet et à choisir leur tenue. Les quatre onglets couvrent la météo et la qualité de l’air, le trajet à vélo, les sept prochains jours et le radar animé.
+
+- [Règles et recette du sélecteur horaire · 0.1.28](docs/recette-0.1.28.md)
+- [Suivi Excel · 0.1.28](docs/BikeWeather-0.1.28-UAT.xlsx)
+
+### Choisir son départ · 0.1.28
+
+Dans **Aujourd’hui**, chaque barre évalue la sortie entière pour un départ à cette heure. Le bandeau indique une plage météo ou un seul départ. Le fond vert pâle repère les départs compatibles retenus. **Choisir** déplace le sélecteur et actualise la tenue. Changer les paramètres recalcule la recommandation sans déplacer la sélection.
+
+Les alertes rouges excluent les départs concernés. Le conseil repose sur les prévisions du lieu sélectionné et ne garantit pas la sécurité du parcours. **92 tests JVM réussis**, version validée sur téléphone.
 
 - [Recette et maintenance de Ma Story · 0.1.27](docs/recette-0.1.27.md)
 - [Suivi Excel · 0.1.27](docs/BikeWeather-0.1.27-UAT.xlsx)

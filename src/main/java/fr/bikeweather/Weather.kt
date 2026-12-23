@@ -63,7 +63,7 @@ internal const val fields = "temperature_2m,apparent_temperature,relative_humidi
  */
 fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
     "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
-    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=26&past_hours=1" +
+    "&current=$fields&hourly=$fields,precipitation_probability&forecast_hours=${DepartureRules.coverage + 2}&past_hours=1" +
     "&forecast_days=7&daily=weather_code,temperature_2m_min,temperature_2m_max," +
     "precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max"
 
@@ -98,7 +98,7 @@ fun parseForecast(raw: String, now: Long, limit: Int = 24): Forecast {
             after("precipitation_probability")?.toInt()?.takeIf { it in 0..100 },
             after("precipitation"), (actual?.opt("weather_code").number() ?: after("weather_code"))?.toInt(),
             (actual?.opt("precipitation").number() ?: 0.0) > 0, field("is_day")?.let { it == 1.0 },
-            field("cloud_cover")?.toInt()?.takeIf { it in 0..100 })
+            field("cloud_cover")?.toInt()?.takeIf { it in 0..100 }, intervalCode = after("weather_code")?.toInt())
     }
     require(hours.any { it.temp != null })
     val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
