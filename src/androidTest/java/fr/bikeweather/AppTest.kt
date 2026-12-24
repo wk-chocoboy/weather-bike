@@ -31,7 +31,7 @@ class AppTest {
 
     @Test fun tripIsOptionalAndKeyDialogCanBeCancelled() {
         seedForecast()
-        app.getSharedPreferences("test-weather.ors", 0).edit().clear().commit()
+        app.getSharedPreferences("test-weather.relay", 0).edit().clear().commit()
         start()
         ui.onNodeWithTag("tab-TRIP").performClick()
         ui.onNodeWithText(app.getString(R.string.trip_key_add)).performScrollTo().performClick()
@@ -47,7 +47,7 @@ class AppTest {
         try {
             storage.save(value)
             Assert.assertTrue(TripKey(app, "test-secret").read() == value)
-            Assert.assertFalse(app.getSharedPreferences("test-secret.ors", 0)
+            Assert.assertFalse(app.getSharedPreferences("test-secret.relay", 0)
                 .all.values.any { it.toString().contains(value) })
         } finally {
             storage.save("")

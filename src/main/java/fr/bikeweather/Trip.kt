@@ -1,6 +1,5 @@
 package fr.bikeweather
 
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -69,36 +68,50 @@ internal fun parseRoute(raw: String): CycleRoute {
     return CycleRoute(metres, List(coords.length()) { coords.getJSONArray(it).point() })
 }
 
-// Un client dédié, sans redirection. La clé reste dans l’en-tête HTTPS du seul hôte HeiGIT.
-internal object Ors {
-    private const val host = "https://api.heigit.org"
-    private val http = OkHttpClient.Builder().followRedirects(false)
+// Le code de test ne quitte le téléphone que vers cet hôte, sans redirection.
+internal object TripRelay {
+    private const val host = "https://bike-weather-api-test.walid-kebbati.workers.dev/v1"
+    private val http = OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(22, TimeUnit.SECONDS).build()
 
-    private fun call(key: String, request: Request.Builder): String {
-        val message = request.header("Authorization", key)
-            .header("User-Agent", "BikeWeather/0.1.12 (Android fr.bikeweather)").build()
-        ApiUsage.record(if (message.method == "POST") ApiCall.ROUTE else ApiCall.ADDRESS)
-        return http.newCall(message).execute().use {
+    fun valid(token: String) = token.length in 32..128 && token.all { it.code in 33..126 }
+
+    private fun post(token: String, path: String, data: JSONObject): Request {
+        require(valid(token))
+        return Request.Builder().url("$host/$path")
+            .header("Authorization", "Bearer $token")
+            .post(data.toString().toRequestBody("application/json".toMediaType())).build()
+    }
+
+    private fun call(request: Request, kind: ApiCall? = null): String {
+        if (kind != null) ApiUsage.record(kind)
+        return http.newCall(request).execute().use {
             if (!it.isSuccessful) throw Unavailable(it.code)
             it.body?.string() ?: throw IOException()
         }
     }
 
-    fun search(key: String, text: String): List<Place> {
-        val url = "$host/pelias/v1/search".toHttpUrl().newBuilder()
-            .addQueryParameter("text", text.trim()).addQueryParameter("size", "6").build()
-        return addresses(call(key, Request.Builder().url(url)))
+    fun verify(token: String) {
+        val raw = call(post(token, "check", JSONObject()))
+        if (!JSONObject(raw).optBoolean("ok")) throw Unavailable(401)
     }
 
-    fun route(key: String, from: Place, to: Place): CycleRoute {
+    internal fun addressRequest(token: String, text: String): Request {
+        require(text.trim().length in 3..160)
+        return post(token, "search", JSONObject().put("text", text.trim()))
+    }
+
+    internal fun routeRequest(token: String, from: Place, to: Place): Request {
         val coordinates = JSONArray()
         for (p in listOf(from, to)) coordinates.put(JSONArray().put(p.lon).put(p.lat))
-        val data = JSONObject().put("coordinates", coordinates).put("instructions", false)
-            .put("units", "m").toString().toRequestBody("application/json".toMediaType())
-        return parseRoute(call(key, Request.Builder()
-            .url("$host/openrouteservice/v2/directions/cycling-regular/geojson").post(data)))
+        return post(token, "route", JSONObject().put("coordinates", coordinates))
     }
+
+    fun search(token: String, text: String) =
+        addresses(call(addressRequest(token, text), ApiCall.ADDRESS))
+
+    fun route(token: String, from: Place, to: Place) =
+        parseRoute(call(routeRequest(token, from, to), ApiCall.ROUTE))
 }
 
 // Même arrondi (~100 m) et même ordre des trois points pour les deux services.

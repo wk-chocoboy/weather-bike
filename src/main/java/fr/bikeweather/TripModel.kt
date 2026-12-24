@@ -14,16 +14,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Clé personnelle chiffrée avec une clé AES non exportable du Keystore Android.
+/** Code temporaire chiffrée avec une clé AES non exportable du Keystore Android.
  * Seuls le vecteur d’initialisation et le texte chiffré sont persistés. */
 internal class TripKey(context: Context, store: String) {
-    private val alias = "$store.ors"
+    private val alias = "$store.relay"
     private val prefs = context.getSharedPreferences(alias, Context.MODE_PRIVATE)
-    // Seule la copie personnelle de test reçoit cet asset avant la signature.
-    // Les APK standard conservent la saisie et le stockage chiffré sur l’appareil.
-    private val assets = context.assets
-    val bundled = store == "weather" && assets.list("")?.contains("ors-personal.txt") == true
-    val configured get() = bundled || prefs.contains("encrypted")
+    val configured get() = prefs.contains("encrypted")
 
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
@@ -46,7 +42,6 @@ internal class TripKey(context: Context, store: String) {
     }
 
     fun read(): String {
-        if (bundled) return assets.open("ors-personal.txt").bufferedReader().use { it.readText().trim() }
         val data = Base64.decode(checkNotNull(prefs.getString("encrypted", null)), Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, store().getKey(alias, null), GCMParameterSpec(128, data, 0, 12))
@@ -92,7 +87,6 @@ internal fun recentTripWeather(stamp: Long, updated: Long, first: Long?) =
     first != null && stamp - first in 0..3599 && !needsWeather(stamp - updated, false)
 
 internal class TripModel(private val key: TripKey, private val scope: CoroutineScope) {
-    val bundledKey get() = key.bundled
     var configured by mutableStateOf(key.configured)
         private set
     var from by mutableStateOf<Place?>(null)
@@ -123,14 +117,16 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     private var active: RecentTrips.Entry? = null
 
     suspend fun saveKey(value: String) {
-        check(!key.bundled)
-        withContext(Dispatchers.IO) { key.save(value) }
+        withContext(Dispatchers.IO) {
+            if (value.isNotEmpty()) TripRelay.verify(value)
+            key.save(value)
+        }
         paths.clear()
         configured = key.configured
         if (!configured) clear() else calculate()
     }
 
-    suspend fun search(term: String) = withContext(Dispatchers.IO) { Ors.search(key.read(), term) }
+    suspend fun search(term: String) = withContext(Dispatchers.IO) { TripRelay.search(key.read(), term) }
 
     fun clear() {
         paths.clear()
@@ -175,7 +171,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
             pending = labelText(R.string.trip_computing)
             try {
                 val entry = paths.find(a, b, now()) ?: withContext(Dispatchers.IO) {
-                    Ors.route(key.read(), a, b)
+                    TripRelay.route(key.read(), a, b)
                 }.let { paths.remember(a, b, now(), it) }
                 active = entry
                 route = entry.path

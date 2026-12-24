@@ -23,11 +23,11 @@ class LiveTripTest : ResourceFixture() {
     }
 
     @Test fun realDirections() {
-        val key = System.getenv("ORS_API_KEY").orEmpty()
+        val key = System.getenv("BIKE_RELAY_TEST_TOKEN").orEmpty()
         assumeTrue(key.isNotBlank())
-        val start = Ors.search(key, "Mairie de Bezons, France").first()
-        val end = Ors.search(key, "Grande Arche, Puteaux, France").first()
-        val route = Ors.route(key, start, end)
+        val start = TripRelay.search(key, "Mairie de Bezons, France").first()
+        val end = TripRelay.search(key, "Grande Arche, Puteaux, France").first()
+        val route = TripRelay.route(key, start, end)
         check(route.metres in 2000.0..25000.0 && route.line.size > 2)
         verifyWeather(route)
     }

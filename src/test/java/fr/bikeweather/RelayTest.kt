@@ -1,0 +1,42 @@
+package fr.bikeweather
+
+import okio.Buffer
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class RelayTest {
+    private val token = "x".repeat(32)
+    private fun body(request: okhttp3.Request): JSONObject {
+        val buffer = Buffer()
+        request.body!!.writeTo(buffer)
+        val raw = buffer.readUtf8()
+        assertFalse(raw.contains(token))
+        assertEquals("POST", request.method)
+        assertEquals("Bearer $token", request.header("Authorization"))
+        assertNull(request.url.query)
+        return JSONObject(raw)
+    }
+
+    @Test fun searchKeepsAddressOutOfUrl() {
+        val request = TripRelay.addressRequest(token, "  République, Paris ")
+        assertEquals("https://bike-weather-api-test.walid-kebbati.workers.dev/v1/search", request.url.toString())
+        assertEquals("République, Paris", body(request).getString("text"))
+    }
+
+    @Test fun routeSendsOnlyTwoLongitudeLatitudePairs() {
+        val request = TripRelay.routeRequest(token, Place("A",48.9,2.1), Place("B",48.8,2.2))
+        assertEquals("/v1/route", request.url.encodedPath)
+        val data = body(request)
+        assertEquals(1, data.length())
+        assertEquals("[[2.1,48.9],[2.2,48.8]]", data.getJSONArray("coordinates").toString())
+    }
+
+    @Test fun invalidInputRejectedLocally() {
+        assertFalse(TripRelay.valid("x".repeat(31)))
+        assertFalse(TripRelay.valid(token + "\n"))
+        assertTrue(TripRelay.valid(token))
+        for (text in listOf(" a ", "ab", "a".repeat(161)))
+            assertTrue(runCatching { TripRelay.addressRequest(token, text) }.isFailure)
+    }
+}

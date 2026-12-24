@@ -120,8 +120,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                             Caption(stringResource(R.string.trip_estimate, zone.id))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            if (model.bundledKey) Caption(stringResource(R.string.trip_private_key), Modifier.align(Alignment.CenterVertically))
-                            else TextButton({ keyOpen = true }) { Text(stringResource(R.string.trip_key_manage)) }
+                            TextButton({ keyOpen = true }) { Text(stringResource(R.string.trip_key_manage)) }
                             if (model.from != null || model.to != null) TextButton(model::clear) { Text(stringResource(R.string.trip_clear)) }
                         }
                     }

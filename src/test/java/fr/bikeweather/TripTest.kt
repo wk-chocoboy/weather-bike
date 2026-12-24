@@ -86,7 +86,7 @@ class TripTest : ResourceFixture() {
     }
 
     @Test fun quotaAndAccessRefusalAreDistinct() {
-        assertTrue(routingError(Unavailable(403)).contains("clé"))
+        assertTrue(routingError(Unavailable(403)).contains("code"))
         assertTrue(routingError(Unavailable(429)).contains("Quota"))
     }
 
