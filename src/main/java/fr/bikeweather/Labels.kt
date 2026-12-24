@@ -8,8 +8,7 @@ import java.util.Locale
 class BikeWeatherApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        ApiUsage.init(this)
-        installAppCheck()
+        installAppCheck(this)
         if (BuildConfig.DEBUG) {
             val legacy = getSharedPreferences("weather.relay", MODE_PRIVATE)
             if (legacy.contains("encrypted")) {

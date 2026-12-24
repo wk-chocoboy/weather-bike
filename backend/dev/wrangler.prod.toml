@@ -1,0 +1,26 @@
+name = "bike-weather-api-prod"
+main = "worker.js"
+compatibility_date = "2026-01-15"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "GATE"
+namespace_id = "3301"
+simple = { limit = 45, period = 60 }
+
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "Budget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Budget"]
+
+[vars]
+STAGE = "prod"
+PROJECT_NUMBER = "62879337246"
+APP_ID = "1:62879337246:android:d06811a8dcd6b93afc970f"

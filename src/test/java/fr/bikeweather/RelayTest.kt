@@ -5,7 +5,14 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-class RelayTest {
+class RelayTest : ResourceFixture() {
+    private val stage = if (BuildConfig.BUILD_TYPE == "debug") "dev" else "prod"
+    private val base = "https://bike-weather-api-$stage.walid-kebbati.workers.dev/v1"
+
+    @Test fun serviceUnavailableIsRecoverable() {
+        assertEquals(labelText(R.string.error_route_service), routingError(Unavailable(503)))
+    }
+
     private val token = "x".repeat(32)
     private fun body(request: okhttp3.Request): JSONObject {
         val buffer = Buffer()
@@ -21,13 +28,13 @@ class RelayTest {
 
     @Test fun searchKeepsAddressOutOfUrl() {
         val request = TripRelay.addressRequest(token, "  République, Paris ")
-        assertEquals("https://bike-weather-api-dev.walid-kebbati.workers.dev/v1/search", request.url.toString())
+        assertEquals("$base/search", request.url.toString())
         assertEquals("République, Paris", body(request).getString("text"))
     }
 
     @Test fun routeSendsOnlyTwoLongitudeLatitudePairs() {
         val request = TripRelay.routeRequest(token, Place("A",48.9,2.1), Place("B",48.8,2.2))
-        assertEquals("/v1/route", request.url.encodedPath)
+        assertEquals("$base/route", request.url.toString())
         val data = body(request)
         assertEquals(1, data.length())
         assertEquals("[[2.1,48.9],[2.2,48.8]]", data.getJSONArray("coordinates").toString())

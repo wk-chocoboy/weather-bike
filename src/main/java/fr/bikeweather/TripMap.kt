@@ -34,7 +34,7 @@ internal val tileClient by lazy {
     okhttp3.OkHttpClient.Builder().followRedirects(false).addInterceptor { chain ->
         val request = chain.request().newBuilder()
             .header("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)").build()
-        if (request.url.host == "tile.openstreetmap.org") ApiUsage.record(ApiCall.TILE)
+        countTile(request.url.host)
         chain.proceed(request)
     }.build()
 }

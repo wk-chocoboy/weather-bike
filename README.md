@@ -1,15 +1,19 @@
-# Bike Weather · Android 0.1.32 B
+# Bike Weather · Android 0.1.33
 
-**Bike Weather Test · ARM64 · code 38 · validée sur téléphone.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Version validée sur develop · code 39.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
-### Calculer un trajet sur develop
+| Variante | Destination | État |
+|---|---|---|
+| Bike Weather Test · Debug | Firebase Test et Worker DEV | APK ARM64 testé sur téléphone. Diagnostics et compteur API disponibles. |
+| Bike Weather · Release | Firebase Production et Worker PROD | AAB signé sous Windows. Relais déployé sans clé HeiGIT, calcul de trajet indisponible en production. |
 
-Sur une installation autorisée par Firebase App Check Debug, ouvrir **Trajet**, choisir le départ et l’arrivée puis calculer. Aucun code partagé à saisir. Le Worker de développement conserve la clé HeiGIT. La variante de production reste sans relais configuré.
+Pour tester Trajet, utiliser une installation Debug autorisée dans Firebase Test. La validation de Play Integrity et du trajet Release sur la piste interne reste à faire avant diffusion.
 
-- [Installation et recette sur téléphone](docs/recette-0.1.32.md)
-- [Suivi Excel · onglet Relais, ligne 13](docs/BikeWeather-0.1.32-UAT.xlsx)
+- [Recette et contrôles restants](docs/recette-0.1.33.md)
+- [Suivi Excel · onglet Relais, ligne 25](docs/BikeWeather-0.1.33-UAT.xlsx)
 - [Architecture réseau, données et quotas](docs/architecture-reseau.md)
-- [Maintenance Windows, déploiement et dépannage](backend/dev/README.md)
+- [Signature Windows et dépannage Java](docs/signature-android.md)
+- [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
 
 ### Comparer les départs
 
@@ -116,7 +120,7 @@ Trajet et Semaine reprennent les icônes et les couleurs d’Aujourd’hui pour 
 2. **Choisir le départ.** Les 24 créneaux partagent le même tracé. La vitesse moyenne détermine la durée et l’arrivée. La durée manuelle d’Aujourd’hui reste indépendante.
 3. **Préparer la tenue.** Consulter les prévisions horaires au départ, à mi-distance du tracé et à l’arrivée. Les trois catégories de vêtements tiennent compte de ces points et du profil vélo. Des averses restent possibles entre les points.
 
-**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. La [0.1.31](docs/recette-0.1.31.md) utilisait un code partagé. Sur develop, suivre la [procédure App Check](docs/recette-0.1.32.md).
+**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. La [0.1.31](docs/recette-0.1.31.md) utilisait un code partagé. Sur develop, suivre la [procédure App Check](docs/recette-0.1.33.md).
 
 **Essai de référence du 21 décembre 2026.** Hôtel de ville de Bezons → Grande Arche de la Défense, 5 522,9 m et 17 minutes à 20 km/h. La recherche « Mairie de Bezons » peut proposer le centre de la commune avant la mairie.
 
@@ -150,7 +154,7 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 ### Installation et essai
 
-Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour installer Bike Weather Test ou mettre à jour la 0.1.32 A de même signature. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
+Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour installer Bike Weather Test ou mettre à jour la 0.1.32 B de même signature. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir accompagne les premières et dernières heures et reste fixe au centre entre les deux. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
 - **Trajet** — vérifier la distance et l’arrivée, comparer deux heures et changer la vitesse. Tester le retour de la tenue à la carte, puis effacer le trajet.
@@ -165,7 +169,7 @@ Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pou
 
 **Lecture** — les trois vues démarrent sur « Maintenant » à l’ouverture. Après la dernière image, la lecture reprend au tout début de la barre (−5 min, −10 min ou −1 h selon la vue) puis repasse par « Maintenant ». Le curseur suspend la lecture. Le bouton « Maintenant » permet de revenir à l’heure actuelle. L’heure de l’image, sa position relative et le compteur sont sous la barre. Délais de 950 ms par image et 1,8 s en fin de boucle. Une pause choisie manuellement est conservée au retour du premier plan.
 
-**Sources** — [Nowcast.kt](src/main/java/fr/bikeweather/Nowcast.kt) réserve la mention « Observé » aux images RainViewer correspondant exactement à l’heure du cran. Pour les deux vues courtes, le téléphone peut déplacer l’extrait local de 192 × 192 pixels au zoom 7 selon le mouvement mesuré sur deux observations voisines espacées de dix minutes. L’extrapolation est limitée à 20 minutes depuis l’observation, retard de publication compris. Si la mesure est incertaine, elle est ignorée.
+**Sources** — [Nowcast.kt (archive)](https://github.com/wk-chocoboy/weather-bike/blob/bfd86ad0be5d8914e00934c28ee76daf13cc6b71/src/main/java/fr/bikeweather/Nowcast.kt) réserve la mention « Observé » aux images RainViewer correspondant exactement à l’heure du cran. Pour les deux vues courtes, le téléphone peut déplacer l’extrait local de 192 × 192 pixels au zoom 7 selon le mouvement mesuré sur deux observations voisines espacées de dix minutes. L’extrapolation est limitée à 20 minutes depuis l’observation, retard de publication compris. Si la mesure est incertaine, elle est ignorée.
 
 **Estimations** — pour les autres positions des vues courtes, l’intensité en mm/h est estimée entre les milieux des quarts d’heure voisins. Les pas de 5 et 10 min concernent l’affichage. La vue 24 h indique l’heure du repère et la tranche horaire du modèle qui le contient. À 14 h 37, le cran +24 h représente le cumul de demain entre 14 h et 15 h. La grille régionale complète les heures manquantes du modèle HD, y compris le créneau passé. Les données manquantes ne doivent pas être interprétées comme une absence de pluie.
 

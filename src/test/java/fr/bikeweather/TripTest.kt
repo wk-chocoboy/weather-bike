@@ -86,8 +86,12 @@ class TripTest : ResourceFixture() {
     }
 
     @Test fun quotaAndAccessRefusalAreDistinct() {
-        assertTrue(routingError(Unavailable(403)).contains("App Check"))
-        assertTrue(routingError(Unavailable(429)).contains("Quota"))
+        val denied = routingError(Unavailable(403))
+        val quota = routingError(Unavailable(429))
+        assertEquals(labelText(R.string.error_route_denied), denied)
+        assertEquals(labelText(R.string.error_route_quota), quota)
+        assertNotEquals(denied, quota)
+        assertFalse(denied.contains("App Check"))
     }
 
     @Test fun tripPeaksFollowIndependentWeatherAndAirAtPassageTimes() {

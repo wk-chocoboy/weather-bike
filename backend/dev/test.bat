@@ -10,6 +10,8 @@ node test.mjs
 if errorlevel 1 goto fail
 call node_modules\.bin\wrangler.cmd deploy --config wrangler.toml --name bike-weather-api-dev --dry-run
 if errorlevel 1 goto fail
+call node_modules\.bin\wrangler.cmd deploy --config wrangler.prod.toml --name bike-weather-api-prod --dry-run
+if errorlevel 1 goto fail
 echo OK - Simulation terminee. Aucun deploiement pendant les tests.
 
 pause

@@ -49,7 +49,9 @@ export async function serve(req,env,verify) {
   try {
     const u=new URL(req.url);
     if(u.protocol!=="https:" || u.search) return fail(400,"URL refusée");
-    if(req.method==="GET" && u.pathname==="/") return json({service:"bike-weather-api-dev",version:"0.1.32"});
+    const stage=env.STAGE;
+    if(stage!=="dev" && stage!=="prod") return fail(503,"Environnement inconnu");
+    if(req.method==="GET" && u.pathname==="/") return json({service:"bike-weather-api-"+stage,version:"0.1.33"});
     const op=/^\/v1\/(search|route|check)$/.exec(u.pathname)?.[1];
     if(!op) return fail(404,"Chemin inconnu");
     if(req.method!=="POST") return fail(405,"POST requis");
@@ -68,7 +70,7 @@ export async function serve(req,env,verify) {
     let q;
     try { q=query(op,await req.json()); } catch {}
     if(!q) return fail(400,"Adresse ou coordonnées invalides");
-    const budget=env.BUDGET.get(env.BUDGET.idFromName("dev-v1"));
+    const budget=env.BUDGET.get(env.BUDGET.idFromName(stage+"-v1"));
     const wait=await budget.take(op,ip);
     if(wait) return json({error:"Limite du relais"},429,{"Retry-After":String(wait)});
     const start=Date.now();

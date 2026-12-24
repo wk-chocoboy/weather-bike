@@ -9,7 +9,8 @@ abstract class ResourceFixture {
         init {
             val parser = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             val strings = mutableMapOf<Int, String>()
-            for (suffix in listOf("", "_avatar", "_errors", "_outfit", "_story", "_today", "_trip", "_weather", "_week")) {
+            val extra = if (BuildConfig.DEBUG) listOf("_debug") else emptyList()
+            for (suffix in extra + listOf("", "_avatar", "_errors", "_outfit", "_story", "_today", "_trip", "_weather", "_week")) {
                 val xml = requireNotNull(ResourceFixture::class.java.getResourceAsStream("/strings$suffix.xml"))
                 val nodes = xml.use { parser.parse(it).getElementsByTagName("string") }
                 for (i in 0 until nodes.length) {

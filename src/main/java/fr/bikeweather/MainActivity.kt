@@ -507,25 +507,7 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                     Text(option.title)
                 }
             }
-            if (BuildConfig.DEBUG) {
-                AppCheckDiagnostic()
-                var show by remember { mutableStateOf(false) }
-                TextButton(onClick = { show = true }) { Text(stringResource(R.string.api_usage)) }
-                if (show) AlertDialog(onDismissRequest = { show = false },
-                    title = { Text(stringResource(R.string.api_usage)) },
-                    text = {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            for (month in listOf(false, true)) {
-                                SectionLabel(stringResource(if (month) R.string.api_month else R.string.tab_today))
-                                Text(ApiUsage.summary(month), fontSize = 14.sp)
-                                Spacer(Modifier.height(12.dp))
-                            }
-                            Caption(stringResource(R.string.api_note))
-                        }
-                    }, confirmButton = {
-                        TextButton(onClick = { show = false }) { Text(stringResource(R.string.action_close)) }
-                    })
-            }
+            AppCheckDiagnostic()
         }
     }, confirmButton = { Button({ save(value) }) { Text(stringResource(R.string.action_apply)) } },
         dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.action_cancel)) } })

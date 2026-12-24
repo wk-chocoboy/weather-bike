@@ -1,10 +1,10 @@
-# Bike Weather Test 0.1.32 B · Maintenance sous Windows
+# Bike Weather · Worker 0.1.33 · Maintenance Windows
 
-[Architecture et quotas](../../docs/architecture-reseau.md) · [Recette Android](../../docs/recette-0.1.32.md)
+[Architecture et quotas](../../docs/architecture-reseau.md) · [Recette Android](../../docs/recette-0.1.33.md)
 
 Depuis Git, ouvrir directement `backend\dev` sur la branche `develop`. Pour une installation existante, passer à la section 5 pour contrôler le service sans redéployer.
 
-**Cible unique — bike-weather-api-dev.** Le Worker privé bike-weather-api-test sert encore à la 0.1.31. Ne pas le modifier. Ce guide concerne la branche develop et le package fr.bikeweather.debug. Aucune base D1 à créer. Wrangler déclare le compteur Durable Object avec stockage SQLite.
+**Pour la production, suivre [DEPLOIEMENT-PROD.md](DEPLOIEMENT-PROD.md).** Les sections 3 à 5 ci-dessous concernent uniquement bike-weather-api-dev. Le Worker privé bike-weather-api-test sert encore à la 0.1.31. Ne pas le modifier. Le code commun reste dans backend/dev pour préserver les chemins existants. Aucune base D1 à créer. Wrangler déclare le compteur Durable Object avec stockage SQLite.
 
 ## 1. Préparer le PC
 
@@ -15,10 +15,10 @@ Depuis Git, ouvrir directement `backend\dev` sur la branche `develop`. Pour une 
 ## 2. Installer et tester sans publier
 
 1. Double-cliquer sur **installation.bat**. Attendre « OK - Installation terminee ». npm reconstruit uniquement node_modules à partir de package-lock.json. Relancer sur un nouveau PC ou après modification des dépendances.
-2. Double-cliquer sur **test.bat**. Attendre « 14 scenarios locaux reussis » avec les seuils initiaux, puis « OK - Simulation terminee ». La simulation doit annoncer BUDGET (Durable Object) et GATE (Rate Limit). Aucun appel à HeiGIT, aucune publication.
+2. Double-cliquer sur **test.bat**. Attendre « 17 scénarios DEV puis 13 PROD réussis » avec les seuils initiaux, puis « OK - Simulation terminee ». La simulation doit annoncer BUDGET (Durable Object) et GATE (Rate Limit). Aucun appel à HeiGIT, aucune publication.
 3. En cas d’échec, lire la première erreur. Ne pas continuer avec un déploiement manuel.
 
-## 3. Publier sur Cloudflare
+## 3. Publier sur Cloudflare uniquement pour mettre à jour DEV
 
 1. Vérifier dans [Workers & Pages](https://dash.cloudflare.com/) que le compte est le même que pour bike-weather-api-test et que le forfait est Free. Si bike-weather-api-dev existe déjà, vérifier son propriétaire et son contenu avant remplacement.
 2. Lancer **deploy-dev.bat**. Il rejoue les tests et la simulation. À la question du compte, taper **N** si aucun compte ou un autre compte est affiché. Autoriser Wrangler dans le navigateur. Vérifier ensuite le compte affiché. Si plusieurs comptes sont disponibles, sélectionner celui du Worker existant. En cas de doute, annuler.
@@ -41,13 +41,13 @@ curl.exe -i -X POST https://bike-weather-api-dev.walid-kebbati.workers.dev/v1/ch
 
 **Attendu : HTTP 401.** Une réponse 200 à ce POST sans jeton impose de couper l’accès au relais et de vérifier le déploiement. Une simple visite de la racine en GET peut normalement répondre 200.
 
-Installer Bike Weather Test 0.1.32 B (code 38) en mise à jour sans désinstaller. Dans les réglages d’Aujourd’hui, vérifier Firebase App Check, puis le relais Cloudflare. Attendre « Relais autorisé · App Check validé ». Cela contrôle la présence du secret, sans valider sa valeur chez HeiGIT. Dans Trajet, rechercher Bezons puis La Défense, Puteaux. Vérifier la carte et la météo, environ 5,55 km et 17 min à 20 km/h pour les mêmes points. Relancer sans nouvelle saisie.
+Installer Bike Weather Test 0.1.33 (code 39) en mise à jour sans désinstaller. Dans les réglages d’Aujourd’hui, vérifier Firebase App Check, puis le relais Cloudflare. Attendre « Relais autorisé · App Check validé ». Cela contrôle la présence du secret, sans valider sa valeur chez HeiGIT. Dans Trajet, rechercher Bezons puis La Défense, Puteaux. Vérifier la carte et la météo, environ 5,55 km et 17 min à 20 km/h pour les mêmes points. Relancer sans nouvelle saisie.
 
 ## 6. Modifier seul le Worker
 
 | Fichier | Rôle |
 |---|---|
-| config.js | Seuils par opération. Modifier ici les valeurs numériques. |
+| config.js | Seuils par opération. Modifier uniquement le bloc dev ou prod concerné. |
 | worker.js | Compteur partagé et admission par IP. |
 | api.js | Validation, requêtes HeiGIT et réponses GeoJSON. |
 | auth.js | Contrôle des jetons via les clés publiques Firebase. |
@@ -55,9 +55,9 @@ Installer Bike Weather Test 0.1.32 B (code 38) en mise à jour sans désinstalle
 | test.mjs | Tests hors ligne avec Firebase et HeiGIT simulés. |
 | package.json et package-lock.json | Dépendances et versions verrouillées. |
 
-Exemple : dans config.js, passer perIP de 6 à 10 sur la ligne route. Enregistrer, lancer test.bat, puis deploy-dev.bat et refaire la recette. Le nombre de scénarios varie avec ce seuil. Une modification de quota seule ne nécessite aucune compilation Android. Sauvegarder la modification dans Git après validation. Éviter les éditions concurrentes du code dans le tableau de bord.
+Exemple DEV uniquement, dans config.js, passer perIP de 6 à 10 sur la ligne route du bloc dev. Enregistrer, lancer test.bat, puis deploy-dev.bat et refaire la recette. Le nombre de scénarios varie avec ce seuil. Une modification de quota seule ne nécessite aucune compilation Android. Sauvegarder la modification dans Git après validation. Éviter les éditions concurrentes du code dans le tableau de bord.
 
-**Limites initiales.** GATE filtre localement 45 demandes par IP en 60 secondes avant vérification Firebase. Pour les IP autorisées, les plafonds en mémoire sont de 15 recherches et 6 trajets par minute. Ils peuvent repartir à zéro au redémarrage de l’objet. Les réservations globales de ce Worker sont persistées sur des fenêtres glissantes de 60 secondes et 24 heures. Recherche 30 et 900, trajet 35 et 1 800. Les tentatives fournisseur échouées peuvent compter. Les deux Workers partagent les quotas de la clé HeiGIT si la même clé est utilisée. Le compteur dev ignore la consommation des autres clients. Surveiller les quotas HeiGIT, le temps CPU et les statistiques Cloudflare. Garder les offres gratuites et réexaminer les seuils avant diffusion.
+**Limites DEV.** GATE filtre localement 45 demandes par IP en 60 secondes avant vérification Firebase. Pour les IP autorisées, les plafonds en mémoire sont de 15 recherches et 6 trajets par minute. Ils peuvent repartir à zéro au redémarrage de l’objet. Les réservations globales de ce Worker sont persistées sur des fenêtres glissantes de 60 secondes et 24 heures. Recherche 30 et 900, trajet 35 et 1 800. Les tentatives fournisseur échouées peuvent compter. Les Workers partagent les quotas de la clé HeiGIT si la même clé est utilisée. Le compteur dev ignore la consommation des autres clients. Surveiller les quotas HeiGIT, le temps CPU et les statistiques Cloudflare. Garder les offres gratuites et réexaminer les seuils avant diffusion.
 
 ## 7. Dépannage et retour arrière
 

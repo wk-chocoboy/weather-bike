@@ -8,9 +8,6 @@ import java.time.LocalDate
 // Seuls des totaux entiers sont conservés. Une unité vaut dix dixièmes.
 internal enum class ApiCall { FORECAST, AIR, CITY, TRIP_FORECAST, TRIP_AIR, ADDRESS, ROUTE, TILE }
 
-internal fun needsWeather(age: Long, manual: Boolean) =
-    age < 0 || age >= (if (manual) 120L else 1800L)
-
 internal fun weatherCost(url: String): Pair<ApiCall, Int> {
     if (url.startsWith("https://geocoding-api.")) return ApiCall.CITY to 10
     val air = url.startsWith("https://air-quality-api.")
@@ -69,3 +66,10 @@ internal object ApiUsage {
         return labelText(R.string.api_totals, read("units") / 10.0, *counts.toTypedArray())
     }
 }
+
+internal fun countWeather(url: String) = ApiUsage.weather(url)
+internal fun countTile(host: String) {
+    if (host == "tile.openstreetmap.org") ApiUsage.record(ApiCall.TILE)
+}
+internal fun countAddress() = ApiUsage.record(ApiCall.ADDRESS)
+internal fun countRoute() = ApiUsage.record(ApiCall.ROUTE)

@@ -1,21 +1,22 @@
-import {limits} from "./config.js";
+import {quotas} from "./config.js";
 import {DurableObject} from "cloudflare:workers";
 import {serve} from "./api.js";
 import {verify} from "./auth.js";
 export default {fetch(req,env){return serve(req,env,verify)}};
 
-// Un objet partagé par toutes les instances du relais dev.
+// Un objet partagé par toutes les instances de chaque environnement.
 // Les seules données persistées sont des horodatages par opération.
 export class Budget extends DurableObject {
   constructor(ctx,env) {
     super(ctx,env);
+    this.limits=quotas[env.STAGE];
     this.sql=ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS limits (op TEXT PRIMARY KEY, stamps TEXT NOT NULL)");
     this.clients=new Map();
   }
   take(op,ip){
     const now=Date.now(), day=86400000, minute=60000;
-    const {perIP,perMinute,perDay}=limits[op];
+    const {perIP,perMinute,perDay}=this.limits[op];
     for(const [id,times] of this.clients) if(times.at(-1)<=now-minute) this.clients.delete(id);
     const id=op+":"+ip;
     const local=(this.clients.get(id)||[]).filter(t=>t>now-minute);

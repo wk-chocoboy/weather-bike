@@ -12,12 +12,35 @@ android {
         applicationId 'fr.bikeweather'
         minSdk 26
         targetSdk 35
-        versionCode 38
+        versionCode 39
         if (project.hasProperty("arm64Only")) ndk { abiFilters "arm64-v8a" }
-        versionName '0.1.32'
+        versionName '0.1.33'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    buildTypes { debug { applicationIdSuffix '.debug' } }
+    // Signature d'envoi uniquement pour une session de publication explicite.
+    def upload = project.hasProperty('bikeWeatherUpload')
+    if (upload) {
+        def path = System.getenv('BW_UPLOAD_STORE')
+        def secret = System.getenv('BW_UPLOAD_PASSWORD')
+        if (!path || !new File(path).isFile() || !secret) {
+            throw new GradleException("Clé ou mot de passe d'envoi absent")
+        }
+        signingConfigs {
+            bikeUpload {
+                storeFile new File(path)
+                storePassword secret
+                keyAlias 'bikeweather-upload'
+                keyPassword secret
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            if (upload) signingConfig signingConfigs.bikeUpload
+        }
+    }
+    sourceSets.testDebug.resources.srcDir 'src/debug/res/values'
     sourceSets.test.resources.srcDir 'src/main/res/values'
     buildFeatures {
         compose true

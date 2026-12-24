@@ -21,5 +21,6 @@ tag = "v1"
 new_sqlite_classes = ["Budget"]
 
 [vars]
+STAGE = "dev"
 PROJECT_NUMBER = "66578773476"
 APP_ID = "1:66578773476:android:9f3f17dfcb0f60016483f1"

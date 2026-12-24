@@ -7,4 +7,8 @@
     <string name="relay_check">Vérifier le relais Cloudflare</string>
     <string name="relay_ok">Relais autorisé · App Check validé</string>
     <string name="relay_down">Relais indisponible. Vérifie la connexion et le déploiement Cloudflare.</string>
+    <string name="api_usage">Consommation des API</string>
+    <string name="api_totals">Open-Meteo · %1$,.1f unités estimées\nMétéo · %2$d\nQualité de l’air · %3$d\nRecherche de villes · %4$d\nTrajet · météo %5$d · air %6$d\n\nRelais · adresses %7$d · itinéraires %8$d\nOpenStreetMap · tuiles %9$d</string>
+    <string name="api_month">Ce mois</string>
+    <string name="api_note">Tentatives sur ce téléphone depuis la mise à jour, erreurs comprises. Les unités sont une estimation du quota Open-Meteo. Aucun lieu enregistré par le compteur.</string>
 </resources>

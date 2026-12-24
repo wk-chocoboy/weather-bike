@@ -33,7 +33,7 @@ fun fetch(url: String): String {
         connection.readTimeout = 12000
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)")
-        ApiUsage.weather(url)
+        countWeather(url)
         if (connection.responseCode != 200) throw Unavailable(connection.responseCode)
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally { connection.disconnect() }
@@ -124,3 +124,6 @@ internal fun parseDays(data: JSONObject?, zone: ZoneId, today: LocalDate): List<
             speed("wind_speed_10m_max"), speed("wind_gusts_10m_max"))
     }.distinctBy { it.date }.sortedBy { it.date }
 }
+
+internal fun needsWeather(age: Long, manual: Boolean) =
+    age < 0 || age >= (if (manual) 120L else 1800L)

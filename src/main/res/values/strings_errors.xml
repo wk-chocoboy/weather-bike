@@ -19,9 +19,9 @@
     <string name="error_no_outfit">Température manquante, tenue indisponible.</string>
     <string name="error_playback">Lecture impossible. Enregistre le MP4 pour le vérifier.</string>
     <string name="error_quota">Quota atteint. Réessaie plus tard.</string>
-    <string name="error_route_denied">Accès au relais refusé. Vérifie Firebase App Check et ta connexion.</string>
+    <string name="error_route_denied">Impossible de vérifier l’application. Vérifie ta connexion et réessaie.</string>
     <string name="error_route_invalid">Aucun résultat exploitable. Précise l’adresse ou rapproche le point d’une voie cyclable.</string>
-    <string name="error_route_quota">Quota du relais ou de HeiGIT atteint. Réessaie plus tard.</string>
+    <string name="error_route_quota">Limite de demandes atteinte. Réessaie plus tard.</string>
     <string name="error_route_service">Service d’itinéraire indisponible. Vérifie ta connexion et réessaie.</string>
     <string name="error_route_weather">Météo du trajet indisponible. %1$s</string>
     <string name="error_same_places">Choisis deux lieux différents.</string>

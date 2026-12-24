@@ -76,15 +76,14 @@ internal object TripRelay {
 
     fun valid(token: String) = token.length in 32..8192 && token.all { it.code in 33..126 }
 
-    private fun post(token: String, path: String, data: JSONObject): Request {
+    internal fun post(token: String, path: String, data: JSONObject): Request {
         require(valid(token))
         return Request.Builder().url("$host/$path")
             .header("X-Firebase-AppCheck", token)
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
     }
 
-    private fun call(request: Request, kind: ApiCall? = null): String {
-        if (kind != null) ApiUsage.record(kind)
+    internal fun call(request: Request): String {
         return http.newCall(request).execute().use {
             if (!it.isSuccessful) throw Unavailable(it.code)
             it.body?.string() ?: throw IOException()
@@ -93,7 +92,6 @@ internal object TripRelay {
 
     // Appelé sur Dispatchers.IO. Le SDK réutilise le jeton valide.
     private fun token(refresh: Boolean): String {
-        if (host.isEmpty()) throw Unavailable(503)
         try {
             val task = com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(refresh)
             return com.google.android.gms.tasks.Tasks.await(task, 15, TimeUnit.SECONDS).token
@@ -102,16 +100,12 @@ internal object TripRelay {
         }
     }
 
-    private fun <T> authorized(block: (String) -> T): T {
+    internal fun <T> authorized(block: (String) -> T): T {
         val cached = token(false)
         return try { block(cached) } catch (e: Unavailable) {
             if (e.status != 401) throw e
             block(token(true))
         }
-    }
-
-    fun checkAccess() = authorized {
-        if (!JSONObject(call(post(it, "check", JSONObject()))).optBoolean("ok")) throw Unavailable(403)
     }
 
     fun search(text: String) = authorized { search(it, text) }
@@ -129,10 +123,10 @@ internal object TripRelay {
     }
 
     fun search(token: String, text: String) =
-        addresses(call(addressRequest(token, text), ApiCall.ADDRESS))
+        addresses(call(addressRequest(token, text).also { countAddress() }))
 
     fun route(token: String, from: Place, to: Place) =
-        parseRoute(call(routeRequest(token, from, to), ApiCall.ROUTE))
+        parseRoute(call(routeRequest(token, from, to).also { countRoute() }))
 }
 
 // Même arrondi (~100 m) et même ordre des trois points pour les deux services.
