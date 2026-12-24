@@ -10,50 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.*
-
-/** La saisie secrète n’entre ni dans l’état sauvegardé Android, ni dans les captures. */
-@Composable
-internal fun KeyDialog(model: TripModel, close: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var value by remember { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    val valid = TripRelay.valid(value)
-    fun save(secret: String) {
-        saving = true
-        scope.launch {
-            try {
-                model.saveKey(secret)
-                close()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = if (e is java.io.IOException) routingError(e) else labelText(R.string.error_key)
-                saving = false
-            }
-        }
-    }
-    AlertDialog(onDismissRequest = { if (!saving) close() },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(stringResource(R.string.trip_key_title), style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Caption(stringResource(R.string.trip_key_help))
-                OutlinedTextField(value, { value = it.trim(); error = "" }, Modifier.fillMaxWidth(), enabled = !saving,
-                    label = { Text(if (model.configured) stringResource(R.string.trip_key_new) else stringResource(R.string.trip_key_label)) }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                if (value.isNotEmpty() && !valid) Caption(stringResource(R.string.trip_key_format))
-                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-                if (model.configured) TextButton({ save("") }, enabled = !saving) { Text(stringResource(R.string.trip_key_remove)) }
-            }
-        },
-        confirmButton = { Button({ save(value) }, enabled = valid && !saving) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = { TextButton(close, enabled = !saving) { Text(stringResource(R.string.action_cancel)) } })
-}
 
 @Composable
 internal fun AddressDialog(model: TripModel, start: Boolean, current: Place, close: () -> Unit) {

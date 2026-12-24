@@ -29,30 +29,11 @@ class AppTest {
         ui.setContent { App(model) }
     }
 
-    @Test fun tripIsOptionalAndKeyDialogCanBeCancelled() {
+    @Test fun tripOpensWithoutSharedCode() {
         seedForecast()
-        app.getSharedPreferences("test-weather.relay", 0).edit().clear().commit()
         start()
         ui.onNodeWithTag("tab-TRIP").performClick()
-        ui.onNodeWithText(app.getString(R.string.trip_key_add)).performScrollTo().performClick()
-        ui.onNodeWithText(app.getString(R.string.action_save)).assertIsNotEnabled()
-        ui.onNodeWithText(app.getString(R.string.action_cancel)).performClick()
-        ui.onNodeWithTag("tab-TODAY").performClick()
-        ui.onNodeWithText(app.getString(R.string.common_departure)).assertExists()
-    }
-
-    @Test fun personalKeyRoundTripAndRemoval() {
-        val storage = TripKey(app, "test-secret")
-        val value = java.util.UUID.randomUUID().toString()
-        try {
-            storage.save(value)
-            Assert.assertTrue(TripKey(app, "test-secret").read() == value)
-            Assert.assertFalse(app.getSharedPreferences("test-secret.relay", 0)
-                .all.values.any { it.toString().contains(value) })
-        } finally {
-            storage.save("")
-        }
-        Assert.assertFalse(storage.configured)
+        ui.onNodeWithText(app.getString(R.string.trip_choose_places)).assertExists()
     }
 
     @Test fun usageIsAvailableInTestSettings() {

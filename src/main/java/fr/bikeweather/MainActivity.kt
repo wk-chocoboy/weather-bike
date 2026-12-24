@@ -122,7 +122,7 @@ internal fun App(model: WeatherModel) {
             }
         }
     }
-    if (settings) Settings(model.ride, { settings = false }, trip, model.trip.route?.metres, model.trip) { model.settings(it); settings = false }
+    if (settings) Settings(model.ride, { settings = false }, trip, model.trip.route?.metres) { model.settings(it); settings = false }
     if (search || place == null) {
         CitySearch(model.message, model.place != null, { search = false }, {
             search = false
@@ -473,7 +473,7 @@ private fun Pieces(pieces: List<Gear>) {
 
 /** Les changements restent locaux au dialogue jusqu’à la validation par « Appliquer ». */
 @Composable
-private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Double?, relay: TripModel, save: (Ride) -> Unit) {
+private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Double?, save: (Ride) -> Unit) {
     var value by remember { mutableStateOf(ride) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(stringResource(R.string.common_my_trip), style = MaterialTheme.typography.titleLarge) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -508,9 +508,7 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                 }
             }
             if (BuildConfig.DEBUG) {
-                var codeOpen by remember { mutableStateOf(false) }
-                if (codeOpen) KeyDialog(relay) { codeOpen = false }
-                TextButton({ codeOpen = true }) { Text(stringResource(R.string.trip_key_title)) }
+                AppCheckDiagnostic()
                 var show by remember { mutableStateOf(false) }
                 TextButton(onClick = { show = true }) { Text(stringResource(R.string.api_usage)) }
                 if (show) AlertDialog(onDismissRequest = { show = false },

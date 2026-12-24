@@ -23,7 +23,7 @@ class LiveTripTest : ResourceFixture() {
     }
 
     @Test fun realDirections() {
-        val key = System.getenv("BIKE_RELAY_TEST_TOKEN").orEmpty()
+        val key = System.getenv("BIKE_APP_CHECK_TOKEN").orEmpty()
         assumeTrue(key.isNotBlank())
         val start = TripRelay.search(key, "Mairie de Bezons, France").first()
         val end = TripRelay.search(key, "Grande Arche, Puteaux, France").first()

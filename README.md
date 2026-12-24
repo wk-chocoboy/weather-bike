@@ -1,16 +1,15 @@
-# Bike Weather · Android 0.1.31
+# Bike Weather · Android 0.1.32 B
 
-**Version privée validée sur téléphone · ARM64 · code 36.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Bike Weather Test · ARM64 · code 38 · validée sur téléphone.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
-### Activer Trajet pour les essais privés
+### Calculer un trajet sur develop
 
-Dans **Trajet → Activer le relais de test**, saisir une fois le `TEST_TOKEN` du Worker. Le code est vérifié puis conservé chiffré sur le téléphone. Son fonctionnement après redémarrage a été confirmé. Pour le remplacer ou le retirer, ouvrir **Gérer le code**. Le retrait efface aussi le trajet.
+Sur une installation autorisée par Firebase App Check Debug, ouvrir **Trajet**, choisir le départ et l’arrivée puis calculer. Aucun code partagé à saisir. Le Worker de développement conserve la clé HeiGIT. La variante de production reste sans relais configuré.
 
-La clé HeiGIT reste dans Cloudflare. Ne jamais la saisir dans Android. Le code partagé et la limitation par instance sont réservés aux essais privés.
-
-- [Recette et maintenance · 0.1.31](docs/recette-0.1.31.md)
-- [Suivi Excel · 0.1.31](docs/BikeWeather-0.1.31-UAT.xlsx)
-- [Déploiement du Worker et contrat des requêtes](backend/worker/README.md)
+- [Installation et recette sur téléphone](docs/recette-0.1.32.md)
+- [Suivi Excel · onglet Relais, ligne 13](docs/BikeWeather-0.1.32-UAT.xlsx)
+- [Architecture réseau, données et quotas](docs/architecture-reseau.md)
+- [Maintenance Windows, déploiement et dépannage](backend/dev/README.md)
 
 ### Comparer les départs
 
@@ -117,7 +116,7 @@ Trajet et Semaine reprennent les icônes et les couleurs d’Aujourd’hui pour 
 2. **Choisir le départ.** Les 24 créneaux partagent le même tracé. La vitesse moyenne détermine la durée et l’arrivée. La durée manuelle d’Aujourd’hui reste indépendante.
 3. **Préparer la tenue.** Consulter les prévisions horaires au départ, à mi-distance du tracé et à l’arrivée. Les trois catégories de vêtements tiennent compte de ces points et du profil vélo. Des averses restent possibles entre les points.
 
-**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. Depuis la 0.1.31, suivre la [procédure du relais](docs/recette-0.1.31.md).
+**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. La [0.1.31](docs/recette-0.1.31.md) utilisait un code partagé. Sur develop, suivre la [procédure App Check](docs/recette-0.1.32.md).
 
 **Essai de référence du 21 décembre 2026.** Hôtel de ville de Bezons → Grande Arche de la Défense, 5 522,9 m et 17 minutes à 20 km/h. La recherche « Mairie de Bezons » peut proposer le centre de la commune avant la mairie.
 
@@ -151,7 +150,7 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 ### Installation et essai
 
-Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour mettre à jour la version précédente. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
+Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour installer Bike Weather Test ou mettre à jour la 0.1.32 A de même signature. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir accompagne les premières et dernières heures et reste fixe au centre entre les deux. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
 - **Trajet** — vérifier la distance et l’arrivée, comparer deux heures et changer la vitesse. Tester le retour de la tenue à la carte, puis effacer le trajet.
@@ -188,15 +187,13 @@ En usage personnel, 425 unités par grille sur [600/min](https://open-meteo.com/
 
 ### Compiler et contrôler
 
-JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Depuis la racine du dépôt, exécuter
+JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Restaurer les fichiers Firebase hors Git selon le [guide](backend/dev/README.md). Depuis la racine du dépôt, exécuter
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest
 ```
 
-Pour la variante de test compacte ARM64, utiliser `./gradlew -I gradle/compact.gradle assembleRelease` puis compresser le fichier de `build/outputs/apk/release/` en ZIP. Cette commande utilise la clé de débogage locale et ne convient pas à la distribution publique.
-
-L’APK de débogage standard est dans `build/outputs/apk/debug/BikeWeather-debug.apk`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
+Pour Bike Weather Test ARM64, utiliser `./gradlew -Parm64Only assembleDebug`. Récupérer l’APK sous `build/outputs/apk/debug/`. Avec Android Platform-Tools et un appareil de test, lancer `./gradlew connectedDebugAndroidTest`. La signature de débogage est réservée aux essais. Les notices MapLibre Native Android 11.13.5 sont intégrées dans [les ressources](src/main/assets/MapLibre-NOTICES.md).
 
 ## Archives et cadrage initial
 

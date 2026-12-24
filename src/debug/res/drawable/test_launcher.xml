@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/launcher"/>
+    <item>
+        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#ffca55" android:pathData="M24,15H74V34H24Z"/>
+            <path android:strokeColor="#201d42" android:strokeWidth="2.5" android:pathData="M28,20H36M32,20V30 M47,20H40V29H47M40,24.5H46 M58,20H51V24.5H58V29H51 M62,20H70M66,20V30"/>
+        </vector>
+    </item>
+</layer-list>

@@ -68,18 +68,18 @@ internal fun parseRoute(raw: String): CycleRoute {
     return CycleRoute(metres, List(coords.length()) { coords.getJSONArray(it).point() })
 }
 
-// Le code de test ne quitte le téléphone que vers cet hôte, sans redirection.
+// Jeton App Check limité au relais de la variante, sans redirection.
 internal object TripRelay {
-    private const val host = "https://bike-weather-api-test.walid-kebbati.workers.dev/v1"
+    private val host = relayHost
     private val http = OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(22, TimeUnit.SECONDS).build()
 
-    fun valid(token: String) = token.length in 32..128 && token.all { it.code in 33..126 }
+    fun valid(token: String) = token.length in 32..8192 && token.all { it.code in 33..126 }
 
     private fun post(token: String, path: String, data: JSONObject): Request {
         require(valid(token))
         return Request.Builder().url("$host/$path")
-            .header("Authorization", "Bearer $token")
+            .header("X-Firebase-AppCheck", token)
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
     }
 
@@ -91,10 +91,31 @@ internal object TripRelay {
         }
     }
 
-    fun verify(token: String) {
-        val raw = call(post(token, "check", JSONObject()))
-        if (!JSONObject(raw).optBoolean("ok")) throw Unavailable(401)
+    // Appelé sur Dispatchers.IO. Le SDK réutilise le jeton valide.
+    private fun token(refresh: Boolean): String {
+        if (host.isEmpty()) throw Unavailable(503)
+        try {
+            val task = com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(refresh)
+            return com.google.android.gms.tasks.Tasks.await(task, 15, TimeUnit.SECONDS).token
+        } catch (_: java.util.concurrent.ExecutionException) {
+            throw Unavailable(401)
+        }
     }
+
+    private fun <T> authorized(block: (String) -> T): T {
+        val cached = token(false)
+        return try { block(cached) } catch (e: Unavailable) {
+            if (e.status != 401) throw e
+            block(token(true))
+        }
+    }
+
+    fun checkAccess() = authorized {
+        if (!JSONObject(call(post(it, "check", JSONObject()))).optBoolean("ok")) throw Unavailable(403)
+    }
+
+    fun search(text: String) = authorized { search(it, text) }
+    fun route(from: Place, to: Place) = authorized { route(it, from, to) }
 
     internal fun addressRequest(token: String, text: String): Request {
         require(text.trim().length in 3..160)

@@ -1,53 +1,8 @@
 package fr.bikeweather
 
 import androidx.annotation.StringRes
-import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import androidx.compose.runtime.*
-import androidx.core.content.edit
 import kotlinx.coroutines.*
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
-
-/** Code temporaire chiffrée avec une clé AES non exportable du Keystore Android.
- * Seuls le vecteur d’initialisation et le texte chiffré sont persistés. */
-internal class TripKey(context: Context, store: String) {
-    private val alias = "$store.relay"
-    private val prefs = context.getSharedPreferences(alias, Context.MODE_PRIVATE)
-    val configured get() = prefs.contains("encrypted")
-
-    private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-
-    fun save(value: String) {
-        if (value.isEmpty()) {
-            store().deleteEntry(alias)
-            prefs.edit { clear() }
-            return
-        }
-        val secret = store().getKey(alias, null) as? SecretKey ?:
-            KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
-            }.generateKey()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secret)
-        val data = cipher.iv + cipher.doFinal(value.toByteArray())
-        prefs.edit { putString("encrypted", Base64.encodeToString(data, Base64.NO_WRAP)) }
-    }
-
-    fun read(): String {
-        val data = Base64.decode(checkNotNull(prefs.getString("encrypted", null)), Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, store().getKey(alias, null), GCMParameterSpec(128, data, 0, 12))
-        return String(cipher.doFinal(data, 12, data.size - 12), Charsets.UTF_8)
-    }
-}
 
 internal fun routingError(e: Exception): String = when ((e as? Unavailable)?.status) {
     401, 403 -> labelText(R.string.error_route_denied)
@@ -86,9 +41,7 @@ internal class RecentTrips {
 internal fun recentTripWeather(stamp: Long, updated: Long, first: Long?) =
     first != null && stamp - first in 0..3599 && !needsWeather(stamp - updated, false)
 
-internal class TripModel(private val key: TripKey, private val scope: CoroutineScope) {
-    var configured by mutableStateOf(key.configured)
-        private set
+internal class TripModel(private val scope: CoroutineScope) {
     var from by mutableStateOf<Place?>(null)
         private set
     var to by mutableStateOf<Place?>(null)
@@ -116,17 +69,7 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
     private val paths = RecentTrips()
     private var active: RecentTrips.Entry? = null
 
-    suspend fun saveKey(value: String) {
-        withContext(Dispatchers.IO) {
-            if (value.isNotEmpty()) TripRelay.verify(value)
-            key.save(value)
-        }
-        paths.clear()
-        configured = key.configured
-        if (!configured) clear() else calculate()
-    }
-
-    suspend fun search(term: String) = withContext(Dispatchers.IO) { TripRelay.search(key.read(), term) }
+    suspend fun search(term: String) = withContext(Dispatchers.IO) { TripRelay.search(term) }
 
     fun clear() {
         paths.clear()
@@ -166,12 +109,11 @@ internal class TripModel(private val key: TripKey, private val scope: CoroutineS
             error = labelText(R.string.error_same_places)
             return
         }
-        if (!configured) return
         job = scope.launch {
             pending = labelText(R.string.trip_computing)
             try {
                 val entry = paths.find(a, b, now()) ?: withContext(Dispatchers.IO) {
-                    TripRelay.route(key.read(), a, b)
+                    TripRelay.route(a, b)
                 }.let { paths.remember(a, b, now(), it) }
                 active = entry
                 route = entry.path

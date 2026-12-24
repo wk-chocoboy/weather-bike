@@ -1,0 +1,10 @@
+<resources>
+    <string name="test_app_name">Bike Weather Test</string>
+    <string name="check_firebase">Vérifier Firebase App Check</string>
+    <string name="check_pending">Vérification…</string>
+    <string name="check_valid">App Check · téléphone autorisé</string>
+    <string name="check_failed">Échec App Check. Vérifie la connexion et l’enregistrement du jeton de débogage dans Bike Weather Test.</string>
+    <string name="relay_check">Vérifier le relais Cloudflare</string>
+    <string name="relay_ok">Relais autorisé · App Check validé</string>
+    <string name="relay_down">Relais indisponible. Vérifie la connexion et le déploiement Cloudflare.</string>
+</resources>

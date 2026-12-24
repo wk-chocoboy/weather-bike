@@ -1,5 +1,7 @@
 # Bike Weather 0.1.31 — relais HeiGIT privé
 
+> Historique 0.1.31 uniquement. Pour la 0.1.32 B, suivre le [guide de développement](../dev/README.md).
+
 Déployer uniquement sur le Worker de test. Conserver les secrets de production HEIGIT_API_KEY et TEST_TOKEN (32 caractères ou plus, distincts). Ne jamais les inclure dans Git ou l’APK. Désactiver les journaux de requêtes et les traces pour ces essais. Dans Edit code → Latest, remplacer tout worker.js, déployer et ouvrir l’URL principale en HTTPS hors de la prévisualisation. Aucun abonnement ni stockage supplémentaire requis pour ce test.
 
 ## Recette

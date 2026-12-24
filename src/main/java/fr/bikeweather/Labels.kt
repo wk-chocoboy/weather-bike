@@ -9,6 +9,19 @@ class BikeWeatherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ApiUsage.init(this)
+        installAppCheck()
+        if (BuildConfig.DEBUG) {
+            val legacy = getSharedPreferences("weather.relay", MODE_PRIVATE)
+            if (legacy.contains("encrypted")) {
+                legacy.edit().clear().apply()
+                Thread {
+                    runCatching {
+                        java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                            .deleteEntry("weather.relay")
+                    }
+                }.start()
+            }
+        }
         Labels.read = resources::getString
     }
 }

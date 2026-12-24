@@ -37,9 +37,7 @@ private fun elapsed(minutes: Int) = if (minutes < 60) labelText(R.string.common_
 @Composable
 internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: Long,
                         resumed: Boolean, originZone: ZoneId?, settings: () -> Unit) {
-    var keyOpen by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf<Boolean?>(null) }
-    if (keyOpen) KeyDialog(model) { keyOpen = false }
     start?.let { AddressDialog(model, it, current) { start = null } }
     LaunchedEffect(stamp, resumed) { if (resumed) model.refresh(now()) }
     val path = model.route
@@ -72,57 +70,48 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page == TripPage.EDIT) {
-                    TripPlaces(model) { if (model.configured) start = it else keyOpen = true }
+                    TripPlaces(model) { start = it }
                     if (hours.isEmpty() && model.departure > stamp) {
                         Caption(stringResource(R.string.when_start,comparisonTime(model.departure,stamp,zone)),
                             Modifier.testTag("tripPlannedTime"))
                     }
-                    if (!model.configured) {
-                        AvatarRide(demoScene,Modifier.fillMaxWidth().height(162.dp))
-                        Text(stringResource(R.string.trip_prepare), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.trip_help))
-                        TripButton(stringResource(R.string.trip_key_add)) { keyOpen = true }
-                        Caption(stringResource(R.string.trip_key_required))
-                    } else {
-                        if (path != null) {
-                            TripMap(path)
-                            TripStats(path, profile, plan, zone)
-                        } else if (model.pending.isBlank() && model.error.isBlank()) {
-                            Caption(stringResource(R.string.trip_choose_places))
+                    if (path != null) {
+                        TripMap(path)
+                        TripStats(path, profile, plan, zone)
+                    } else if (model.pending.isBlank() && model.error.isBlank()) {
+                        Caption(stringResource(R.string.trip_choose_places))
+                    }
+                    if (model.pending.isNotBlank()) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Caption(model.pending)
+                    }
+                    if (model.error.isNotBlank()) {
+                        Text(model.error, color = MaterialTheme.colorScheme.error)
+                        if (path != null || model.from != model.to) {
+                            OutlinedButton({
+                                if (path == null) model.calculate() else model.refresh(now(), true)
+                            }) { Text(if (path == null) stringResource(R.string.action_retry) else stringResource(R.string.trip_reload)) }
                         }
-                        if (model.pending.isNotBlank()) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Caption(model.pending)
+                    }
+                    ProfileRow(profile, settings)
+                    if (plan != null && selected != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.trip_departure_time), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Text(if (selected == hours.first()) stringResource(R.string.common_now) else time(departure, zone, "dd/MM · HH:mm"),
+                                fontSize = 13.sp, color = Purple, fontWeight = FontWeight.SemiBold)
                         }
-                        if (model.error.isNotBlank()) {
-                            Text(model.error, color = MaterialTheme.colorScheme.error)
-                            if (path != null || model.from != model.to) {
-                                OutlinedButton({
-                                    if (path == null) model.calculate() else model.refresh(now(), true)
-                                }) { Text(if (path == null) stringResource(R.string.action_retry) else stringResource(R.string.trip_reload)) }
-                            }
+                        key(hours.first().time) {
+                            val pager = rememberPagerState(initialPage = hours.indexOf(selected)) { hours.size }
+                            DeparturePicker(hours, zone, pager) { model.departure = it }
                         }
-                        ProfileRow(profile, settings)
-                        if (plan != null && selected != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.trip_departure_time), Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                                Text(if (selected == hours.first()) stringResource(R.string.common_now) else time(departure, zone, "dd/MM · HH:mm"),
-                                    fontSize = 13.sp, color = Purple, fontWeight = FontWeight.SemiBold)
-                            }
-                            key(hours.first().time) {
-                                val pager = rememberPagerState(initialPage = hours.indexOf(selected)) { hours.size }
-                                DeparturePicker(hours, zone, pager) { model.departure = it }
-                            }
-                            TripButton(stringResource(R.string.trip_conditions_action)) {
-                                model.selected = 0
-                                model.page = TripPage.WEATHER
-                            }
-                            Caption(stringResource(R.string.trip_estimate, zone.id))
+                        TripButton(stringResource(R.string.trip_conditions_action)) {
+                            model.selected = 0
+                            model.page = TripPage.WEATHER
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton({ keyOpen = true }) { Text(stringResource(R.string.trip_key_manage)) }
-                            if (model.from != null || model.to != null) TextButton(model::clear) { Text(stringResource(R.string.trip_clear)) }
-                        }
+                        Caption(stringResource(R.string.trip_estimate, zone.id))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        if (model.from != null || model.to != null) TextButton(model::clear) { Text(stringResource(R.string.trip_clear)) }
                     }
                     Credits()
                 } else if (plan != null) {

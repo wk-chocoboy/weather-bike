@@ -21,15 +21,6 @@
     <string name="trip_gusts">Rafales %1$s km/h</string>
     <string name="trip_help">Choisis tes deux adresses pour voir la durée, la météo en chemin et ta tenue.</string>
     <string name="trip_incomplete">Données partielles</string>
-    <string name="trip_key_add">Activer le relais de test</string>
-    <string name="trip_key_format">Code attendu de 32 à 128 caractères sans espaces.</string>
-    <string name="trip_key_help">Colle le TEST_TOKEN du Worker. Une vérification précède son stockage chiffré sur ce téléphone. Ne saisis jamais la clé HeiGIT.</string>
-    <string name="trip_key_label">TEST_TOKEN</string>
-    <string name="trip_key_manage">Gérer le code</string>
-    <string name="trip_key_new">Nouveau TEST_TOKEN</string>
-    <string name="trip_key_remove">Retirer le code et effacer le trajet</string>
-    <string name="trip_key_required">Une seule saisie suffit pour les essais privés. Les autres onglets restent accessibles sans code.</string>
-    <string name="trip_key_title">Code du relais de test</string>
     <string name="trip_kilometres">%.1f km</string>
     <string name="trip_last_place">Dernier lieu d’Aujourd’hui · approximatif</string>
     <string name="trip_loading">Chargement…</string>

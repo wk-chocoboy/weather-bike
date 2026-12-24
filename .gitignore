@@ -11,3 +11,6 @@ ors-personal.txt
 *.apk
 *.aab
 BikeWeather-*-personnel*.zip
+
+# Configuration Firebase locale par variante
+google-services*.json

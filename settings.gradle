@@ -1,13 +1,13 @@
 pluginManagement {
     repositories {
-        google { content { includeGroupByRegex 'com[.]android.*|androidx.*|com[.]google[.]testing.*' } }
+        google { content { includeGroupByRegex 'com[.]android.*|androidx.*|com[.]google[.](testing|gms|firebase|android[.]gms|android[.]play|android[.]datatransport).*|com[.]google[.]android[.]libraries.*' } }
         mavenCentral()
         gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
     repositories {
-        google { content { includeGroupByRegex 'com[.]android.*|androidx.*|com[.]google[.]testing.*' } }
+        google { content { includeGroupByRegex 'com[.]android.*|androidx.*|com[.]google[.](testing|gms|firebase|android[.]gms|android[.]play|android[.]datatransport).*|com[.]google[.]android[.]libraries.*' } }
         mavenCentral()
     }
 }
