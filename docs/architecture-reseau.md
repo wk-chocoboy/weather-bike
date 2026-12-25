@@ -16,7 +16,7 @@ flowchart LR
   R --> M
   R --> O
   V --> E[Budget prod-v1]
-  V -.->|Après activation| H
+  V -->|Adresse ou coordonnées et clé HeiGIT| H
   V -->|Clés publiques| J[Firebase JWKS]
   W -->|Clés publiques| J
   W -->|Réservation de quota| D[Durable Object Budget]
@@ -28,13 +28,63 @@ flowchart LR
 | Variante | Projet Firebase et identité Android | Accès au relais |
 |---|---|---|
 | Debug · Bike Weather Test | Bike Weather Test · `fr.bikeweather.debug` | App Check Debug avec installation autorisée, `bike-weather-api-dev.walid-kebbati.workers.dev` |
-| Release · Bike Weather | Bike Weather · `fr.bikeweather` | Fournisseur Play Integrity intégré. `bike-weather-api-prod.walid-kebbati.workers.dev` déployé sans secret HeiGIT. POST /v1/check renvoie 503. |
+| Release · Bike Weather | Bike Weather · `fr.bikeweather` | Fournisseur Play Integrity intégré. `bike-weather-api-prod.walid-kebbati.workers.dev` actif avec la clé HeiGIT. Trajet Tour Eiffel → Louvre réussi en test interne. |
 
 Le Worker `bike-weather-api-test` reste associé à la [0.1.31](recette-0.1.31.md). Ne pas y déployer le code dev. Une branche Git ne change ni le projet Firebase ni le Worker déployé. Ce sont la variante Android et la configuration Wrangler qui déterminent les cibles.
 
-Les deux configurations utilisent les mêmes sources dans backend/dev. Le script deploy-dev.bat sélectionne wrangler.toml et deploy-prod.bat sélectionne wrangler.prod.toml. Chaque cible possède ses propres identifiants Firebase, son secret, son espace GATE et son compteur. PROD a été déployé seul. Le DEV en ligne conserve sa version précédente.
+Les deux configurations utilisent les mêmes sources dans backend/dev. Le script deploy-dev.bat sélectionne wrangler.toml et deploy-prod.bat sélectionne wrangler.prod.toml. Chaque cible possède ses propres identifiants Firebase, son secret, son espace GATE et son compteur. Les deux secrets contiennent la même clé HeiGIT. Les quotas changent au déploiement de chaque Worker.
 
 Le compteur local Android, les boutons de diagnostic et le fournisseur Debug sont réservés à Bike Weather Test. Le compteur Cloudflare protège chaque relais indépendamment de cette interface. Firebase applique la politique d’attestation. Aucun jeton Debug ne doit être enregistré dans le projet de production.
+
+## Comment Bike Weather calcule un trajet en PROD
+
+Ce schéma simplifie les échanges entre le SDK Android, Google Play et Firebase. La première étape intervient quand l’application a besoin d’un nouveau jeton.
+
+```text
+📱 Application Android
+        │
+        ├── ① Demande un jeton de sécurité
+        ▼
+🔥 Firebase App Check
+        │
+        ▼
+🛡️ Google Play Integrity
+        │
+        ├── Vérifie l'authenticité de l'application
+        ├── Vérifie sa signature
+        └── Vérifie sa licence Google Play
+        │
+        ▼
+🔥 Firebase délivre un jeton valable 1 heure
+        │
+        ▼
+📱 Application Android
+        │
+        ├── ② Envoie la demande + le jeton
+        ▼
+☁️ Cloudflare Worker PROD
+        │
+        ├── Vérifie le jeton Firebase
+        ├── Contrôle les quotas
+        └── Ajoute la clé secrète HeiGIT
+        │
+        ▼
+🗺️ HeiGIT (OpenRouteService)
+        │
+        └── Calcule l'itinéraire
+        ▼
+☁️ Cloudflare Worker PROD
+        │
+        └── Retourne le résultat
+        ▼
+📱 Application Android
+```
+
+**Qui signe quoi ?** Le développeur signe l’AAB sur son PC avec la clé d’envoi. Son mot de passe reste sur le PC. Google Play signe les APK distribués avec la clé de signature de l’application. L’empreinte SHA-256 enregistrée dans App Check identifie le certificat de cette clé. La configuration PROD exige les verdicts `PLAY_RECOGNIZED` et `LICENSED`.
+
+**Où passent les données ?** Firebase signe le jeton App Check. Le téléphone transmet directement au Worker le jeton et la recherche ou les coordonnées. Le Worker vérifie le jeton avec les clés publiques Firebase. Il garde la clé HeiGIT côté serveur et renvoie le résultat à Android. Les adresses, les coordonnées du trajet et le résultat ne transitent pas par Firebase dans ce circuit.
+
+**Pourquoi les compteurs diffèrent-ils ?** Android peut réutiliser le même jeton pendant sa durée de validité. Deux recherches et un calcul peuvent donc utiliser un seul jeton et consommer trois appels HeiGIT. Les statistiques Play Integrity sont agrégées et peuvent arriver en décalé. Un nouveau trajet réussi via le Worker indique que le jeton a été accepté, sans détailler les verdicts Google.
 
 ## Parcours d’une demande
 
@@ -47,12 +97,12 @@ Le compteur local Android, les boutons de diagnostic et le fournisseur Debug son
 
 | Opération | Par IP sur 1 min | Ensemble du relais sur 1 min | Ensemble du relais sur 24 h |
 |---|---:|---:|---:|
-| DEV · Recherche | 15 | 30 | 900 |
-| DEV · Itinéraire | 6 | 35 | 1 800 |
-| PROD pilote · Recherche | 3 | 3 | 60 |
-| PROD pilote · Itinéraire | 2 | 3 | 100 |
+| DEV · Recherche | 10 | 10 | 300 |
+| DEV · Itinéraire | 5 | 5 | 200 |
+| PROD pilote · Recherche | 3 | 80 | 2 400 |
+| PROD pilote · Itinéraire | 2 | 30 | 1 600 |
 
-Avec une clé commune, les deux relais peuvent réserver ensemble 960 recherches et 1 900 itinéraires sur 24 h. Vérifier les plafonds réels, les limites par minute et les autres utilisateurs de la clé avant activation.
+Après déploiement des deux configurations, les Workers partagent la clé HeiGIT et peuvent réserver ensemble 2 700 recherches et 1 800 itinéraires sur 24 h. Voir [la répartition et l’ordre de déploiement](../backend/dev/DEPLOIEMENT-PROD.md).
 
 Les [seuils](../backend/dev/config.js) portent sur des fenêtres glissantes. Wrangler configure le [Durable Object](../backend/dev/worker.js) de chaque cible (`dev-v1` ou `prod-v1`) avec stockage SQLite. Les compteurs par IP sont en mémoire et peuvent disparaître au redémarrage. Les réservations globales persistent même si le fournisseur échoue. Le compteur ne conserve ni adresse ni tracé. Aucun service D1 à administrer.
 

@@ -1,12 +1,12 @@
 # Bike Weather · Worker 0.1.33 · Pilote de production
 
-**État validé en 0.1.33.** Le Worker PROD est déjà déployé sans secret. La racine indique la bonne version et le contrôle sans jeton renvoie 503. Pour reprendre, vérifier les prérequis Firebase et les quotas avant de passer à l’étape 3 de la publication. Un nouveau déploiement du code est utile seulement si celui-ci change.
+**Mise à jour des quotas.** Le trajet Tour Eiffel → Louvre a fonctionné sur la version 0.1.35 installée via Google Play. Les deux Workers utilisent la même clé. Pour cette mise à jour, conserver les secrets et suivre l’ordre de déploiement ci-dessous.
 
 ## Tester localement
 
 1. Extraire le ZIP dans un **nouveau dossier** sous D:\. Conserver intact le dossier BikeWeather-Worker-Dev-Windows. Depuis Git, les mêmes fichiers sont sous backend/dev.
 2. Sous Windows x64, vérifier `node -v` (24 ou 26) et `npm.cmd -v`. Lancer **installation.bat**. Internet est nécessaire pour les dépendances.
-3. Lancer **test.bat**. Vérifier 17 scénarios DEV, 13 PROD, puis deux simulations Wrangler avec STAGE dev et prod, GATE et BUDGET. Les jetons et les réponses HeiGIT sont simulés. Aucune publication.
+3. Lancer **test.bat**. Vérifier 16 scénarios DEV, 13 PROD, puis deux simulations Wrangler avec STAGE dev et prod, GATE et BUDGET. Les jetons et les réponses HeiGIT sont simulés. Aucune publication.
 4. S’arrêter ici pour la préparation. Le Worker DEV déjà en ligne et l’APK 0.1.32 B fonctionnent indépendamment de ce dossier.
 
 ## Cibles et protections
@@ -27,14 +27,18 @@ Le Worker valide les jetons Firebase App Check du projet et de l’application a
 - Avant d’activer le secret, associer Play Integrity au bon projet Google Cloud, enregistrer dans App Check le SHA-256 du certificat de signature **Google Play** et configurer le fournisseur pour fr.bikeweather. Contrôler les exigences de reconnaissance et de licence pour la distribution Play.
 - La variante Release cible déjà le Worker PROD. Voir le [guide de signature](../../docs/signature-android.md). Le premier test complet nécessite un AAB distribué par Google Play sur la piste interne.
 
-## Budget provisoire pour une clé partagée
+## Budget de la clé partagée
 
-| Opération | DEV actuel / min et 24 h | PROD pilote / min et 24 h | Total maximal des deux |
-|---|---|---|---|
-| Recherche | 30 et 900 | 3 et 60 | 33 et 960 |
-| Trajet | 35 et 1 800 | 3 et 100 | 38 et 1 900 |
+Chaque cellule indique les plafonds par minute et sur 24 h. Les Workers utilisent des fenêtres glissantes indépendantes.
 
-En PROD, chaque IP peut effectuer trois recherches et deux calculs par minute. Les limites globales sont glissantes et persistantes. Les deux totaux ne couvrent ni l’ancien Worker 0.1.31 ni les autres consommateurs de la clé. Contrôler particulièrement les plafonds Pelias réels avant activation. Si le budget disponible est insuffisant, laisser le secret absent et revoir config.js. Aucun plafond partagé automatique entre Workers. Avant ouverture publique, rééquilibrer les budgets, valider la baisse DEV puis attendre une fenêtre de 24 h avant d’augmenter PROD. Surveiller aussi les limites gratuites du compte Cloudflare.
+| Opération | DEV | PROD | Réserve | HeiGIT |
+|---|---|---|---|---|
+| Recherche | 10 et 300 | 80 et 2 400 | 10 et 300 | 100 et 3 000 |
+| Trajet | 5 et 200 | 30 et 1 600 | 5 et 200 | 40 et 2 000 |
+
+Par IP et par minute, DEV autorise 10 recherches et 5 trajets, PROD 3 recherches et 2 trajets. Les autres clients de la clé peuvent consommer la réserve.
+
+Après validation, déployer **DEV en premier** avec `deploy-dev.bat`. Vérifier le fonctionnement et attendre 24 h pour laisser expirer les anciennes réservations DEV. Contrôler le solde HeiGIT avant de déployer avec `deploy-prod.bat`. Augmenter PROD en premier risquerait de dépasser les quotas de la clé.
 
 ## Publier le pilote lorsque tu es prêt
 

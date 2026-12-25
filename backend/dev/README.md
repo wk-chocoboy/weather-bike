@@ -15,7 +15,7 @@ Depuis Git, ouvrir directement `backend\dev` sur la branche `develop`. Pour une 
 ## 2. Installer et tester sans publier
 
 1. Double-cliquer sur **installation.bat**. Attendre « OK - Installation terminee ». npm reconstruit uniquement node_modules à partir de package-lock.json. Relancer sur un nouveau PC ou après modification des dépendances.
-2. Double-cliquer sur **test.bat**. Attendre « 17 scénarios DEV puis 13 PROD réussis » avec les seuils initiaux, puis « OK - Simulation terminee ». La simulation doit annoncer BUDGET (Durable Object) et GATE (Rate Limit). Aucun appel à HeiGIT, aucune publication.
+2. Double-cliquer sur **test.bat**. Attendre « 16 scénarios DEV puis 13 PROD réussis » avec les seuils de la clé partagée, puis « OK - Simulation terminee ». La simulation doit annoncer BUDGET (Durable Object) et GATE (Rate Limit). Aucun appel à HeiGIT, aucune publication.
 3. En cas d’échec, lire la première erreur. Ne pas continuer avec un déploiement manuel.
 
 ## 3. Publier sur Cloudflare uniquement pour mettre à jour DEV
@@ -57,7 +57,7 @@ Installer Bike Weather Test 0.1.33 (code 39) en mise à jour sans désinstaller.
 
 Exemple DEV uniquement, dans config.js, passer perIP de 6 à 10 sur la ligne route du bloc dev. Enregistrer, lancer test.bat, puis deploy-dev.bat et refaire la recette. Le nombre de scénarios varie avec ce seuil. Une modification de quota seule ne nécessite aucune compilation Android. Sauvegarder la modification dans Git après validation. Éviter les éditions concurrentes du code dans le tableau de bord.
 
-**Limites DEV.** GATE filtre localement 45 demandes par IP en 60 secondes avant vérification Firebase. Pour les IP autorisées, les plafonds en mémoire sont de 15 recherches et 6 trajets par minute. Ils peuvent repartir à zéro au redémarrage de l’objet. Les réservations globales de ce Worker sont persistées sur des fenêtres glissantes de 60 secondes et 24 heures. Recherche 30 et 900, trajet 35 et 1 800. Les tentatives fournisseur échouées peuvent compter. Les Workers partagent les quotas de la clé HeiGIT si la même clé est utilisée. Le compteur dev ignore la consommation des autres clients. Surveiller les quotas HeiGIT, le temps CPU et les statistiques Cloudflare. Garder les offres gratuites et réexaminer les seuils avant diffusion.
+**Limites DEV.** GATE filtre localement 45 demandes par IP en 60 secondes avant vérification Firebase. Pour les IP autorisées, les plafonds en mémoire sont de 10 recherches et 5 trajets par minute. Ils peuvent repartir à zéro au redémarrage de l’objet. Les réservations globales de ce Worker sont persistées sur des fenêtres glissantes de 60 secondes et 24 heures. Recherche 10 et 300, trajet 5 et 200. Les tentatives fournisseur échouées peuvent compter. Les Workers partagent les quotas de la clé HeiGIT. Le compteur dev ignore la consommation des autres clients. Surveiller les quotas HeiGIT, le temps CPU et les statistiques Cloudflare. Garder les offres gratuites et réexaminer les seuils avant diffusion.
 
 ## 7. Dépannage et retour arrière
 

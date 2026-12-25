@@ -6,6 +6,16 @@ import assert from 'node:assert/strict';
 const {privateKey,publicKey}=await generateKeyPair("RS256");
 const jwk={...await exportJWK(publicKey),kid:"local",alg:"RS256",use:"sig"};
 import {readFileSync} from "node:fs";
+// Clé commune. Les deux Workers doivent préserver la réserve HeiGIT.
+for (const [op,dev,prod,capacity,reserve] of [
+ ["search",[10,10,300],[3,80,2400],[100,3000],[10,300]],
+ ["route",[5,5,200],[2,30,1600],[40,2000],[5,200]]
+]) {
+ const d=quotas.dev[op], p=quotas.prod[op];
+ assert.deepEqual([d.perIP,d.perMinute,d.perDay],dev);
+ assert.deepEqual([p.perIP,p.perMinute,p.perDay],prod);
+ assert.deepEqual([capacity[0]-d.perMinute-p.perMinute,capacity[1]-d.perDay-p.perDay],reserve);
+}
 const profiles={};
 for(const [stage,file,number,app,ns] of [
  ["dev","wrangler.toml","66578773476","9f3f17dfcb0f60016483f1","3201"],

@@ -2,13 +2,12 @@
 // Ordre : IP par minute, toutes IP par minute, toutes IP sur 24 h.
 export const quotas = {
  dev: {
-  search: {perIP: 15, perMinute: 30, perDay: 900},
-  route:  {perIP:  6, perMinute: 35, perDay: 1800}
+  search: {perIP: 10, perMinute: 10, perDay: 300},
+  route:  {perIP:  5, perMinute:  5, perDay: 200}
  },
- // Pilote interne avec la clé partagée et le DEV 0.1.32 toujours actif.
  prod: {
-  search: {perIP: 3, perMinute: 3, perDay: 60},
-  route:  {perIP: 2, perMinute: 3, perDay: 100}
+  search: {perIP: 3, perMinute: 80, perDay: 2400},
+  route:  {perIP: 2, perMinute: 30, perDay: 1600}
  }
 };
 for (const limits of Object.values(quotas)) for (const {perIP,perMinute,perDay} of Object.values(limits)) {
