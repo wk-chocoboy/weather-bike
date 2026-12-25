@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="avatar_color">Couleur</string>
+    <string name="avatar_edit_action">Modifier mon avatar</string>
+    <string name="avatar_frame">Cadre</string>
+    <string name="avatar_hair">Cheveux</string>
+    <string name="avatar_helmet">Casque</string>
+    <string name="avatar_link">Mon avatar ›</string>
+    <string name="avatar_skin">Teinte de peau</string>
+    <string name="avatar_skin_number">Teinte %1$s</string>
+    <string name="avatar_title">Mon avatar</string>
+    <!-- Conserver l’ordre des options pour les avatars enregistrés. -->
+    <string-array name="avatar_tabs">
+        <item>Cycliste</item>
+        <item>@string/avatar_helmet</item>
+        <item>Vélo</item>
+    </string-array>
+    <string-array name="avatar_riders">
+        <item>Femme</item>
+        <item>Homme</item>
+    </string-array>
+    <string-array name="avatar_haircuts">
+        <item>Queue de cheval</item>
+        <item>Courts</item>
+        <item>Carré</item>
+    </string-array>
+    <string-array name="avatar_hair_colors">
+        <item>Brun</item>
+        <item>Châtain</item>
+        <item>Blond</item>
+        <item>Roux</item>
+        <item>Gris</item>
+    </string-array>
+    <string-array name="avatar_helmets">
+        <item>Urbain</item>
+        <item>Sport</item>
+    </string-array>
+    <string-array name="avatar_bikes">
+        <item>Ville</item>
+        <item>Route</item>
+    </string-array>
+    <string-array name="avatar_equipment_colors">
+        <item>Violet</item>
+        <item>Menthe</item>
+        <item>Corail</item>
+        <item>Citron</item>
+        <item>Ivoire</item>
+        <item>Bleu</item>
+    </string-array>
+</resources>

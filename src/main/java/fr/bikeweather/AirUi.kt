@@ -193,7 +193,7 @@ private fun Pollutants(hour: AirHour) {
                 Box(Modifier.size(9.dp).background(airStyle(reading.index).bar, CircleShape))
                 Text(pollutant.symbol, Modifier.width(48.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Caption(pollutant.label, Modifier.weight(1f))
-                Text(reading.concentration?.let { String.format(Locale.FRANCE, "%.1f", it) } ?: stringResource(R.string.common_missing),
+                Text(reading.concentration?.let { String.format(uiLocale, "%.1f", it) } ?: stringResource(R.string.common_missing),
                     fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }

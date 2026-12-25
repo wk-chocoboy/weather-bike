@@ -24,8 +24,8 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val weekday = DateTimeFormatter.ofPattern("EEEE", Locale.FRENCH)
-private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
+private val weekday get() = DateTimeFormatter.ofPattern("EEEE", uiLocale)
+private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", uiLocale)
 
 /** Les sept lignes utilisent la même échelle, même quand les températures sont négatives. */
 @Composable
@@ -108,7 +108,7 @@ private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, 
         }
         if (open) {
             Spacer(Modifier.height(9.dp))
-            val mm = day.mm?.let { String.format(Locale.FRANCE, stringResource(R.string.week_amount), it) } ?: stringResource(R.string.common_missing)
+            val mm = day.mm?.let { String.format(uiLocale, stringResource(R.string.week_amount), it) } ?: stringResource(R.string.common_missing)
             val gust = day.gust?.let { stringResource(R.string.common_speed, it) } ?: stringResource(R.string.common_missing)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Indicator(airBadge(index), if (index == null) stringResource(R.string.error_air_unavailable)

@@ -202,7 +202,7 @@ internal fun App(model: WeatherModel) {
 }
 
 fun time(epoch: Long, zone: ZoneId, format: String = "HH:mm"): String =
-    Instant.ofEpochSecond(epoch).atZone(zone).format(DateTimeFormatter.ofPattern(format))
+    Instant.ofEpochSecond(epoch).atZone(zone).format(DateTimeFormatter.ofPattern(localPattern(format, uiLocale), uiLocale))
 
 internal fun Hour.icon(): Int = when {
     precipitation -> R.drawable.wet
@@ -568,9 +568,9 @@ private fun PublicLinks(privacyOnly: Boolean = false) {
     val french = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "fr"
     val home = "https://bike-weather.pages.dev/"
     val links = listOf(
-        "Confidentialité" to if (french) "confidentialite/" else "privacy/",
-        "Supprimer mes données" to if (french) "suppression/" else "delete-data/",
-        "Site Bike Weather" to if (french) "" else "?lang=en"
+        stringResource(R.string.web_privacy) to if (french) "confidentialite/" else "privacy/",
+        stringResource(R.string.web_delete) to if (french) "suppression/" else "delete-data/",
+        stringResource(R.string.web_home) to if (french) "" else "?lang=en"
     )
     links.take(if (privacyOnly) 1 else links.size).forEach { (label, path) ->
         val url = home + path

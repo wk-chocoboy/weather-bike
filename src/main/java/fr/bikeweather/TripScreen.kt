@@ -205,7 +205,7 @@ private fun TripStats(path: CycleRoute, ride: Ride, plan: TripPlan?, zone: ZoneI
 }
 
 private fun CycleRoute.distanceLabel() = if (metres < 1000) labelText(R.string.common_metres, metres.roundToInt())
-    else String.format(Locale.FRANCE, labelText(R.string.trip_kilometres), metres / 1000)
+    else String.format(uiLocale, labelText(R.string.trip_kilometres), metres / 1000)
 
 @Composable
 private fun TripConditions(plan: TripPlan, zone: ZoneId, selected: Int, select: (Int) -> Unit) {

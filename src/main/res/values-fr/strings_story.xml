@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="story_expand">Voir en grand ›</string>
+    <string name="story_edit_avatar">Modifier mon avatar</string>
+    <string name="story_colors">Casque %1$s · Vélo %2$s</string>
+    <string name="story_cached">Vidéo prête</string>
+    <string name="story_change_departure">Modifier le départ</string>
+    <string name="story_change_photo">Changer la photo</string>
+    <string name="story_choose_background">Choisis ton fond</string>
+    <string name="story_choose_message">Quel message partager ?</string>
+    <string name="story_clip_label">Story</string>
+    <string name="story_conditions">Pluie %1$s · Vent %2$s</string>
+    <string name="story_copying">Copie…</string>
+    <string name="story_forecast">Prévisions</string>
+    <string name="story_format">Story verticale · 12 s · Sans son</string>
+    <string name="story_invite">Qui vient avec moi ?</string>
+    <string name="story_invite_hint">Inviter mes amis à répondre</string>
+    <string name="story_kilometres">%1$s km</string>
+    <string name="story_kit">Ma tenue du jour</string>
+    <string name="story_kit_hint">Montrer les vêtements prévus</string>
+    <string name="story_landscape">Paysage animé</string>
+    <string name="story_modify">‹ Modifier</string>
+    <string name="story_next_day">" +1j"</string>
+    <string name="story_photo">Photo personnelle</string>
+    <string name="story_planned">Sortie prévue · %1$s</string>
+    <string name="story_preview">Aperçu</string>
+    <string name="story_preview_action">Voir l’aperçu →</string>
+    <string name="story_privacy">Lieu et coordonnées masqués. Vérifie les visages et les lieux visibles sur la photo recadrée.</string>
+    <string name="story_progress">Création locale… %1$s %%</string>
+    <string name="story_replay">Revoir</string>
+    <string name="story_reply">Partant ? Réponds-moi en privé.</string>
+    <string name="story_ride">Je pars rouler !</string>
+    <string name="story_ride_hint">Annoncer mon départ</string>
+    <string name="story_save">Enregistrer le MP4</string>
+    <string name="story_saved">Vidéo enregistrée</string>
+    <string name="story_share">Partager la Story</string>
+    <string name="story_share_ride">Partager ma sortie →</string>
+    <string name="story_stale">Prévisions anciennes · %1$s</string>
+    <string name="story_stops">%1$s · Départ, mi-parcours et arrivée</string>
+    <string name="story_take_photo">Prendre une photo</string>
+    <string name="story_timings">Préparation %1$.1f s · Vidéo %2$.1f s</string>
+    <string name="story_title">Ma Story</string>
+    <string name="story_unknown_age">Actualisation inconnue</string>
+</resources>

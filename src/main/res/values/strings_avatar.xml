@@ -1,50 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="avatar_color">Couleur</string>
-    <string name="avatar_edit_action">Modifier mon avatar</string>
-    <string name="avatar_frame">Cadre</string>
-    <string name="avatar_hair">Cheveux</string>
-    <string name="avatar_helmet">Casque</string>
-    <string name="avatar_link">Mon avatar ›</string>
-    <string name="avatar_skin">Teinte de peau</string>
-    <string name="avatar_skin_number">Teinte %1$s</string>
-    <string name="avatar_title">Mon avatar</string>
+    <string name="avatar_color">Color</string>
+    <string name="avatar_edit_action">Edit my avatar</string>
+    <string name="avatar_frame">Frame</string>
+    <string name="avatar_hair">Hair</string>
+    <string name="avatar_helmet">Helmet</string>
+    <string name="avatar_link">My avatar ›</string>
+    <string name="avatar_skin">Skin tone</string>
+    <string name="avatar_skin_number">Shade %1$s</string>
+    <string name="avatar_title">My avatar</string>
     <!-- Conserver l’ordre des options pour les avatars enregistrés. -->
     <string-array name="avatar_tabs">
-        <item>Cycliste</item>
+        <item>Rider</item>
         <item>@string/avatar_helmet</item>
-        <item>Vélo</item>
+        <item>Bike</item>
     </string-array>
     <string-array name="avatar_riders">
-        <item>Femme</item>
-        <item>Homme</item>
+        <item>Woman</item>
+        <item>Man</item>
     </string-array>
     <string-array name="avatar_haircuts">
-        <item>Queue de cheval</item>
-        <item>Courts</item>
-        <item>Carré</item>
+        <item>Ponytail</item>
+        <item>Short</item>
+        <item>Bob</item>
     </string-array>
     <string-array name="avatar_hair_colors">
-        <item>Brun</item>
-        <item>Châtain</item>
+        <item>Dark brown</item>
+        <item>Chestnut</item>
         <item>Blond</item>
-        <item>Roux</item>
-        <item>Gris</item>
+        <item>Red</item>
+        <item>Gray</item>
     </string-array>
     <string-array name="avatar_helmets">
-        <item>Urbain</item>
+        <item>City</item>
         <item>Sport</item>
     </string-array>
     <string-array name="avatar_bikes">
-        <item>Ville</item>
-        <item>Route</item>
+        <item>City</item>
+        <item>Road</item>
     </string-array>
     <string-array name="avatar_equipment_colors">
-        <item>Violet</item>
-        <item>Menthe</item>
-        <item>Corail</item>
-        <item>Citron</item>
-        <item>Ivoire</item>
-        <item>Bleu</item>
+        <item>Purple</item>
+        <item>Mint</item>
+        <item>Coral</item>
+        <item>Lemon</item>
+        <item>Ivory</item>
+        <item>Blue</item>
     </string-array>
 </resources>

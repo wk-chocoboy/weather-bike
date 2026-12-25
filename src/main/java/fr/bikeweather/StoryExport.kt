@@ -67,11 +67,11 @@ private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, update
     }
     requireNotNull(scenes.first().scene)
     val date = java.time.Instant.ofEpochSecond(start).atZone(zone)
-        .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRANCE))
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", uiLocale))
         .replaceFirstChar { it.uppercaseChar() }
     return Story(date,
         updated, forecastStamp(updated, clock, zone), advice.highlights(), scenes,
-        if (metres == null) "" else if (metres < 1000) labelText(R.string.common_metres, metres.roundToInt()) else labelText(R.string.story_kilometres, String.format(java.util.Locale.FRANCE, "%.1f", metres / 1000).removeSuffix(",0")),
+        if (metres == null) "" else if (metres < 1000) labelText(R.string.common_metres, metres.roundToInt()) else labelText(R.string.story_kilometres, String.format(uiLocale, "%.1f", metres / 1000).removeSuffix(",0").removeSuffix(".0")),
         time(start, zone, "dd/MM/yyyy · HH:mm z"))
 }
 

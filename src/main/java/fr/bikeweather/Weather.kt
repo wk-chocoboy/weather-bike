@@ -41,7 +41,7 @@ fun fetch(url: String): String {
 
 fun cities(query: String): List<Place> {
     val name = URLEncoder.encode(query.trim(), "UTF-8")
-    val data = JSONObject(fetch("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=fr&count=8"))
+    val data = JSONObject(fetch("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=${uiLocale.language}&count=8"))
     val results = data.optJSONArray("results") ?: return emptyList()
     return List(results.length()) {
         val city = results.getJSONObject(it)

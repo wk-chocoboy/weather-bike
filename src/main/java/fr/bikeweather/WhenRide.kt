@@ -68,9 +68,9 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.slot_sparkles),null,Modifier.size(17.dp),tint = Purple)
                 Spacer(Modifier.width(5.dp))
-                Text(summary.title.substringBefore(" : "),fontWeight = FontWeight.SemiBold,fontSize = 13.sp,color = Purple)
+                Text(summary.title.substringBefore(": ").trimEnd(),fontWeight = FontWeight.SemiBold,fontSize = 13.sp,color = Purple)
             }
-            if (pick != null) Text(summary.title.substringAfter(" : "),fontWeight = FontWeight.Bold,
+            if (pick != null) Text(summary.title.substringAfter(": "),fontWeight = FontWeight.Bold,
                 fontSize = 23.sp,lineHeight = 27.sp)
             Text(summary.reason,color = if (pick != null) Color(0xff19674e) else Muted,
                 fontSize = 13.sp,lineHeight = 17.sp,fontWeight = FontWeight.Medium)

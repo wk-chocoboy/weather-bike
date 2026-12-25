@@ -1,16 +1,20 @@
-# Bike Weather · Android 0.1.34
+# Bike Weather · Android 0.1.35
 
-**Version validée sur develop · code 40.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Version validée sur develop · code 41.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
 | Variante | Destination | État |
 |---|---|---|
 | Bike Weather Test · Debug | Firebase Test et Worker DEV | APK ARM64 testé sur téléphone. Diagnostics et compteur API disponibles. |
 | Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Relais déployé sans clé HeiGIT, calcul de trajet indisponible en production. |
 
+**Android 16 (API 36), minimum Android 8 (API 26).** Bike Weather propose le français et l’anglais, avec l’anglais comme langue de repli. Dès Android 13, la langue se choisit aussi dans les paramètres de l’application. Les unités restent métriques.
+
+**Options de test.** Seul l’APK Bike Weather Test affiche les compteurs API et les vérifications manuelles Firebase et Cloudflare. La piste interne Google Play utilise la Release, sans ces commandes.
+
 Pour tester Trajet, utiliser une installation Debug autorisée dans Firebase Test. La validation de Play Integrity et du trajet Release sur la piste interne reste à faire avant diffusion.
 
-- [Recette et contrôles restants](docs/recette-0.1.34.md)
-- [Suivi Excel · onglet Site 0.1.34](docs/BikeWeather-0.1.34-UAT.xlsx)
+- [Recette et contrôles restants](docs/recette-0.1.35.md)
+- [Suivi Excel · onglet Android 0.1.35](docs/BikeWeather-0.1.35-UAT.xlsx)
 - [Architecture réseau, données et quotas](docs/architecture-reseau.md)
 - [Signature Windows et dépannage Java](docs/signature-android.md)
 - [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
@@ -19,7 +23,7 @@ Pour tester Trajet, utiliser une installation Debug autorisée dans Firebase Tes
 
 Depuis la recherche de ville, **Confidentialité** ouvre la [politique de confidentialité](https://bike-weather.pages.dev/confidentialite/). Les réglages du trajet donnent aussi accès au [site Bike Weather](https://bike-weather.pages.dev/) et à la [demande de suppression](https://bike-weather.pages.dev/suppression/). Le navigateur ouvre la page française si Android utilise le français et la page anglaise sinon. L’envoi d’une demande reste manuel.
 
-**Recette 0.1.34** — APK ARM64 validé sur téléphone, 80 tests Debug et 77 Release réussis. Le contrôle Lint de publication a réussi. Le site V1.1 est en ligne.
+**Recette 0.1.35** — APK ARM64 validé sur téléphone, 83 tests Debug et 80 Release réussis. Le contrôle Lint de publication a réussi. Le site V1.1 est en ligne.
 
 ### Comparer les départs
 
@@ -67,9 +71,9 @@ Le pédalage est accéléré de 10 %. Les rayons à contour sombre et intérieur
 - [Guide des libellés, partage et recette 0.1.22](docs/recette-0.1.22.md)
 - [Suivi et résultats de recette 0.1.22 (Excel)](docs/BikeWeather-0.1.22-UAT.xlsx)
 
-### Modifier les libellés · 0.1.22
+### Modifier les libellés FR et EN
 
-Les textes français sont regroupés dans [neuf fichiers XML](src/main/res/values). Pour changer le lien sous la cycliste uniquement dans **Aujourd’hui**, modifier `today_avatar_link` dans [strings_today.xml](src/main/res/values/strings_today.xml). Le [guide](docs/recette-0.1.22.md) explique les références partagées et les formats dynamiques.
+Les neuf fichiers XML existent en [anglais par défaut](src/main/res/values) et en [français](src/main/res/values-fr). Conserver les mêmes clés, paramètres et positions dans les listes. Pour changer le lien sous la cycliste uniquement dans **Aujourd’hui**, modifier `today_avatar_link` dans [strings_today.xml](src/main/res/values/strings_today.xml) dans chaque langue. Le [guide](docs/recette-0.1.22.md) explique les références partagées et les formats dynamiques.
 
 **Contrôles 0.1.22** — 82 tests JVM réussis. L’APK contient les 393 chaînes et les 8 tableaux de la migration. Les tests d’interface ont été compilés. L’utilisateur a validé la version sur téléphone.
 
@@ -126,7 +130,7 @@ Trajet et Semaine reprennent les icônes et les couleurs d’Aujourd’hui pour 
 2. **Choisir le départ.** Les 24 créneaux partagent le même tracé. La vitesse moyenne détermine la durée et l’arrivée. La durée manuelle d’Aujourd’hui reste indépendante.
 3. **Préparer la tenue.** Consulter les prévisions horaires au départ, à mi-distance du tracé et à l’arrivée. Les trois catégories de vêtements tiennent compte de ces points et du profil vélo. Des averses restent possibles entre les points.
 
-**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. La [0.1.31](docs/recette-0.1.31.md) utilisait un code partagé. Sur develop, suivre la [procédure App Check](docs/recette-0.1.34.md).
+**Historique des itinéraires.** La [procédure de la 0.1.11](docs/trajet-0.1.11.md) décrivait les clés personnelles. La [0.1.31](docs/recette-0.1.31.md) utilisait un code partagé. Sur develop, suivre la [procédure App Check](docs/recette-0.1.35.md).
 
 **Essai de référence du 21 décembre 2026.** Hôtel de ville de Bezons → Grande Arche de la Défense, 5 522,9 m et 17 minutes à 20 km/h. La recherche « Mairie de Bezons » peut proposer le centre de la commune avant la mairie.
 
@@ -160,7 +164,7 @@ Dans Aujourd’hui, toucher Pluie pour rejoindre les détails sous la tenue. Tou
 
 ### Installation et essai
 
-Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour installer Bike Weather Test ou mettre à jour la 0.1.33 de même signature. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
+Sur le téléphone ARM64 de test, extraire le ZIP puis ouvrir l’APK signé pour installer Bike Weather Test ou mettre à jour la 0.1.34 de même signature. Android 8 minimum. Open-Meteo reçoit la recherche de ville et les coordonnées météo. Cloudflare et HeiGIT reçoivent les recherches d’adresses de Trajet et les deux extrémités du parcours. Le cache météo privé est actualisé après 30 min au premier plan et peut être consulté avec avertissement pendant 6 h en cas de panne.
 
 - **Aujourd’hui** — balayer les heures ou toucher un créneau. Le cadre noir accompagne les premières et dernières heures et reste fixe au centre entre les deux. Les heures défilent dessous et se calent au relâchement. La tenue suit l’heure sélectionnée. Vérifier la première et la dernière heure ainsi que le retour de la carte.
 - **Trajet** — vérifier la distance et l’arrivée, comparer deux heures et changer la vitesse. Tester le retour de la tenue à la carte, puis effacer le trajet.
@@ -197,7 +201,7 @@ En usage personnel, 425 unités par grille sur [600/min](https://open-meteo.com/
 
 ### Compiler et contrôler
 
-JDK 21, SDK Android 35, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Restaurer les fichiers Firebase hors Git selon le [guide](backend/dev/README.md). Depuis la racine du dépôt, exécuter
+JDK 21, SDK Android 36, Build Tools 35.0.0, Gradle Wrapper 8.11.1. Dans le cloud actuel, exécuter `source /workspace/android-build/env` depuis Bash. Ailleurs, définir JAVA_HOME et ANDROID_HOME. Restaurer les fichiers Firebase hors Git selon le [guide](backend/dev/README.md). Depuis la racine du dépôt, exécuter
 
 ```sh
 ./gradlew assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest

@@ -260,7 +260,7 @@ private fun StoryDialog(story: Story, photo: Bitmap?, cached: File?, onReady: (F
         scope.launch {
             try {
                 val file = video?.takeIf { it.length() > 0 } ?: exportStory(context, story, photo, { prep, render ->
-                    timing = String.format(java.util.Locale.FRANCE, context.getString(R.string.story_timings),prep/1000.0,render/1000.0)
+                    timing = String.format(uiLocale, context.getString(R.string.story_timings),prep/1000.0,render/1000.0)
                 }) { percent = it }.also { video = it; onReady(it) }
                 ensureActive()
                 if (share) {
