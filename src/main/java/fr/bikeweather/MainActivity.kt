@@ -507,6 +507,7 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
                     Text(option.title)
                 }
             }
+            PublicLinks()
             AppCheckDiagnostic()
         }
     }, confirmButton = { Button({ save(value) }) { Text(stringResource(R.string.action_apply)) } },
@@ -556,6 +557,32 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
         OutlinedButton(locate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.location_use)) }
         if (message.isNotBlank()) Text(message)
         Caption(stringResource(R.string.today_privacy))
+        PublicLinks(privacyOnly = true)
         TextButton({ uri.openUri("https://www.geonames.org/") }) { Text(stringResource(R.string.credit_cities)) }
+    }
+}
+
+@Composable
+private fun PublicLinks(privacyOnly: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val french = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "fr"
+    val home = "https://bike-weather.pages.dev/"
+    val links = listOf(
+        "Confidentialité" to if (french) "confidentialite/" else "privacy/",
+        "Supprimer mes données" to if (french) "suppression/" else "delete-data/",
+        "Site Bike Weather" to if (french) "" else "?lang=en"
+    )
+    links.take(if (privacyOnly) 1 else links.size).forEach { (label, path) ->
+        val url = home + path
+        TextButton(onClick = {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            try {
+                context.startActivity(intent)
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(context, url, android.widget.Toast.LENGTH_LONG).show()
+            } catch (_: SecurityException) {
+                android.widget.Toast.makeText(context, url, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }) { Text(label) }
     }
 }

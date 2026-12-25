@@ -1,4 +1,4 @@
-# Architecture réseau et cloud · 0.1.33
+# Architecture réseau et cloud · 0.1.34
 
 Sur `develop`, seul le service d’adresses et d’itinéraires passe par le relais. Le téléphone calcule les scores de départ, les conseils de tenue et les vidéos de Story. Le partage dépend d’une action de l’utilisateur.
 
@@ -10,6 +10,9 @@ flowchart LR
   A -->|HTTPS avec jeton App Check| W[Worker bike-weather-api-dev]
   R[Android Release] -->|Play Integrity| P[Firebase App Check Production]
   R -->|HTTPS avec jeton App Check| V[Worker bike-weather-api-prod]
+  A -->|Lien choisi| N[Navigateur externe]
+  R -->|Lien choisi| N
+  N -->|HTTPS| C[Cloudflare Pages · bike-weather.pages.dev]
   R --> M
   R --> O
   V --> E[Budget prod-v1]
@@ -59,4 +62,10 @@ Les services contactés directement voient l’IP du téléphone et, selon la re
 
 ## Exploitation
 
-Suivre le [guide Windows](../backend/dev/README.md) pour les scripts Wrangler, la rotation de clé, la révocation d’un appareil et le retour arrière. Après chaque mise à jour, rejouer la [recette](recette-0.1.33.md). Avant Google Play, suivre le [guide PROD](../backend/dev/DEPLOIEMENT-PROD.md), vérifier les identifiants Firebase de production et le certificat de signature Play, tester Play Integrity depuis une piste interne et confirmer le refus des jetons de test.
+Suivre le [guide Windows](../backend/dev/README.md) pour les scripts Wrangler, la rotation de clé, la révocation d’un appareil et le retour arrière. Après chaque mise à jour, rejouer la [recette](recette-0.1.34.md). Avant Google Play, suivre le [guide PROD](../backend/dev/DEPLOIEMENT-PROD.md), vérifier les identifiants Firebase de production et le certificat de signature Play, tester Play Integrity depuis une piste interne et confirmer le refus des jetons de test.
+
+## Site public et maintenance
+
+Le projet Cloudflare Pages `bike-weather` héberge la vitrine V1.1 et les pages d’information. Dans MainActivity.kt, PublicLinks lance ACTION_VIEW sur une URL fixe après un appui. Seul le choix de langue influe sur cette URL. L’application n’y joint ni position, ni adresse, ni jeton App Check. L’hébergeur reçoit les informations de connexion du navigateur. Les quotas des Workers de trajet ne couvrent pas ces visites.
+
+La page de suppression explique l’effacement local et propose un lien mailto. L’utilisateur doit envoyer le message. Aucun effacement distant automatique. Pour actualiser le site, créer un déploiement dans le projet Pages existant avec les fichiers statiques à la racine du ZIP, dont index.html et _headers. Conserver la version précédente pour le retour arrière. Rejouer les [contrôles publics](recette-0.1.34.md) après chaque mise à jour et maintenir les URL des versions Android déjà installées.
