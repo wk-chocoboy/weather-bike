@@ -96,7 +96,9 @@ internal fun App(model: WeatherModel) {
     var settings by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(false) }
-    var currentTime by remember { mutableLongStateOf(now()) }
+    var minuteTick by remember { mutableLongStateOf(now()) }
+    // Une réponse peut arriver après le dernier tick. Relire l’heure dès sa réception.
+    val currentTime = remember(minuteTick, model.updated) { now() }
     val place = model.place
     val forecast = model.forecast
     var chosen by rememberSaveable(place) { mutableLongStateOf(0) }
@@ -111,8 +113,8 @@ internal fun App(model: WeatherModel) {
         if (resumed) {
             if (!model.loading) model.load()
             while (true) {
-                currentTime = now()
-                delay((60 - currentTime % 60) * 1000)
+                minuteTick = now()
+                delay((60 - minuteTick % 60) * 1000)
                 val age = now() - model.updated
                 val hourChanged = model.forecast?.hours?.firstOrNull()?.let { now()-it.time >= 3600 } == true
                 val expired = age > 21600 && model.forecast != null

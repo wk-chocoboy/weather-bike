@@ -1,4 +1,4 @@
-# Bike Weather 0.1.35 · Générer le bundle signé sous Windows
+# Bike Weather 0.1.36 · Générer le bundle signé sous Windows
 
 Depuis la racine du dépôt, sur develop, conserver les configurations Firebase locales dans src/debug/google-services.json (fr.bikeweather.debug) et src/release/google-services.json (fr.bikeweather). Vérifier que les fichiers restent ignorés avec `git check-ignore src/debug/google-services.json src/release/google-services.json`.
 
@@ -11,7 +11,7 @@ Depuis la racine du dépôt, sur develop, conserver les configurations Firebase 
 & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" "-J-Duser.language=en" "-J-Duser.country=US" -list -v -keystore "D:\BikeWeather-Security\bikeweather-upload.jks" -alias "bikeweather-upload"
 ```
 
-La commande bundleRelease seule ne demande pas la signature d’envoi. Conserver le code 41 uniquement si ce code n’a jamais été envoyé à Google Play. Incrémenter versionCode pour chaque nouvel envoi.
+La commande bundleRelease seule ne demande pas la signature d’envoi. Conserver le code 42 uniquement si ce code n’a jamais été envoyé à Google Play. Incrémenter versionCode pour chaque nouvel envoi.
 
 Pour Firebase App Check, enregistrer l’empreinte du certificat de signature fourni par Google Play App Signing. Ne pas autoriser de jeton Debug dans le projet de production. Suivre le [guide du relais](../backend/dev/DEPLOIEMENT-PROD.md) avant activation. Vérifier les trajets depuis une installation distribuée sur la piste interne. L’absence de clé HeiGIT sur le Worker provoque un refus de service après obtention du jeton. L’échec d’attestation peut intervenir avant tout appel au Worker.
 

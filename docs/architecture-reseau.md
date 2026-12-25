@@ -1,4 +1,4 @@
-# Architecture réseau et cloud · 0.1.35
+# Architecture réseau et cloud · 0.1.36
 
 Sur `develop`, seul le service d’adresses et d’itinéraires passe par le relais. Le téléphone calcule les scores de départ, les conseils de tenue et les vidéos de Story. Le partage dépend d’une action de l’utilisateur.
 
@@ -22,6 +22,10 @@ flowchart LR
   W -->|Réservation de quota| D[Durable Object Budget]
   W -->|Adresse ou coordonnées et clé HeiGIT| H[api.heigit.org]
 ```
+
+## Fraîcheur des prévisions
+
+Depuis la 0.1.36, l’écran relit l’heure lorsque la date de réception change et à chaque minute. Les deux vues de comparaison utilisent la même horloge. Une réponse arrivée entre deux minutes ne produit donc plus un âge négatif artificiel. Le cache météo, la durée de validité de 30 minutes et les appels réseau restent inchangés.
 
 ## Environnements
 
@@ -112,7 +116,7 @@ Les services contactés directement voient l’IP du téléphone et, selon la re
 
 ## Exploitation
 
-Suivre le [guide Windows](../backend/dev/README.md) pour les scripts Wrangler, la rotation de clé, la révocation d’un appareil et le retour arrière. Après chaque mise à jour, rejouer la [recette](recette-0.1.35.md). Avant Google Play, suivre le [guide PROD](../backend/dev/DEPLOIEMENT-PROD.md), vérifier les identifiants Firebase de production et le certificat de signature Play, tester Play Integrity depuis une piste interne et confirmer le refus des jetons de test.
+Suivre le [guide Windows](../backend/dev/README.md) pour les scripts Wrangler, la rotation de clé, la révocation d’un appareil et le retour arrière. Après chaque mise à jour, rejouer la [recette](recette-0.1.36.md). Avant Google Play, suivre le [guide PROD](../backend/dev/DEPLOIEMENT-PROD.md), vérifier les identifiants Firebase de production et le certificat de signature Play, tester Play Integrity depuis une piste interne et confirmer le refus des jetons de test.
 
 ## Site public et maintenance
 

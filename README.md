@@ -1,20 +1,20 @@
-# Bike Weather · Android 0.1.35
+# Bike Weather · Android 0.1.36
 
-**Version validée sur develop · code 41.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Version validée sur develop · code 42.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
 | Variante | Destination | État |
 |---|---|---|
-| Bike Weather Test · Debug | Firebase Test et Worker DEV | APK ARM64 testé sur téléphone. Diagnostics et compteur API disponibles. |
-| Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Relais déployé sans clé HeiGIT, calcul de trajet indisponible en production. |
+| Bike Weather Test · Debug | Firebase Test et Worker DEV | Correctif testé sur téléphone avant renumérotation. Diagnostics et compteur API disponibles. |
+| Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Trajet PROD validé sur la piste interne avec le code 41. |
 
 **Android 16 (API 36), minimum Android 8 (API 26).** Bike Weather propose le français et l’anglais, avec l’anglais comme langue de repli. Dès Android 13, la langue se choisit aussi dans les paramètres de l’application. Les unités restent métriques.
 
 **Options de test.** Seul l’APK Bike Weather Test affiche les compteurs API et les vérifications manuelles Firebase et Cloudflare. La piste interne Google Play utilise la Release, sans ces commandes.
 
-Pour tester Trajet, utiliser une installation Debug autorisée dans Firebase Test. La validation de Play Integrity et du trajet Release sur la piste interne reste à faire avant diffusion.
+Le code 42 recalcule les créneaux dès la réception des prévisions après un changement de lieu. Le seuil de fraîcheur reste fixé à 30 minutes. Aucun appel réseau supplémentaire.
 
-- [Recette et contrôles restants](docs/recette-0.1.35.md)
-- [Suivi Excel · onglet Android 0.1.35](docs/BikeWeather-0.1.35-UAT.xlsx)
+- [Recette et contrôles restants](docs/recette-0.1.36.md)
+- [Suivi Excel · onglet Android 0.1.36](docs/BikeWeather-0.1.36-UAT.xlsx)
 - [Architecture réseau, données et quotas](docs/architecture-reseau.md)
 - [Signature Windows et dépannage Java](docs/signature-android.md)
 - [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
@@ -23,7 +23,7 @@ Pour tester Trajet, utiliser une installation Debug autorisée dans Firebase Tes
 
 Depuis la recherche de ville, **Confidentialité** ouvre la [politique de confidentialité](https://bike-weather.pages.dev/confidentialite/). Les réglages du trajet donnent aussi accès au [site Bike Weather](https://bike-weather.pages.dev/) et à la [demande de suppression](https://bike-weather.pages.dev/suppression/). Le navigateur ouvre la page française si Android utilise le français et la page anglaise sinon. L’envoi d’une demande reste manuel.
 
-**Recette 0.1.35** — APK ARM64 validé sur téléphone, 83 tests Debug et 80 Release réussis. Le contrôle Lint de publication a réussi. Le site V1.1 est en ligne.
+**Recette 0.1.36** — Correctif validé sur téléphone avec le code 41 corrigé. Les 84 tests Debug, 81 tests Release et le contrôle Lint de publication ont réussi. Après signature, installer le code 42 depuis la piste interne pour vérifier les créneaux et le trajet PROD.
 
 ### Comparer les départs
 

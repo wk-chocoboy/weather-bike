@@ -14,6 +14,16 @@ class DepartureRulesTest {
     private fun plan(vararg hours: Hour, minutes: Int = 30, offset: Long = 0, index: Int = 10) =
         DepartureRules.rank(series(*hours),t+offset,t+offset,Ride(minutes=minutes),air(index))
 
+    @Test fun forecastReceivedBetweenMinuteTicks() {
+        val received = t + 37
+        fun at(clock: Long) = DepartureRules.rank(series(clear, clear), clock, received, Ride(), air(10))
+        assertTrue(at(t).stale)
+        assertFalse(at(received).stale)
+        assertNotNull(at(received).ratings.first().score)
+        assertFalse(at(received + 1799).stale)
+        assertTrue(at(received + 1800).stale)
+    }
+
     @Test fun halfOpenIntervalAndCompatibleStarts() {
         val storm = clear.copy(code=95)
         val short = plan(clear,clear,storm)
