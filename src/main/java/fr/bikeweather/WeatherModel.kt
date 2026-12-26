@@ -82,6 +82,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             if (!loading) load()
             return
         }
+        trip.begin(value)
         airRequest?.cancel()
         air = null
         airStatus = ""
@@ -112,7 +113,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
             val age = now() - saved
             val raw = prefs.getString("raw", null)
             val cached = if (raw != null && age in 0..21600)
-                withContext(Dispatchers.Default) { runCatching { parseForecast(raw, now(), DepartureRules.coverage) }.getOrNull() }
+                withContext(Dispatchers.Default) { runCatching { parseForecast(raw, now(), weekCoverage) }.getOrNull() }
             else null
             forecast = cached
             updated = saved
@@ -121,7 +122,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
                     if (now() < retryAt) throw Unavailable(429)
                     val (text, result) = withContext(Dispatchers.IO) {
                         val response = fetch(forecastUrl(target))
-                        response to parseForecast(response, now(), DepartureRules.coverage)
+                        response to parseForecast(response, now(), weekCoverage)
                     }
                     forecast = result
                     updated = now()

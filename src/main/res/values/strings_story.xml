@@ -34,7 +34,7 @@
     <string name="story_save">Save MP4</string>
     <string name="story_saved">Video saved</string>
     <string name="story_share">Share Story</string>
-    <string name="story_share_ride">Share my ride →</string>
+    <string name="story_share_ride">Share my ride</string>
     <string name="story_stale">Outdated forecast · %1$s</string>
     <string name="story_stops">%1$s · Start, midpoint and finish</string>
     <string name="story_take_photo">Take a photo</string>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="new_trip">＋ New route</string>
+    <string name="wind_mean">Average wind</string>
+    <string name="wind_check">Check the wind direction for your return, especially on exposed roads.</string>
+    <string name="rain_check">Check the chance of rain for your entire ride.</string>
+    <string name="rain_jacket">Pack a rain jacket and allow extra braking distance.</string>
+    <string name="week_best_day">Best day to ride</string>
+    <string name="week_times">See hourly scores →</string>
+    <string name="week_am">Morning</string>
+    <string name="week_pm">Afternoon</string>
+    <string name="week_evening">Evening</string>
+    <string name="week_later">Route planning is available within 24 hours of departure.</string>
+    <string name="week_selection">Start times for %1$s</string>
+    <string name="week_bands">Best start by time of day</string>
+    <string name="week_short">Some hours are not available yet.</string>
+    <string name="rain_peak">Peak chance · %1$s on %2$s</string>
+    <string name="next_hours">Next 24 h</string>
+    <string name="filtered_day">Selected day</string>
+    <string name="reset_day">Clear filter ×</string>
+    <string name="short_edit">Edit</string>
+    <string name="short_new">＋ New</string>
+    <string name="trip_unavailable_time">Forecast unavailable for this departure. Choose another time.</string>
+    <string name="trip_compute">Calculate route</string>
+    <string name="share_short">Share</string>
+    <string name="plan_short">Plan a ride</string>
+    <string name="week_start_at">Best start · %1$s</string>
+    <string name="week_conditions">Conditions at the best start time · Wind in km/h · Leaf = AQI</string>
+</resources>

@@ -99,4 +99,25 @@ class DepartureRulesTest {
         assertEquals(0,plan(a,clear).pick)
         assertEquals(1,plan(clear.copy(risk=25),clear).pick)
     }
+
+    @Test fun weeklyWindowUsesLocalOffsetsAndChecksReturnAfterMidnight() {
+        val hours = List(52) { clear.copy(time = t + it * 3600L, gust = if (it == 48) 60 else 10) }
+        val day = DepartureRules.rank(hours,t,t,Ride(minutes=90),null,24,24)
+        assertEquals(24,day.ratings.size)
+        assertEquals(t+24*3600,day.start)
+        assertEquals(Hazard.WIND,day.ratings.last().hazard)
+        assertTrue(day.ratings.first().airMissing)
+        assertTrue(DepartureRules.rank(hours,t,t-1800,Ride(),null,24,24).stale)
+    }
+
+    @Test fun localDayLengthFollowsClockChanges() {
+        val zone = java.time.ZoneId.of("Europe/Paris")
+        for ((date,count) in listOf("2026-03-29" to 23,"2026-10-25" to 25)) {
+            val day = java.time.LocalDate.parse(date)
+            val first = day.atStartOfDay(zone).toEpochSecond()
+            val f = Forecast(zone,List(30) { clear.copy(time=first+(it-1)*3600L) })
+            assertEquals(1..count,f.daySlots(day.toEpochDay()))
+            assertNull(f.daySlots(day.plusDays(2).toEpochDay()))
+        }
+    }
 }

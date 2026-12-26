@@ -35,7 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.*
 
 @Composable
-internal fun StoryButton(zone: ZoneId, hours: List<Hour>, initial: Hour, create: (Hour, Long) -> Story?) {
+internal fun StoryButton(zone: ZoneId, hours: List<Hour>, initial: Hour, modifier: Modifier, compact: Boolean = false, create: (Hour, Long) -> Story?) {
     val context = LocalContext.current
     val avatar = LocalAvatar.current
     var draft by remember { mutableStateOf<Story?>(null) }
@@ -71,8 +71,10 @@ internal fun StoryButton(zone: ZoneId, hours: List<Hour>, initial: Hour, create:
         else file?.delete()
     }
     Button(onClick = { slot = initial; draft = create(initial, now()) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.story_share_ride))
+        modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(4.dp)) {
+        Icon(painterResource(R.drawable.ride_share), null, Modifier.size(17.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(stringResource(if (compact) R.string.share_short else R.string.story_share_ride), fontSize = 12.sp)
     }
     val base = draft ?: return
     val story = remember(base, avatar) { base.copy(avatar = avatar) }

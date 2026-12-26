@@ -71,27 +71,31 @@ internal class TripModel(private val scope: CoroutineScope) {
 
     suspend fun search(term: String) = withContext(Dispatchers.IO) { TripRelay.search(term) }
 
-    fun clear() {
-        paths.clear()
-        from = null
+    fun begin(origin: Place, at: Long = 0L) {
+        from = origin
         to = null
-        departure = 0L
-        calculate()
+        departure = at
+        invalidateRoute()
+    }
+
+    fun clear(origin: Place) {
+        paths.clear()
+        begin(origin)
     }
 
     fun choose(start: Boolean, place: Place) {
         if (start) from = place else to = place
-        calculate()
+        invalidateRoute()
     }
 
     fun swap() {
         val previous = from
         from = to
         to = previous
-        calculate()
+        invalidateRoute()
     }
 
-    fun calculate() {
+    private fun invalidateRoute() {
         job?.cancel()
         airJob?.cancel()
         air = emptyList()
@@ -103,6 +107,10 @@ internal class TripModel(private val scope: CoroutineScope) {
         forecasts = emptyList()
         active = null
         route = null
+    }
+
+    fun calculate() {
+        invalidateRoute()
         val a = from ?: return
         val b = to ?: return
         if (a.lat == b.lat && a.lon == b.lon) {

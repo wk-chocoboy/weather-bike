@@ -6,140 +6,125 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.testTag
 
-private val weekday get() = DateTimeFormatter.ofPattern("EEEE", uiLocale)
-private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", uiLocale)
 
-/** Les sept lignes utilisent la même échelle, même quand les températures sont négatives. */
 @Composable
-internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String) {
+internal fun Week(forecast: Forecast, air: AirForecast?, airStatus: String,
+                  ride: Ride, now: Long, updated: Long, openTimes: (Long) -> Unit) {
     val days = forecast.days
-    val today = Instant.ofEpochSecond(forecast.hours.first().time).atZone(forecast.zone).toLocalDate()
     Text(stringResource(R.string.week_title), style = MaterialTheme.typography.titleLarge)
     if (days.isEmpty()) {
         Text(stringResource(R.string.error_week))
         return
     }
-    if (days.size < 7) Caption(stringResource(R.string.week_partial, days.size))
-    val min = days.mapNotNull { it.low }.minOrNull() ?: 0
-    val max = days.mapNotNull { it.high }.maxOrNull() ?: 0
-    var expanded by rememberSaveable(today) { mutableStateOf<Long?>(null) }
-    if (airStatus.isNotEmpty()) Caption(airStatus)
-    Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Caption(stringResource(R.string.week_day))
-            Caption(stringResource(R.string.week_peak))
-        }
-        days.forEach { day ->
+    val plans = remember(forecast,ride,now,updated,air) {
+        days.associate { day ->
             val id = day.date.toEpochDay()
-            val open = expanded == id
-            val label = when (day.date) {
-                today -> stringResource(R.string.tab_today)
-                today.plusDays(1) -> stringResource(R.string.week_tomorrow)
-                else -> day.date.format(weekday).replaceFirstChar { it.uppercase() }
-            }
-            val peak = air?.peak(day.date, forecast.zone)
-            val peakTime = peak?.let { time(it.hour.time, forecast.zone) }
-            DayRow(day, label, min, max, peak, peakTime, open) { expanded = if (open) null else id }
-        }
-    }
-    Caption(stringResource(R.string.week_air_help))
-    Caption(stringResource(R.string.week_values_help))
-    Caption(stringResource(R.string.week_details_help))
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DayRow(day: Day, label: String, min: Int, max: Int, peak: AirPeak?, peakTime: String?, open: Boolean, toggle: () -> Unit) {
-    val index = peak?.hour?.index
-    val style = airStyle(index)
-    val description = weatherDescription(day.code)
-    val symbol = when (day.code) {
-        0, 1 -> R.drawable.sun
-        in 51..99 -> R.drawable.wet
-        else -> R.drawable.cloud
-    }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-        .background(if (open) Lavender else Color.White)
-        .clickable(onClickLabel = if (open) stringResource(R.string.week_hide) else stringResource(R.string.week_show), onClick = toggle)
-        .padding(horizontal = 4.dp, vertical = 11.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Column(Modifier.weight(0.41f)) {
-                Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Caption(day.date.format(shortDate))
-            }
-            if (day.code != null) Image(painterResource(symbol), description, Modifier.size(23.dp))
-            else Spacer(Modifier.size(23.dp))
-            Column(Modifier.weight(0.59f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(day.low?.let { stringResource(R.string.common_degree, it) } ?: stringResource(R.string.common_missing), Modifier.width(29.dp), textAlign = TextAlign.End, color = Muted, fontSize = 14.sp)
-                    TemperatureBand(day, min, max, Modifier.weight(1f).height(8.dp))
-                    Text(day.high?.let { stringResource(R.string.common_degree, it) } ?: stringResource(R.string.common_missing), Modifier.width(29.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-                val risk = day.risk?.let { stringResource(R.string.common_percent, it) } ?: stringResource(R.string.common_missing)
-                val wind = day.wind?.let { stringResource(R.string.common_speed, it) } ?: stringResource(R.string.common_missing)
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Indicator(rainBadge, risk, compact = true, description = stringResource(R.string.week_probability))
-                    Indicator(windBadge, wind, compact = true, description = stringResource(R.string.week_max_wind))
-                }
-            }
-            Indicator(airBadge(index), if (peak == null) stringResource(R.string.common_missing) else "$index" + (if (peak.partial) stringResource(R.string.week_partial_marker) else ""),
-                compact = true, description = stringResource(R.string.week_air_level, style.label))
-            Text(if (open) stringResource(R.string.common_minus) else stringResource(R.string.common_plus), color = Purple, fontSize = 18.sp,
-                modifier = Modifier.clearAndSetSemantics {})
-        }
-        if (open) {
-            Spacer(Modifier.height(9.dp))
-            val mm = day.mm?.let { String.format(uiLocale, stringResource(R.string.week_amount), it) } ?: stringResource(R.string.common_missing)
-            val gust = day.gust?.let { stringResource(R.string.common_speed, it) } ?: stringResource(R.string.common_missing)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Indicator(airBadge(index), if (index == null) stringResource(R.string.error_air_unavailable)
-                    else stringResource(R.string.week_air_detail, style.label, index, peakTime ?: stringResource(R.string.common_missing)))
-                if (day.code != null) {
-                    Indicator(IndicatorStyle(symbol, Color.White, Purple, Color.Unspecified), description)
-                } else {
-                    Caption(description)
-                }
-                Indicator(rainBadge, stringResource(R.string.week_total, mm), compact = true)
-                Indicator(windBadge, stringResource(R.string.week_gust, gust), compact = true)
+            val range = forecast.daySlots(id)
+            id to range?.let {
+                DepartureRules.rank(forecast.hours,now,updated,ride,air,it.first,it.count())
             }
         }
     }
-    HorizontalDivider(color = Color(0xffedecf3))
+    val best = plans.entries.filter { it.value?.pick != null }
+        .maxByOrNull { (_,plan) -> plan!!.ratings[plan.pick!!].score!! }
+    if (best != null && plans.values.none { it == null }) {
+        val plan = requireNotNull(best.value)
+        val pick = requireNotNull(plan.pick)
+        val summary = departureSummary(plan,forecast.zone,now,pick)
+        Column(Modifier.fillMaxWidth().background(Lavender,RoundedCornerShape(18.dp))
+            .clickable { openTimes(best.key) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.week_best_day),color=Purple,fontWeight=FontWeight.Bold)
+            Text(time(plan.start,forecast.zone,"EEEE d MMM")+" · "+plan.ratings[pick].displayScore()+"/100",
+                style=MaterialTheme.typography.titleLarge)
+            Text(summary.title,color=WindInk)
+            Caption(summary.reason)
+        }
+    } else Caption(stringResource(when {
+        plans.values.any { it?.stale == true } -> R.string.slot_refresh
+        plans.values.any { it == null } -> R.string.slot_missing
+        plans.values.none { it?.ratings?.any { r -> r.score != null || r.hazard != null } == true } -> R.string.slot_missing
+        else -> R.string.slot_none
+    }))
+    if (plans.values.any { it == null }) Caption(stringResource(R.string.week_short))
+    if (days.size < 7) Caption(stringResource(R.string.week_partial, days.size))
+    if (airStatus.isNotEmpty()) Caption(airStatus)
+    Caption(stringResource(R.string.week_conditions))
+    val format = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", uiLocale)
+    Column {
+        days.forEachIndexed { index, day ->
+            val id = day.date.toEpochDay()
+            val plan = plans[id]
+            val pick = plan?.pick
+            val offset = forecast.daySlots(id)?.first
+            val hour = if (pick != null && offset != null) forecast.hours.getOrNull(offset + pick) else null
+            val score = pick?.let { plan.ratings[it].displayScore() }
+            val label = when {
+                hour != null -> stringResource(R.string.week_start_at, time(maxOf(now,hour.time),forecast.zone))
+                plan?.stale == true -> stringResource(R.string.slot_refresh)
+                plan?.ratings?.any { it.score != null || it.hazard != null } == true -> stringResource(R.string.slot_none)
+                else -> stringResource(R.string.slot_missing)
+            }
+            Row(Modifier.fillMaxWidth().testTag("weekDay-$index").clip(RoundedCornerShape(14.dp))
+                .background(if (best?.key == id && plans.values.none { it == null }) Lavender else Color.White)
+                .clickable(enabled = offset != null, onClickLabel = stringResource(R.string.week_times)) { openTimes(id) }
+                .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start) {
+                Column(Modifier.weight(1.65f)) {
+                    Text(day.date.format(format).replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp, textAlign = TextAlign.Start)
+                    Text(label, color = Muted, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Start)
+                }
+                WeekMetrics(hour, air?.hours?.get(hour?.time)?.index, Modifier.padding(horizontal = 6.dp).width(80.dp))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                    Text(score?.let { "$it/100" } ?: stringResource(R.string.common_missing), Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.End)
+                    Text(if (offset != null) stringResource(R.string.common_chevron) else "",
+                        color = Purple, fontSize = 20.sp, modifier = Modifier.width(13.dp), textAlign = TextAlign.End)
+                }
+            }
+            HorizontalDivider(color = Color(0xffedecf3))
+        }
+    }
 }
 
 @Composable
-private fun TemperatureBand(day: Day, min: Int, max: Int, modifier: Modifier) {
-    Canvas(modifier) {
-        val radius = size.height.coerceAtMost(size.width) / 2
-        if (radius <= 0f) return@Canvas
-        fun x(value: Int) = if (max == min) center.x else
-            radius + (size.width - 2 * radius) * (value - min) / (max - min)
-        drawRoundRect(Color(0xffe6e5ef), cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius))
-        val low = day.low ?: return@Canvas
-        val high = day.high ?: return@Canvas
-        if (low > high) return@Canvas
-        val start = Offset(x(low), center.y)
-        if (low == high) drawCircle(Purple, radius, start)
-        else drawLine(Brush.horizontalGradient(listOf(Color(0xff6985ea), Purple, Color(0xffeb7252))),
-            start, Offset(x(high), center.y), strokeWidth = radius * 2, cap = StrokeCap.Round)
+private fun WeekMetrics(hour: Hour?, aqi: Int?, modifier: Modifier) {
+    val missing = stringResource(R.string.common_missing)
+    val air = airBadge(aqi)
+    Column(modifier.clip(RoundedCornerShape(9.dp))) {
+        Row {
+            WeekCell(Modifier.width(42.dp), hour?.temp?.let { stringResource(R.string.common_celsius_short, it.roundToInt()) }
+                ?: missing, Color(0xfff3f2fa), Ink)
+            WeekCell(Modifier.weight(1f), hour?.risk?.let { "$it%" }
+                ?: missing, rainBadge.background, rainBadge.ink, rainBadge.icon)
+        }
+        Row {
+            WeekCell(Modifier.width(42.dp), hour?.wind?.toString()
+                ?: missing, windBadge.background, windBadge.ink, windBadge.icon)
+            WeekCell(Modifier.weight(1f), aqi?.toString() ?: missing, air.background, air.ink, air.icon)
+        }
+    }
+}
+
+@Composable
+private fun WeekCell(modifier: Modifier, value: String, background: Color, ink: Color, icon: Int? = null) {
+    Row(modifier.background(background).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(12.dp), tint = ink)
+        Text(value, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+            color = ink, textAlign = TextAlign.Center)
     }
 }

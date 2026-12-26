@@ -45,7 +45,7 @@
     <string name="slot_symbol">⚠</string>
     <string name="when_compare">Comparer les départs</string>
     <string name="when_score">Score sur 100 ⓘ</string>
-    <string name="when_about" formatted="false">Le score sous la température évalue la sortie entière pour un départ à cette heure. La couleur de la barre indique la qualité des conditions. Pluie 30 %, confort 25 %, vent 20 %, rafales 10 %, luminosité 10 %, air 5 %.
+    <string name="when_about" formatted="false">Le score évalue la sortie entière pour un départ à cette heure. La couleur de la barre indique la qualité des conditions. Pluie 30 %, confort 25 %, vent 20 %, rafales 10 %, luminosité 10 %, air 5 %.
 
 La moyenne pondérée par la durée compte pour 60 % et la moins bonne heure pour 40 %. Dès 70 points, une sortie peut être recommandée. Le rouge signale un danger. Sans note, les données sont insuffisantes ou anciennes.
 

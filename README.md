@@ -1,20 +1,20 @@
-# Bike Weather · Android 0.1.36
+# Bike Weather · Android 0.1.37
 
-**Version validée sur develop · code 42.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Version validée sur develop · code 43.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
 | Variante | Destination | État |
 |---|---|---|
-| Bike Weather Test · Debug | Firebase Test et Worker DEV | Correctif testé sur téléphone avant renumérotation. Diagnostics et compteur API disponibles. |
-| Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Trajet PROD validé sur la piste interne avec le code 41. |
+| Bike Weather Test · Debug | Firebase Test et Worker DEV | V13 ARM64 validée sur téléphone. Diagnostics et compteur API disponibles. |
+| Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Contrôle du code 43 à faire sur la piste interne. |
 
 **Android 16 (API 36), minimum Android 8 (API 26).** Bike Weather propose le français et l’anglais, avec l’anglais comme langue de repli. Dès Android 13, la langue se choisit aussi dans les paramètres de l’application. Les unités restent métriques.
 
 **Options de test.** Seul l’APK Bike Weather Test affiche les compteurs API et les vérifications manuelles Firebase et Cloudflare. La piste interne Google Play utilise la Release, sans ces commandes.
 
-Le code 42 recalcule les créneaux dès la réception des prévisions après un changement de lieu. Le seuil de fraîcheur reste fixé à 30 minutes. Aucun appel réseau supplémentaire.
+La navigation regroupe **Aujourd’hui**, **Trajet** et **Quand rouler ?**. Ce dernier onglet permet de comparer les prochaines 24 h ou de choisir une journée de la semaine.
 
-- [Recette et contrôles restants](docs/recette-0.1.36.md)
-- [Suivi Excel · onglet Android 0.1.36](docs/BikeWeather-0.1.36-UAT.xlsx)
+- [Recette et contrôles restants](docs/recette-0.1.37.md)
+- [Suivi Excel · onglet Android 0.1.37](docs/BikeWeather-0.1.37-UAT.xlsx)
 - [Architecture réseau, données et quotas](docs/architecture-reseau.md)
 - [Signature Windows et dépannage Java](docs/signature-android.md)
 - [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
@@ -23,13 +23,11 @@ Le code 42 recalcule les créneaux dès la réception des prévisions après un 
 
 Depuis la recherche de ville, **Confidentialité** ouvre la [politique de confidentialité](https://bike-weather.pages.dev/confidentialite/). Les réglages du trajet donnent aussi accès au [site Bike Weather](https://bike-weather.pages.dev/) et à la [demande de suppression](https://bike-weather.pages.dev/suppression/). Le navigateur ouvre la page française si Android utilise le français et la page anglaise sinon. L’envoi d’une demande reste manuel.
 
-**Recette 0.1.36** — Correctif validé sur téléphone avec le code 41 corrigé. Les 84 tests Debug, 81 tests Release et le contrôle Lint de publication ont réussi. Après signature, installer le code 42 depuis la piste interne pour vérifier les créneaux et le trajet PROD.
+**Recette 0.1.37** — La V13 de test a été validée sur téléphone. Après signature, installer le code 43 depuis la piste interne pour vérifier les créneaux, la conservation des réglages et le trajet PROD.
 
 ### Comparer les départs
 
-Dans **Aujourd’hui** et **Quand rouler ?**, faites défiler les 24 prochaines heures. Sous la température, la note sur 100 évalue toute la sortie. Touchez **Score sur 100 ⓘ** pour comprendre les couleurs. L’heure choisie reste sur fond sombre. Les départs recommandés apparaissent en vert pâle.
-
-Dans Aujourd’hui, la sélection actualise la tenue. Les probabilités de pluie restent visibles dans les informations météo et dans les sélecteurs de Trajet et Ma Story.
+Dans **Aujourd’hui**, faites défiler les heures pour actualiser la tenue, partager la sortie ou planifier un trajet. Les cartes Pluie, Vent et Air ouvrent chacune leur graphique. Touchez une barre ou faites glisser le doigt pour sélectionner une heure. Un trait relie la valeur à la barre choisie.
 
 La version de test permet de suivre les appels depuis **Réglages → Mon trajet → Consommation des API**. Les totaux concernent uniquement ce téléphone.
 
@@ -38,9 +36,13 @@ La version de test permet de suivre les appels depuis **Réglages → Mon trajet
 
 ### Quand rouler ?
 
-Le quatrième onglet remplace Radar. Ouvrez-le depuis la navigation ou la carte **Pluie** d’Aujourd’hui. Touchez le bandeau pour retrouver le départ conseillé.
+Dans **Prochaines 24 h**, la hauteur des barres indique le score sur 100 pour la durée choisie. Dans **Semaine**, les quatre indicateurs correspondent au départ recommandé pour chaque jour. La feuille représente l’AQI et le vent est en km/h. Un tiret indique une valeur indisponible. Touchez la journée pour comparer ses heures, y compris si aucun départ favorable ne ressort.
 
-**Planifier un trajet** ouvre Trajet et sélectionne aussi le départ dans Aujourd’hui, même pour demain. Une simple comparaison conserve le choix précédent. Les mentions de Radar dans les anciennes versions décrivent la branche `radar-actif`.
+**Planifier** sous le graphique reprend le lieu, le jour et l’heure du départ. Le formulaire permet de les modifier. Sur la fiche météo du trajet, **Modifier** conserve les étapes, **Nouveau** rétablit le lieu initial et efface la destination. **Partager** ouvre la préparation de la Story.
+
+## Historique des versions précédentes
+
+Les descriptions ci-dessous correspondent aux versions indiquées. Les anciennes vues Radar restent documentées pour la branche `radar-actif`.
 
 - [Étude des API, essais Paris–Marseille et conditions de diffusion](docs/etude-api.md)
 - [Recette et maintenance · 0.1.29](docs/recette-0.1.29.md)

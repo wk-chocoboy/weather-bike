@@ -131,15 +131,15 @@ internal object TripRelay {
 
 // Même arrondi (~100 m) et même ordre des trois points pour les deux services.
 // Prévoir aussi le dernier départ à 10 km/h et le cumul de l’heure suivante.
-private val CycleRoute.horizon get() = (27 + ceil(metres / 10000).toInt()).coerceAtMost(168)
-private fun CycleRoute.query(): String {
+private val CycleRoute.horizon get() = (weekCoverage + ceil(metres / 10000).toInt()).coerceAtMost(384)
+private fun CycleRoute.query(count: Int): String {
     fun coords(f: (Place) -> Double) = points.joinToString(",") { (round(f(it) * 1000) / 1000).toString() }
     return "latitude=${coords { it.lat }}&longitude=${coords { it.lon }}" +
-        "&timeformat=unixtime&forecast_hours=$horizon&past_hours=1"
+        "&timeformat=unixtime&forecast_hours=$count&past_hours=1"
 }
 
 internal fun routeAirUrl(route: CycleRoute) =
-    "https://air-quality-api.open-meteo.com/v1/air-quality?${route.query()}&hourly=european_aqi"
+    "https://air-quality-api.open-meteo.com/v1/air-quality?${route.query(96)}&hourly=european_aqi"
 
 internal fun routeAir(route: CycleRoute): List<AirForecast?> {
     val raw = fetch(routeAirUrl(route))
@@ -153,7 +153,7 @@ internal fun parseTripAir(raw: String): List<AirForecast?> {
 }
 
 internal fun routeWeatherUrl(route: CycleRoute) =
-    "https://api.open-meteo.com/v1/forecast?${route.query()}&timezone=auto&wind_speed_unit=kmh" +
+    "https://api.open-meteo.com/v1/forecast?${route.query(route.horizon)}&timezone=auto&wind_speed_unit=kmh" +
         "&hourly=$fields,precipitation_probability"
 
 internal fun routeWeather(route: CycleRoute): List<Forecast?> {

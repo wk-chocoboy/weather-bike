@@ -12,9 +12,9 @@ android {
         applicationId 'fr.bikeweather'
         minSdk 26
         targetSdk 36
-        versionCode 42
+        versionCode 43
         if (project.hasProperty("arm64Only")) ndk { abiFilters "arm64-v8a" }
-        versionName '0.1.36'
+        versionName '0.1.37'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     // Signature d'envoi uniquement pour une session de publication explicite.

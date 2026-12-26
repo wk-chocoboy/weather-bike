@@ -2,8 +2,7 @@ package fr.bikeweather
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -18,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.*
@@ -40,28 +39,35 @@ internal fun DepartureRating.displayScore() = score?.toInt()
 
 @Composable
 internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: AirForecast?,
-                      settings: (Ride) -> Unit, choose: (Long) -> Unit) {
-    val plan = remember(f,ride,now,updated,air) { DepartureRules.rank(f.hours,now,updated,ride,air) }
-    val hours = remember(f) { f.hours.take(DepartureRules.horizon) }
-    // Une exploration du graphique ne change pas la sélection d’Aujourd’hui.
-    val pager = key(hours.first().time,ride) {
-        rememberPagerState(initialPage = plan.pick ?: 0) { hours.size }
+                      airStatus: String, day: Long?, chosen: Long, sync: (Long) -> Unit, reset: () -> Unit, choose: (Long) -> Unit) {
+    val slots = remember(f,day) { day?.let { f.daySlots(it) } }
+    val offset = slots?.first ?: 0
+    val count = slots?.count() ?: DepartureRules.horizon
+    val plan = remember(f,ride,now,updated,air,day) { DepartureRules.rank(f.hours,now,updated,ride,air,offset,count) }
+    val hours = remember(f,day) { f.hours.drop(offset).take(count) }
+    var selection by rememberSaveable(hours.first().time,ride.minutes,day) {
+        val existing = hours.indexOfFirst { it.time == chosen }.takeIf { it >= 0 && day == null }
+        mutableIntStateOf(existing ?: plan.pick ?: 0)
     }
-    val selected = pager.currentPage.coerceIn(hours.indices)
+    val selected = selection.coerceIn(hours.indices)
+    fun select(index: Int) {
+        selection = index
+        if (offset + index < DepartureRules.horizon) sync(if (offset + index == 0) 0L else hours[index].time)
+    }
     val current = hours[selected]
     val rating = plan.ratings.getOrNull(selected) ?: DepartureRating()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.tab_when),Modifier.weight(1f),style = MaterialTheme.typography.titleLarge)
-        DurationMenu(ride.minutes) { settings(ride.copy(minutes = it)) }
-    }
     val summary = departureSummary(plan,f.zone,now,selected)
     val pick = plan.pick
     val best = hours[pick ?: selected]
     val bestKit = remember(f,best,ride,now) { f.outfit(best,ride,now) }
-    val scope = rememberCoroutineScope()
-    val tap = if (pick == null) Modifier else Modifier.clickable {
-        scope.launch { pager.animateScrollToPage(pick) }
+    val tap = if (pick == null) Modifier else Modifier.clickable { select(pick) }
+    if (day != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (slots == null) stringResource(R.string.slot_missing) else
+            stringResource(R.string.week_selection,time(hours.first().time,f.zone,"EEE dd/MM")),
+            Modifier.weight(1f),fontWeight=FontWeight.Bold)
+        TextButton(onClick=reset) { Text(stringResource(R.string.reset_day)) }
     }
+    if (day != null && slots == null) return
     Row(Modifier.fillMaxWidth().background(Lavender,RoundedCornerShape(18.dp)).then(tap).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -74,22 +80,50 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
                 fontSize = 23.sp,lineHeight = 27.sp)
             Text(summary.reason,color = if (pick != null) Color(0xff19674e) else Muted,
                 fontSize = 13.sp,lineHeight = 17.sp,fontWeight = FontWeight.Medium)
-            if (pick != null) Caption(if (pick == 0) stringResource(R.string.when_now)
+            if (pick != null) Caption(if (pick + offset == 0) stringResource(R.string.when_now)
                 else stringResource(R.string.when_best,time(best.time,f.zone)))
         }
         if (pick != null) AnimatedRide(best,bestKit,Modifier.fillMaxWidth(.39f).aspectRatio(1.21f))
     }
-    DepartureComparison(hours, f.zone, pager, plan) {}
+    DepartureComparison {
+        val bars = hours.indices.map { i ->
+            val result = plan.ratings.getOrNull(i) ?: DepartureRating()
+            val grade = result.grade()
+            val score = result.displayScore()
+            val detail = if (score == null) stringResource(grade.label)
+                else "$score/100 · " + stringResource(grade.label)
+            HourBar(if (result.hazard != null) 0 else score,grade.color,detail)
+        }
+        HourlyChart("score",hours,f.zone,selected,bars,100,::select)
+    }
+    val startTrip = { choose(if (selected + offset == 0) 0L else current.time) }
+    val enabled = rating.score != null
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Button(enabled = enabled, modifier = Modifier.testTag("whenChoose").heightIn(min = 48.dp),
+            onClick = startTrip) {
+            Icon(painterResource(R.drawable.route), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(when {
+                rating.hazard != null -> stringResource(R.string.when_blocked)
+                plan.stale -> stringResource(R.string.slot_refresh)
+                !enabled -> stringResource(R.string.when_unknown)
+                else -> stringResource(R.string.plan_short) + " · " +
+                    time(if (selected + offset == 0) now else current.time, f.zone, "d MMM HH:mm")
+            })
+        }
+    }
     HorizontalDivider()
     DepartureDetails(f,current,ride,now,rating,air,plan.stale)
-    Button(enabled = rating.score != null && !pager.isScrollInProgress,modifier = Modifier.testTag("whenChoose").fillMaxWidth().heightIn(min = 48.dp),
-        onClick = { choose(if (selected == 0) 0L else current.time) }) {
-        Text(when {
-            rating.hazard != null -> stringResource(R.string.when_blocked)
-            plan.stale -> stringResource(R.string.slot_refresh)
-            rating.score == null -> stringResource(R.string.when_unknown)
-            else -> stringResource(R.string.when_plan)
-        })
+    val slice = remember(f, hours) { f.copy(hours = hours) }
+    var detail by rememberSaveable(day) { mutableStateOf("") }
+    val close = { detail = "" }
+    val launch = startTrip.takeIf { enabled }
+    RainCard(current, f.zone) { detail = "rain" }
+    WindCard(current) { detail = "wind" }
+    AirCard(air?.hours?.get(current.time), airStatus) { detail = "air" }
+    when (detail) {
+        "rain", "wind" -> WeatherDetail(slice, current, detail == "rain", close, launch, ::select)
+        "air" -> AirDetail(slice, current, air, airStatus, close, launch, ::select)
     }
 }
 
@@ -118,7 +152,6 @@ private fun DurationMenu(minutes: Int, change: (Int) -> Unit) {
 private fun DepartureDetails(f: Forecast, hour: Hour, ride: Ride, now: Long, rating: DepartureRating,
                              air: AirForecast?, stale: Boolean) {
     val start = max(now,hour.time)
-    val end = start+ride.minutes*60L
     val grade = rating.grade()
     val score = rating.displayScore()
     val missing = stringResource(R.string.common_missing)
@@ -158,24 +191,10 @@ private fun DepartureDetails(f: Forecast, hour: Hour, ride: Ride, now: Long, rat
             Caption(kit.joinToString(" · ") { it.label })
         }
     }
-    val gust = f.hours.filter { it.time >= hour.time && it.time < end }.mapNotNull { it.gust }.maxOrNull()
-    val later = f.hours.firstOrNull { it.time >= end && it.time < end+3*3600 &&
-        (it.gust ?: 0) >= DepartureRules.capGust }
-    Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(R.drawable.wind),null,Modifier.size(34.dp),tint = Purple)
-        Column {
-            SectionLabel(stringResource(R.string.when_return,comparisonTime(end,now,f.zone)))
-            if (later != null && (gust ?: 0) < DepartureRules.capGust)
-                Caption(stringResource(R.string.when_later,later.gust!!,comparisonTime(later.time,now,f.zone)))
-            else if (gust != null) Caption(stringResource(R.string.when_gust,gust))
-        }
-    }
 }
 
 @Composable
-internal fun DepartureComparison(
-    hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan, choose: (Long) -> Unit
-) {
+internal fun DepartureComparison(content: @Composable () -> Unit) {
     var info by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +208,7 @@ internal fun DepartureComparison(
             text = { Text(stringResource(R.string.when_about),Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { info = false }) { Text(stringResource(R.string.action_close)) } })
 
-        DeparturePicker(hours, zone, pager, plan, choose)
+        content()
         GradeLegend()
     }
 }
@@ -224,6 +243,29 @@ private fun GradeLegend() {
                         maxLines = 1,softWrap = false)
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun RideTabs(week: Boolean, filtered: Boolean, ride: Ride,
+                      settings: (Ride) -> Unit, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.tab_when),Modifier.weight(1f),style = MaterialTheme.typography.titleLarge)
+        DurationMenu(ride.minutes) { settings(ride.copy(minutes = it)) }
+    }
+    Row(Modifier.fillMaxWidth().background(Color(0xfff3f2f8),RoundedCornerShape(24.dp)).padding(4.dp)) {
+        listOf(false,true).forEach { isWeek ->
+            val title = when {
+                isWeek -> R.string.tab_week
+                filtered -> R.string.filtered_day
+                else -> R.string.next_hours
+            }
+            Button(onClick = { change(isWeek) },
+                modifier = Modifier.weight(1f).testTag(if (isWeek) "tab-WEEK" else "tab-HOURS"),
+                colors = ButtonDefaults.buttonColors(containerColor=if (week==isWeek) Ink else Color.Transparent,
+                    contentColor=if (week==isWeek) Color.White else Purple),
+                contentPadding=PaddingValues(5.dp)) { Text(stringResource(title),fontSize=13.sp) }
         }
     }
 }

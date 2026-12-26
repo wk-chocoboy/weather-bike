@@ -14,8 +14,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -82,11 +80,11 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
 
 private enum class Tab(@StringRes val title: Int, val icon: Int) {
     TODAY(R.string.tab_today, R.drawable.bike), TRIP(R.string.tab_trip, R.drawable.route),
-    WEEK(R.string.tab_week, R.drawable.calendar), WHEN_RIDE(R.string.tab_when, R.drawable.story_clock)
+    WHEN_RIDE(R.string.tab_when, R.drawable.story_clock)
 }
 
 /**
- * Racine Compose des quatre onglets. Le choix du départ dépend du lieu.
+ * Racine Compose des trois onglets. Le choix du départ dépend du lieu.
  * La reprise réactive le contrôle de fraîcheur. La pause arrête la localisation.
  */
 @Composable
@@ -101,6 +99,8 @@ internal fun App(model: WeatherModel) {
     val currentTime = remember(minuteTick, model.updated) { now() }
     val place = model.place
     val forecast = model.forecast
+    var week by rememberSaveable(place) { mutableStateOf(false) }
+    var scoreDay by rememberSaveable(place) { mutableStateOf<Long?>(null) }
     var chosen by rememberSaveable(place) { mutableLongStateOf(0) }
     val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) model.locate() else model.message = labelText(R.string.error_location_denied)
@@ -132,7 +132,16 @@ internal fun App(model: WeatherModel) {
         }) { model.stopLocation(); chosen = 0; model.select(it); search = false }
         return
     }
-    BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
+    fun planAt(departure: Long) {
+        model.trip.begin(place,departure)
+        tab = Tab.TRIP
+    }
+    BackHandler(tab != Tab.TODAY) {
+        if (tab == Tab.WHEN_RIDE && scoreDay != null) {
+            scoreDay = null
+            week = true
+        } else tab = Tab.TODAY
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding().widthIn(max = 600.dp).padding(horizontal = 16.dp)) {
         if (!trip) Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable { search = true }.padding(vertical = 10.dp),
@@ -157,23 +166,25 @@ internal fun App(model: WeatherModel) {
         }
         Box(Modifier.weight(1f)) {
             if (trip) TripScreen(model.trip, place, model.ride, currentTime, resumed, forecast?.zone) { settings = true }
-            else key(tab, place) {
+            else key(tab, place, week, scoreDay) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(when (tab) { Tab.WEEK -> 12.dp; Tab.WHEN_RIDE -> 5.dp; else -> 8.dp })) {
+                    verticalArrangement = Arrangement.spacedBy(if (tab == Tab.WHEN_RIDE && !week) 5.dp else 8.dp)) {
                     if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
-                        if (tab == Tab.WEEK) Week(forecast, model.air, model.airStatus)
-                        else if (tab == Tab.WHEN_RIDE) WhenRide(forecast,model.ride,currentTime,
-                            model.updated,model.air,model::settings) { departure ->
-                            chosen = departure
-                            model.trip.departure = departure
-                            model.trip.page = TripPage.EDIT
-                            tab = Tab.TRIP
-                        }
-                        else Today(forecast, chosen, model.ride, currentTime, model.updated, model.air, model.airStatus,
-                            scroll, { chosen = it }, { tab = Tab.WHEN_RIDE })
+                        if (tab == Tab.WHEN_RIDE) {
+                            RideTabs(week, scoreDay != null, model.ride, model::settings) { showWeek ->
+                                week = showWeek
+                                scoreDay = null
+                            }
+                            if (week) Week(forecast,model.air,model.airStatus,model.ride,currentTime,model.updated) { day ->
+                                scoreDay = day
+                                week = false
+                            } else WhenRide(forecast,model.ride,currentTime,model.updated,model.air,
+                                model.airStatus,scoreDay,chosen,{ chosen = it },{ scoreDay = null },::planAt)
+                        } else Today(forecast,chosen,model.ride,currentTime,model.updated,model.air,model.airStatus,
+                            scroll,{ chosen = it },::planAt)
                     } else if (!model.loading) {
                         Button(onClick = { model.load(true) }) { Text(stringResource(R.string.action_retry)) }
                         TextButton(onClick = { search = true }) { Text(stringResource(R.string.location_change)) }
@@ -186,9 +197,14 @@ internal fun App(model: WeatherModel) {
             Tab.entries.forEach { item ->
                 val selected = tab == item
                 Button({
-                    if (item == Tab.TRIP && selected) model.trip.page = TripPage.EDIT
+                    if (item == Tab.TRIP) {
+                        if (model.trip.from == null && model.trip.to == null) model.trip.begin(place,chosen)
+                        else if (selected) model.trip.page = TripPage.EDIT
+                    }
+                    week = false
+                    scoreDay = null
                     tab = item
-                }, Modifier.weight(if (item == Tab.WHEN_RIDE) 1.35f else 1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
+                }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
                         containerColor = if (selected) Ink else Color.White,
                         contentColor = if (selected) Color.White else Muted)) {
@@ -319,7 +335,7 @@ private fun DepartureHour(item: Hour, label: String, result: DepartureRating?, l
 @Composable
 private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
                   air: AirForecast?, airStatus: String, scroll: ScrollState,
-                  choose: (Long) -> Unit, openComparison: () -> Unit) {
+                  choose: (Long) -> Unit, planAt: (Long) -> Unit) {
     val f = remember(full) { full.copy(hours = full.hours.take(DepartureRules.horizon)) }
     val plan = remember(full, ride, currentTime, updated, air) {
         DepartureRules.rank(full.hours,currentTime,updated,ride,air)
@@ -328,21 +344,25 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
     val zone = f.zone
     val currentAir = air?.hours?.get(h.time)
     val scope = rememberCoroutineScope()
-    val rainDetails = remember { BringIntoViewRequester() }
+    var rainOpen by rememberSaveable { mutableStateOf(false) }
     var windOpen by rememberSaveable { mutableStateOf(false) }
     var airOpen by rememberSaveable { mutableStateOf(false) }
     val pager = key(f.hours.first().time) {
         rememberPagerState(initialPage = f.hours.indexOf(h)) { f.hours.size }
     }
-    if (windOpen) WindDetail(f, h, { windOpen = false }) { index ->
+    val startTrip = {
+        val index = pager.currentPage
+        planAt(if (index == 0) 0L else f.hours[index].time)
+    }
+    if (windOpen || rainOpen) WeatherDetail(f, h, rainOpen, { windOpen = false; rainOpen = false }, startTrip) { index ->
         scope.launch { pager.scrollToPage(index) }
     }
-    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }) { index ->
+    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }, startTrip) { index ->
         scope.launch { pager.scrollToPage(index) }
     }
     val advice = remember(full, h, ride, currentTime) { full.outfit(h, ride, currentTime) }
     RideWeather(h, advice, currentAir?.index, openWind = { windOpen = true }, openRain = {
-        scope.launch { rainDetails.bringIntoView() }
+        rainOpen = true
     }, openAir = { airOpen = true }, avatarLabel = R.string.today_avatar_link)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -355,18 +375,24 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         scope.launch { pager.animateScrollToPage(index) }
     }
     key(f.hours.first().time) {
-        DepartureComparison(f.hours, zone, pager, plan, choose)
+        DepartureComparison { DeparturePicker(f.hours, zone, pager, plan, choose) }
     }
-    HorizontalDivider()
-    if (advice == null) Text(stringResource(R.string.error_no_outfit))
-    else {
-        Outfit(advice)
-        StoryButton(zone, f.hours, h) { slot, clock ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (advice != null) StoryButton(zone, f.hours, h, Modifier.weight(1.15f)) { slot, clock ->
             full.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
         }
+        Button(onClick = startTrip, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Lavender, contentColor = Purple),
+            contentPadding = PaddingValues(4.dp)) {
+            Icon(painterResource(R.drawable.route), null, Modifier.size(17.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.plan_short), fontSize = 13.sp)
+        }
     }
-    Column(Modifier.bringIntoViewRequester(rainDetails), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RainCard(h, zone, openComparison)
+    HorizontalDivider()
+    if (advice == null) Text(stringResource(R.string.error_no_outfit)) else Outfit(advice)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RainCard(h, zone) { rainOpen = true }
         WindCard(h) { windOpen = true }
         AirCard(currentAir, airStatus) { airOpen = true }
     }

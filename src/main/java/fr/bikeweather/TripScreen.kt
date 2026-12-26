@@ -6,7 +6,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.rememberPagerState
+import java.time.Instant
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -42,10 +42,12 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
     LaunchedEffect(stamp, resumed) { if (resumed) model.refresh(now()) }
     val path = model.route
     val forecasts = model.forecasts
-    val hours = forecasts.firstOrNull()?.hours.orEmpty().filter { it.time + 3600 > stamp }.take(24)
-    val selected = hours.find { it.time == model.departure } ?: hours.firstOrNull()
-    val departure = maxOf(stamp, selected?.time ?: stamp)
     val zone = forecasts.firstOrNull()?.zone ?: originZone ?: ZoneId.systemDefault()
+    val options = remember(stamp,zone) { tripTimes(stamp,zone) }
+    val departure = maxOf(stamp,model.departure)
+    val hours = forecasts.firstOrNull()?.hours.orEmpty().filter { it.time + 3600 > stamp && it.time <= options.last() }
+    val selected = hours.find { departure - it.time in 0..3599 }
+    val storyHours = hours.filter { time(it.time,zone,"yyyyMMdd") == time(departure,zone,"yyyyMMdd") }
     val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
     val page = if (plan == null) TripPage.EDIT else model.page
     fun back() {
@@ -71,10 +73,12 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page == TripPage.EDIT) {
                     TripPlaces(model) { start = it }
-                    if (hours.isEmpty() && model.departure > stamp) {
-                        Caption(stringResource(R.string.when_start,comparisonTime(model.departure,stamp,zone)),
-                            Modifier.testTag("tripPlannedTime"))
+                    TripSchedule(options,departure,zone) { model.departure = it }
+                    if (path == null && model.from != null && model.to != null && model.pending.isBlank() && model.error.isBlank()) {
+                        TripButton(stringResource(R.string.trip_compute),model::calculate)
                     }
+                    if (path != null && selected == null && forecasts.isNotEmpty())
+                        Caption(stringResource(R.string.trip_unavailable_time))
                     if (path != null) {
                         TripMap(path)
                         TripStats(path, profile, plan, zone)
@@ -95,15 +99,6 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                     }
                     ProfileRow(profile, settings)
                     if (plan != null && selected != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.trip_departure_time), Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                            Text(if (selected == hours.first()) stringResource(R.string.common_now) else time(departure, zone, "dd/MM · HH:mm"),
-                                fontSize = 13.sp, color = Purple, fontWeight = FontWeight.SemiBold)
-                        }
-                        key(hours.first().time) {
-                            val pager = rememberPagerState(initialPage = hours.indexOf(selected)) { hours.size }
-                            DeparturePicker(hours, zone, pager) { model.departure = it }
-                        }
                         TripButton(stringResource(R.string.trip_conditions_action)) {
                             model.selected = 0
                             model.page = TripPage.WEATHER
@@ -111,7 +106,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                         Caption(stringResource(R.string.trip_estimate, zone.id))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        if (model.from != null || model.to != null) TextButton(model::clear) { Text(stringResource(R.string.trip_clear)) }
+                        if (model.from != current || model.to != null) TextButton({ model.clear(current) }) { Text(stringResource(R.string.trip_clear)) }
                     }
                     Credits()
                 } else if (plan != null) {
@@ -121,21 +116,33 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                         overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                     val route = requireNotNull(path)
                     Caption(stringResource(R.string.trip_summary, route.distanceLabel(), elapsed(plan.ride.minutes), profile.speed, profile.effort.title))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(time(departure,zone,"dd MMM · HH:mm"),fontSize=13.sp,fontWeight=FontWeight.Bold)
+                            Caption(zone.id)
+                        }
+                    }
                     TripConditions(plan, zone, model.selected) { model.selected = it }
-                    HorizontalDivider()
-                    if (plan.advice != null) {
-                        Outfit(plan.advice)
-                        StoryButton(zone, hours, requireNotNull(selected)) { slot, clock ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        TripAction(R.string.short_edit,R.string.trip_edit,"editTrip",::back)
+                        TripAction(R.string.short_new,R.string.new_trip,"newTrip") {
+                            model.begin(current,model.departure.takeIf { it > stamp } ?: 0L)
+                        }
+                        if (plan.advice != null) StoryButton(zone, storyHours, requireNotNull(selected), Modifier.weight(1.15f), compact = true) { slot, clock ->
                             val next = if (slot == selected) plan else
                                 planTrip(route, forecasts, maxOf(clock, slot.time), profile, model.air)
                             next.takeIf { it.advice != null && it.stops.first().hour != null }
                                 ?.story(zone, model.updated, clock, route.metres)
                         }
-                    } else Text(stringResource(R.string.error_trip_temperature))
+                    }
+                    HorizontalDivider()
+                    if (plan.advice != null) Outfit(plan.advice) else Text(stringResource(R.string.error_trip_temperature))
                     TripSummary(plan, zone, model.loadingAir)
                     Caption(stringResource(R.string.trip_forecast_hint, zone.id))
                     Credits()
-                    TripButton(stringResource(R.string.trip_edit)) { model.page = TripPage.EDIT }
+
                 }
             }
         }
@@ -210,7 +217,6 @@ private fun CycleRoute.distanceLabel() = if (metres < 1000) labelText(R.string.c
 @Composable
 private fun TripConditions(plan: TripPlan, zone: ZoneId, selected: Int, select: (Int) -> Unit) {
     val day = time(plan.stops.first().instant, zone, "dd/MM")
-    Caption(stringResource(R.string.trip_departure_date, day, zone.id))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         plan.stops.forEachIndexed { index, stop ->
             val active = selected == index
@@ -282,5 +288,77 @@ private fun TripMetric(title: String, subtitle: String, image: Int, plan: TripPl
         if (open) plan.stops.forEachIndexed { i, stop ->
             Caption(stringResource(R.string.trip_step_detail, steps[i], time(stop.instant, zone), detail(stop)), Modifier.padding(vertical = 5.dp))
         }
+    }
+}
+
+// Instants réels pour conserver les deux occurrences d'une heure au changement d'heure.
+internal fun tripTimes(stamp: Long, zone: ZoneId): List<Long> {
+    val now = Instant.ofEpochSecond(stamp).atZone(zone)
+    val end = now.toLocalDate().plusDays(7).atStartOfDay(zone).toEpochSecond()
+    val first = now.withMinute(0).withSecond(0).withNano(0).toEpochSecond()
+    return (first until end step 3600L).toList()
+}
+
+@Composable
+private fun TripSchedule(options: List<Long>, departure: Long, zone: ZoneId, set: (Long) -> Unit) {
+    fun local(at: Long) = Instant.ofEpochSecond(at).atZone(zone)
+    val days = remember(options,zone) { options.groupBy { local(it).toLocalDate() } }
+    val chosen = local(departure)
+    val current = chosen.toLocalDate()
+    val times = days[current].orEmpty()
+    val selected = times.firstOrNull { departure-it in 0..3599 }
+    fun hour(at: Long): String {
+        if (at == options.first()) return labelText(R.string.common_now)
+        val ambiguous = zone.rules.getValidOffsets(local(at).toLocalDateTime()).size > 1
+        return time(at,zone,if (ambiguous) "HH:mm xxx" else "HH:mm")
+    }
+    Row(Modifier.fillMaxWidth().testTag("tripPlannedTime"),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        TimeMenu(Modifier.weight(1.12f),stringResource(R.string.week_day),time(departure,zone,"EEE d MMM"),
+            time(departure,zone,"dd/MM"), days.keys.map { it.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM",uiLocale)) }) { index ->
+            val candidates = days.values.elementAt(index)
+            val next = candidates.firstOrNull { local(it).hour == chosen.hour } ?: candidates.first()
+            set(if (next == options.first()) 0L else next)
+        }
+        TimeMenu(Modifier.weight(1f),stringResource(R.string.weather_hour),
+            selected?.let(::hour) ?: time(departure,zone), time(departure,zone), times.map(::hour)) { index ->
+            set(if (times[index] == options.first()) 0L else times[index])
+        }
+    }
+}
+
+@Composable
+private fun TimeMenu(modifier: Modifier, title: String, value: String, compact: String, choices: List<String>, pick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(Modifier.fillMaxWidth().clip(panel).background(Color(0xfff6f5fb)).clickable { open = true }
+            .heightIn(min=48.dp).padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+            Caption(title)
+            Spacer(Modifier.width(6.dp))
+            val style = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 18.sp,
+                color = Ink, fontWeight = FontWeight.SemiBold)
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val fits = measurer.measure(value, style, softWrap = false).size.width <= constraints.maxWidth
+                Text(if (fits) value else compact, style = style, maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = value })
+            }
+            Text("▾",color=Purple)
+        }
+        DropdownMenu(expanded=open,onDismissRequest={ open=false },modifier=Modifier.heightIn(max=340.dp)) {
+            choices.forEachIndexed { index, label ->
+                DropdownMenuItem(text={ Text(label) },onClick={ open=false; pick(index) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.TripAction(short: Int, long: Int, tag: String, action: () -> Unit) {
+    val description = stringResource(long)
+    TextButton(onClick=action,modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag(tag).semantics { contentDescription=description },
+        colors=ButtonDefaults.textButtonColors(containerColor=Lavender,contentColor=Purple),
+        contentPadding=PaddingValues(horizontal=2.dp,vertical=5.dp)) {
+        Text(stringResource(short),fontSize=12.sp)
     }
 }

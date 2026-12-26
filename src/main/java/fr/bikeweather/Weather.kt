@@ -58,9 +58,11 @@ internal const val fields = "temperature_2m,apparent_temperature,relative_humidi
  * Les heures supplémentaires couvrent les bords de la fenêtre glissante.
  * Le dernier départ affiché a encore besoin des cumuls fournis à l’heure suivante.
  */
+internal const val weekCoverage = 7 * 24 + 3
+
 fun forecastUrl(place: Place) = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
     "&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh&temperature_unit=celsius&precipitation_unit=mm" +
-    "&current=${fields.replace("wind_gusts_10m,", "")}&hourly=$fields,precipitation_probability&forecast_hours=${DepartureRules.coverage + 2}&past_hours=1" +
+    "&current=${fields.replace("wind_gusts_10m,", "")}&hourly=$fields,precipitation_probability&forecast_hours=${weekCoverage + 1}&past_hours=1" +
     "&forecast_days=7&daily=weather_code,temperature_2m_min,temperature_2m_max," +
     "precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max"
 
@@ -127,3 +129,13 @@ internal fun parseDays(data: JSONObject?, zone: ZoneId, today: LocalDate): List<
 
 internal fun needsWeather(age: Long, manual: Boolean) =
     age < 0 || age >= (if (manual) 120L else 1800L)
+
+// Les bornes locales incluent les journées de 23 et 25 heures.
+internal fun Forecast.daySlots(epochDay: Long): IntRange? {
+    val day = LocalDate.ofEpochDay(epochDay)
+    val start = day.atStartOfDay(zone).toEpochSecond()
+    val end = day.plusDays(1).atStartOfDay(zone).toEpochSecond()
+    val first = hours.indexOfFirst { it.time in start until end }
+    if (first < 0) return null
+    return first..hours.indexOfLast { it.time < end }
+}

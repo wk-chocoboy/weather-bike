@@ -89,7 +89,7 @@ private fun Landscape(modifier: Modifier) {
 
 /** Le graphique commande le même sélecteur de départ que l’accueil. */
 @Composable
-internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, close: () -> Unit, select: (Int) -> Unit) {
+internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, close: () -> Unit, plan: (() -> Unit)?, select: (Int) -> Unit) {
     val hour = air?.hours?.get(h.time)
     val style = airStyle(hour?.index)
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -130,17 +130,11 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
                         }
                     }
                     if (status.isNotEmpty()) Caption(status)
-                    if (hour != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(painterResource(R.drawable.bike), null, Modifier.size(24.dp), tint = Purple)
-                            Column {
-                                Text(stringResource(R.string.weather_cycling), fontWeight = FontWeight.Bold)
-                                Text(style.tip, fontSize = 14.sp, lineHeight = 20.sp)
-                            }
-                        }
-                    } else if (status.isEmpty()) Caption(stringResource(R.string.weather_hour_missing))
+                    CyclingAdvice(if (hour == null) stringResource(R.string.weather_hour_missing) else style.tip,
+                        scale.map { it.tip } + stringResource(R.string.weather_hour_missing))
                     AirChart(f, h, air, select)
                     if (hour != null) Pollutants(hour)
+                    if (plan != null) PlanButton(plan)
                     Caption(stringResource(R.string.weather_air_source))
                 }
             }
@@ -155,29 +149,10 @@ private fun AirChart(f: Forecast, h: Hour, air: AirForecast?, select: (Int) -> U
     Column {
         Text(stringResource(R.string.weather_air_period, indices.size), fontWeight = FontWeight.Bold)
         Caption(stringResource(R.string.weather_air_select))
-        Row(Modifier.fillMaxWidth().height(92.dp)) {
-            indices.forEachIndexed { i, index ->
-                val item = f.hours[i]
-                val active = item.time == h.time
-                val label = time(item.time, f.zone, "dd/MM HH:mm z")
-                Box(Modifier.weight(1f).fillMaxHeight().testTag("air-hour-$i")
-                    .semantics {
-                        selected = active
-                        contentDescription = labelText(R.string.weather_air_bar, label, index ?: labelText(R.string.weather_air_missing_value))
-                    }.clickable { select(i) }.padding(horizontal = 2.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().height(if (index == null) 2.dp else (4 + 74f * index / max).dp)
-                        .background(airStyle(index).bar, CircleShape)
-                        .then(if (active) Modifier.border(2.dp, Ink, CircleShape) else Modifier))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            f.hours.forEachIndexed { i, item ->
-                if (i == indices.lastIndex || (i % 4 == 0 && indices.lastIndex - i >= 3))
-                    Caption(time(item.time, f.zone, "HH'h'"))
-            }
-        }
+        HourlyChart("air", f.hours, f.zone, f.hours.indexOf(h), indices.map { value ->
+            val style = airStyle(value)
+            HourBar(value, style.bar, if (value == null) style.label else "$value · ${style.label}")
+        }, max, select)
     }
 }
 

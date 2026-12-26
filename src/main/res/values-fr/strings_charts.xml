@@ -1,0 +1,28 @@
+<resources>
+    <string name="new_trip">＋ Nouveau trajet</string>
+    <string name="wind_mean">Vent moyen</string>
+    <string name="wind_check">Vérifie le sens du vent pour le retour, surtout sur les routes exposées.</string>
+    <string name="rain_check">Vérifie le risque de pluie sur toute la durée de ta sortie.</string>
+    <string name="rain_jacket">Emporte une veste imperméable et anticipe les freinages.</string>
+    <string name="week_best_day">Meilleure journée pour rouler</string>
+    <string name="week_times">Voir les horaires détaillés →</string>
+    <string name="week_am">Matin</string>
+    <string name="week_pm">Après-midi</string>
+    <string name="week_evening">Soir</string>
+    <string name="week_later">Planification de trajet disponible dans les 24 h précédant le départ.</string>
+    <string name="week_selection">Départs du %1$s</string>
+    <string name="week_bands">Meilleur départ par période</string>
+    <string name="week_short">Certaines heures ne sont pas encore disponibles.</string>
+    <string name="rain_peak">Risque maximal · %1$s le %2$s</string>
+    <string name="next_hours">Prochaines 24 h</string>
+    <string name="filtered_day">Jour sélectionné</string>
+    <string name="reset_day">Retirer le filtre ×</string>
+    <string name="short_edit">Modifier</string>
+    <string name="short_new">＋ Nouveau</string>
+    <string name="trip_unavailable_time">Prévisions indisponibles pour ce départ. Choisis une autre heure.</string>
+    <string name="trip_compute">Calculer le trajet</string>
+    <string name="share_short">Partager</string>
+    <string name="plan_short">Planifier</string>
+    <string name="week_start_at">Meilleur départ · %1$s</string>
+    <string name="week_conditions">Conditions au meilleur départ · Vent en km/h · Feuille = AQI</string>
+</resources>

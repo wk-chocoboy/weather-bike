@@ -1,4 +1,4 @@
-# Architecture réseau et cloud · 0.1.36
+# Architecture réseau et cloud · 0.1.37
 
 Sur `develop`, seul le service d’adresses et d’itinéraires passe par le relais. Le téléphone calcule les scores de départ, les conseils de tenue et les vidéos de Story. Le partage dépend d’une action de l’utilisateur.
 
@@ -26,6 +26,12 @@ flowchart LR
 ## Fraîcheur des prévisions
 
 Depuis la 0.1.36, l’écran relit l’heure lorsque la date de réception change et à chaque minute. Les deux vues de comparaison utilisent la même horloge. Une réponse arrivée entre deux minutes ne produit donc plus un âge négatif artificiel. Le cache météo, la durée de validité de 30 minutes et les appels réseau restent inchangés.
+
+## Comparaison sur sept jours depuis la 0.1.37
+
+La requête météo du lieu demande 172 heures de prévisions et une heure passée. La plage couvre les sept dates locales et la fin des sorties. Les réponses peuvent être plus volumineuses. Ouvrir une journée filtre les heures déjà reçues entre deux minuits locaux, y compris les jours de 23 ou 25 heures. Un cache incomplet peut limiter les jours disponibles.
+
+Pour un trajet, la requête météo des trois étapes demande 171 heures plus la durée en heures arrondie au supérieur à 10 km/h, avec un plafond de 384 heures. La requête d’air des étapes est limitée à 96 heures en 0.1.37. La disponibilité réelle dépend du fournisseur. Un AQI manquant reste indéterminé.
 
 ## Environnements
 

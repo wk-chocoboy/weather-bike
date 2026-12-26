@@ -120,11 +120,13 @@ internal object DepartureRules {
         return DepartureRating(if (capped) min(raw,favorable-1.0) else raw, best-worst, missingAir)
     }
 
-    fun rank(hours: List<Hour>, now: Long, updated: Long, ride: Ride, air: AirForecast?): DeparturePlan {
+    fun rank(hours: List<Hour>, now: Long, updated: Long, ride: Ride, air: AirForecast?,
+             offset: Int = 0, count: Int = horizon): DeparturePlan {
         if (updated <= 0 || now-updated !in 0 until freshnessSeconds ||
             hours.isEmpty() || now !in hours.first().time until hours.first().time+3600)
             return DeparturePlan(emptyList(), stale = true)
-        val ratings = hours.take(horizon).indices.map { evaluate(hours,it,now,ride,air) }
+        val ratings = (offset until minOf(hours.size, offset + count)).map { evaluate(hours,it,now,ride,air) }
+        val candidatesHours = hours.drop(offset)
         val peak = ratings.mapNotNull { it.score }.maxOrNull() ?: return DeparturePlan(ratings)
         val candidates = ratings.indices.filter { (ratings[it].score ?: 0.0) >= max(favorable.toDouble(),peak-tolerance) }
         val pick = candidates.minByOrNull { ratings[it].spread } ?: return DeparturePlan(ratings)
@@ -132,9 +134,9 @@ internal object DepartureRules {
         var last = pick
         while (first-1 in candidates) first--
         while (last+1 in candidates) last++
-        val start = max(now,hours[first].time)
-        val finish = max(now,hours[last].time) + ride.minutes*60L
-        val window = hours.drop(first).takeWhile { it.time < finish }
+        val start = max(now,candidatesHours[first].time)
+        val finish = max(now,candidatesHours[last].time) + ride.minutes*60L
+        val window = candidatesHours.drop(first).takeWhile { it.time < finish }
         return DeparturePlan(ratings,pick,first..last,start,window.last().time+3600,
             dry = window.all { !it.precipitation && it.intervalCode !in 51..99 &&
                 it.mm!! < trace && it.risk!! <= dryRisk },

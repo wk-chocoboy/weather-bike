@@ -34,7 +34,7 @@
     <string name="story_save">Enregistrer le MP4</string>
     <string name="story_saved">Vidéo enregistrée</string>
     <string name="story_share">Partager la Story</string>
-    <string name="story_share_ride">Partager ma sortie →</string>
+    <string name="story_share_ride">Partager ma sortie</string>
     <string name="story_stale">Prévisions anciennes · %1$s</string>
     <string name="story_stops">%1$s · Départ, mi-parcours et arrivée</string>
     <string name="story_take_photo">Prendre une photo</string>
