@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -64,9 +67,29 @@ private fun tripStyle(route: CycleRoute): Style.Builder {
     return style
 }
 
+// La carte peut quitter la composition avant son activité, ou être détruite avec elle.
+internal fun Lifecycle.bindTripMap(send: (Lifecycle.Event) -> Unit): () -> Unit {
+    var destroyed = false
+    val observer = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_DESTROY) destroyed = true
+        if (event != Lifecycle.Event.ON_CREATE) send(event)
+    }
+    addObserver(observer)
+    return {
+        removeObserver(observer)
+        if (!destroyed) {
+            destroyed = true
+            if (currentState.isAtLeast(Lifecycle.State.RESUMED)) send(Lifecycle.Event.ON_PAUSE)
+            if (currentState.isAtLeast(Lifecycle.State.STARTED)) send(Lifecycle.Event.ON_STOP)
+            send(Lifecycle.Event.ON_DESTROY)
+        }
+    }
+}
+
 /** La carte garde son zoom quand l’heure ou le profil change. Un nouveau tracé recrée la vue. */
 @Composable
-internal fun TripMap(route: CycleRoute) = key(route) {
+internal fun TripMap(route: CycleRoute) = key(route, LocalLifecycleOwner.current) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val pad = with(LocalDensity.current) { 30.dp.roundToPx() }
     val fit = remember {
@@ -82,8 +105,21 @@ internal fun TripMap(route: CycleRoute) = key(route) {
     }
     DisposableEffect(view) {
         var alive = true
-        view.onStart()
-        view.onResume()
+        // addObserver rejoue les transitions déjà franchies par l’activité.
+        val dispose = lifecycle.bindTripMap { event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view.onStart()
+                Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_PAUSE -> view.onPause()
+                Lifecycle.Event.ON_STOP -> view.onStop()
+                Lifecycle.Event.ON_DESTROY -> {
+                    alive = false
+                    map = null
+                    view.onDestroy()
+                }
+                else -> Unit
+            }
+        }
         view.getMapAsync { m ->
             if (!alive) return@getMapAsync
             map = m
@@ -97,12 +133,7 @@ internal fun TripMap(route: CycleRoute) = key(route) {
                 }
             }
         }
-        onDispose {
-            alive = false
-            view.onPause()
-            view.onStop()
-            view.onDestroy()
-        }
+        onDispose { dispose() }
     }
     Box(Modifier.fillMaxWidth().height(192.dp).clip(RoundedCornerShape(18.dp)).background(Lavender)) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())

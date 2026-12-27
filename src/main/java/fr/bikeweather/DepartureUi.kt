@@ -118,3 +118,14 @@ internal fun DepartureBanner(plan: DeparturePlan, zone: ZoneId, now: Long, selec
     else if (index != null && current?.grade() == DepartureGrade.UNKNOWN)
         Caption(stringResource(R.string.slot_coverage))
 }
+
+// Une même décision pour le bouton du départ et les trois fiches météo.
+internal fun DeparturePlan.blockReason(index: Int): Int? {
+    val rating = ratings.getOrNull(index)
+    return when {
+        stale -> R.string.slot_refresh
+        rating?.hazard != null -> R.string.when_blocked
+        rating?.score == null -> R.string.when_unknown
+        else -> null
+    }
+}

@@ -5,7 +5,7 @@ import org.json.JSONObject
 import org.junit.Test
 
 class LiveRideTest : ResourceFixture() {
-    @Test fun departures() {
+    @Test fun departures() = kotlinx.coroutines.runBlocking<Unit> {
         val raw = fetch(forecastUrl(Place("Marseille", 43.2965, 5.3698)))
         val stamp = now()
         val forecast = parseForecast(raw, stamp)

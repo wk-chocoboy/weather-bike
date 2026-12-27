@@ -56,6 +56,25 @@ class AppTest {
         Assert.assertEquals(custom, WeatherModel(app, "test-weather").ride)
     }
 
+    @Test fun partialLocationAndInvalidEffortKeepOtherSettings() {
+        prefs.edit().putString("name", "Bezons").putString("lat", "48.93")
+            .putInt("speed", 23).putInt("effort", 99).commit()
+        val model = WeatherModel(app, "test-weather")
+        Assert.assertNull(model.place)
+        Assert.assertEquals(Ride(speed = 23), model.ride)
+    }
+
+    @Test fun forgettingLocationPreservesRidePreferences() {
+        seedForecast()
+        prefs.edit().putInt("speed", 21).commit()
+        val model = WeatherModel(app, "test-weather")
+        model.forgetLocation()
+        for (key in listOf("name", "lat", "lon", "raw", "time", "air", "airTime", "locatedAt"))
+            Assert.assertFalse(prefs.contains(key))
+        Assert.assertEquals(21, prefs.getInt("speed", 0))
+        Assert.assertNull(model.place)
+    }
+
     @Test fun firstRunDoesNotRequirePermission() {
         start()
         ui.onNodeWithText(app.getString(R.string.location_origin)).assertIsDisplayed()
@@ -128,7 +147,10 @@ class AppTest {
         ui.waitUntil(5000) { ui.onAllNodesWithText(app.getString(R.string.weather_rain_badge, app.getString(R.string.common_percent, 5))).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(app.getString(R.string.weather_wind_badge, 12, 23)).assertIsDisplayed().performClick()
         ui.onNodeWithText(app.getString(R.string.weather_wind_title)).assertIsDisplayed()
-        ui.onNodeWithTag("wind-hour-1").performScrollTo().performClick()
+        val actions = ui.onNodeWithTag("wind-selection").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        val next = actions.single { it.label == app.getString(R.string.chart_next) }
+        ui.runOnIdle { Assert.assertTrue(next.action()) }
         ui.onNodeWithTag("wind-hour-1").assertIsSelected()
         ui.onNodeWithContentDescription(app.getString(R.string.action_close)).performClick()
         ui.onNodeWithTag("departureHour-1").assertIsSelected()
@@ -158,6 +180,17 @@ class AppTest {
         ui.waitUntil(5000) { ui.onAllNodesWithTag("score-hour-4").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("score-hour-4").performScrollTo().performClick().assertIsSelected()
         ui.onNodeWithTag("whenChoose").assertIsNotEnabled()
+        ui.onNodeWithTag("tab-TODAY").performClick()
+        ui.onNodeWithTag("departureHour-4").assertIsSelected()
+        ui.onNodeWithTag("todayChoose").assertIsNotEnabled()
+        ui.onNodeWithText(app.getString(R.string.weather_wind_action)).performScrollTo().performClick()
+        ui.onNodeWithTag("wind-hour-4").assertIsSelected()
+        ui.onNodeWithText(app.getString(R.string.when_plan)).assertDoesNotExist()
+        ui.onNodeWithTag("wind-hour-8").performScrollTo().performClick()
+        ui.onNodeWithText(app.getString(R.string.when_plan)).assertIsEnabled()
+        ui.onNodeWithContentDescription(app.getString(R.string.action_close)).performClick()
+        ui.onNodeWithTag("todayChoose").assertIsEnabled()
+        ui.onNodeWithTag("tab-WHEN_RIDE").performClick()
         ui.onNodeWithTag("score-hour-8").performClick().assertIsSelected()
         fun compareScore(): String {
             ui.onNodeWithText(app.getString(R.string.when_compare)).assertExists()

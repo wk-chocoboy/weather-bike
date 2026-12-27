@@ -9,7 +9,11 @@
     <string name="today_optional">Facultatif</string>
     <string name="today_optional_count">" · %1$s"</string>
     <string name="today_pack">À emporter</string>
-    <string name="today_privacy">Le dernier lieu reste sur cet appareil. Open-Meteo reçoit la recherche et les coordonnées pour la météo. Aucun suivi en arrière-plan.</string>
+    <string name="location_forget">Oublier le lieu</string>
+    <string name="location_forget_info">Effacer le lieu, les prévisions locales et le trajet en cours ? Tes réglages seront conservés.</string>
+    <string name="chart_previous">Heure précédente</string>
+    <string name="chart_next">Heure suivante</string>
+    <string name="today_privacy">La ville choisie reste sur cet appareil. La position automatique expire après 6 h. Open-Meteo reçoit les recherches et les coordonnées. Aucun suivi en arrière-plan.</string>
     <string name="today_profile">%1$s km/h · %2$s · %3$s min</string>
     <string name="today_received">Reçu le %1$s à %2$s</string>
     <string name="today_refreshing">Actualisation…</string>
@@ -56,9 +60,6 @@ La durée est commune aux deux onglets. Le conseil concerne le lieu sélectionn�
     <string name="when_blocked">Départ déconseillé</string>
     <string name="when_grade">%1$s · %2$d/100</string>
     <string name="when_kit">Tenue conseillée</string>
-    <string name="when_return">Retour à %1$s</string>
-    <string name="when_gust">Rafales jusqu’à %1$d km/h pendant la sortie</string>
-    <string name="when_later">Rafales de %1$d km/h prévues à %2$s</string>
     <string name="when_air">AQI %1$s</string>
     <string name="when_hour">%1$d h</string>
     <string name="when_duration">%1$s ▾</string>

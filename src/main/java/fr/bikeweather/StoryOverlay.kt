@@ -1,16 +1,19 @@
 package fr.bikeweather
 
+import androidx.core.graphics.withTranslation
+import androidx.core.graphics.createBitmap
 import android.graphics.*
 import androidx.core.graphics.PathParser
 import androidx.media3.effect.BitmapOverlay
 import com.airbnb.lottie.LottieDrawable
 
 // Coordonnées de la maquette 360 × 640, rendues en double résolution.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class StoryOverlay(
     private val data: Story, private val rider: LottieDrawable, private val photo: Bitmap?,
     private val kit: List<android.graphics.drawable.Drawable>, preview: Boolean, private val compact: Boolean
 ) : BitmapOverlay() {
-    private val image = Bitmap.createBitmap(if (preview) 360 else 720, if (compact) 136 else if (preview) 640 else 1280,Bitmap.Config.ARGB_8888)
+    private val image = createBitmap(if (preview) 360 else 720, if (compact) 136 else if (preview) 640 else 1280,Bitmap.Config.ARGB_8888)
     private val c = Canvas(image).apply { if (!preview) scale(2f,2f) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -59,11 +62,10 @@ internal class StoryOverlay(
         p.shader = null
     }
     private fun tree(x: Float, y: Float, scale: Float) {
-        c.save()
-        c.translate(x,y)
-        c.scale(scale,scale)
-        c.drawPath(pine,p)
-        c.restore()
+        c.withTranslation(x,y) {
+            c.scale(scale,scale)
+            c.drawPath(pine,p)
+        }
     }
     private fun landscape(t: Float, frame: StoryFrame) {
         val dark = frame.night
@@ -87,13 +89,12 @@ internal class StoryOverlay(
             }
         }
         repeat(2) {
-            c.save()
-            c.translate(it*360-t*5,0f)
-            fill(ridge,if (dark) 0x333767 else 0x797bb6)
-            fill(peak,if (dark) 0x838cc5 else 0xffdfc5)
-            fill(flank,0x54569a)
-            fill(hill,if (dark) 0x22234c else 0x414c87)
-            c.restore()
+            c.withTranslation(it*360-t*5,0f) {
+                fill(ridge,if (dark) 0x333767 else 0x797bb6)
+                fill(peak,if (dark) 0x838cc5 else 0xffdfc5)
+                fill(flank,0x54569a)
+                fill(hill,if (dark) 0x22234c else 0x414c87)
+            }
         }
         p.color = if (dark) 0xff344770.toInt() else 0xff83c3cc.toInt()
         c.drawRect(0f,301f,360f,375f,p)
@@ -103,14 +104,13 @@ internal class StoryOverlay(
         c.drawPath(water,p)
         p.style = Paint.Style.FILL
         for (i in -1..2) {
-            c.save()
-            c.translate(i*360-(t*65)%360,0f)
-            fill(trees,if (dark) 0x111931 else 0x20375a)
-            tree(30f,350f,1.3f)
-            tree(60f,350f,.8f)
-            tree(290f,358f,.55f)
-            tree(325f,359f,.95f)
-            c.restore()
+            c.withTranslation(i*360-(t*65)%360,0f) {
+                fill(trees,if (dark) 0x111931 else 0x20375a)
+                tree(30f,350f,1.3f)
+                tree(60f,350f,.8f)
+                tree(290f,358f,.55f)
+                tree(325f,359f,.95f)
+            }
         }
         p.color = if (dark) 0xff424366.toInt() else 0xff747095.toInt()
         c.drawRect(0f,380f,360f,640f,p)
@@ -135,17 +135,16 @@ internal class StoryOverlay(
         measure.getPosTan(d,point,null)
         p.color = accent
         c.drawPath(progress,p)
-        c.save()
-        c.translate(point[0],point[1]-5)
-        p.style = Paint.Style.FILL
-        c.drawCircle(0f,0f,15f,p)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f
-        p.color = 0xff211633.toInt()
-        c.drawCircle(-6f,3f,4f,p)
-        c.drawCircle(6f,3f,4f,p)
-        c.drawPath(bike,p)
-        c.restore()
+        c.withTranslation(point[0],point[1]-5) {
+            p.style = Paint.Style.FILL
+            c.drawCircle(0f,0f,15f,p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 1.5f
+            p.color = 0xff211633.toInt()
+            c.drawCircle(-6f,3f,4f,p)
+            c.drawCircle(6f,3f,4f,p)
+            c.drawPath(bike,p)
+        }
         p.style = Paint.Style.FILL
         data.frames.forEachIndexed { i, _ ->
             val x = 58+122*i
@@ -222,12 +221,11 @@ internal class StoryOverlay(
         } else gradient(shade)
         p.color = 0x60141435
         c.drawOval(62f,402f,300f,416f,p)
-        c.save()
-        c.translate(48f,207f)
-        rider.setBounds(0,0,264,213)
-        rider.progress = Pedaling.phase(presentationTimeUs)
-        rider.draw(c)
-        c.restore()
+        c.withTranslation(48f,207f) {
+            rider.setBounds(0,0,264,213)
+            rider.progress = Pedaling.phase(presentationTimeUs)
+            rider.draw(c)
+        }
         if (compact) {
             c.restore()
             p.textAlign = Paint.Align.LEFT

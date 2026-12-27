@@ -4,13 +4,13 @@ import org.junit.Test
 import org.junit.Assume.assumeTrue
 
 class LiveTripTest : ResourceFixture() {
-    @Test fun threeWeatherPoints() {
+    @Test fun threeWeatherPoints() = kotlinx.coroutines.runBlocking<Unit> {
         // Trois coordonnées publiques fixes pour tester la météo indépendamment d’ORS.
         val points = listOf(Place("Bezons", 48.924, 2.213), Place("La Défense", 48.893, 2.236))
         verifyWeather(CycleRoute(12000.0, points))
     }
 
-    private fun verifyWeather(route: CycleRoute) {
+    private suspend fun verifyWeather(route: CycleRoute) {
         val series = routeWeather(route)
         val air = routeAir(route)
         val hours = series.first()!!.hours.take(24)
@@ -22,7 +22,7 @@ class LiveTripTest : ResourceFixture() {
         }
     }
 
-    @Test fun realDirections() {
+    @Test fun realDirections() = kotlinx.coroutines.runBlocking<Unit> {
         val key = System.getenv("BIKE_APP_CHECK_TOKEN").orEmpty()
         assumeTrue(key.isNotBlank())
         val start = TripRelay.search(key, "Mairie de Bezons, France").first()

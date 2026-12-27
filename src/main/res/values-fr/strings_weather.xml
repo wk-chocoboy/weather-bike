@@ -4,7 +4,6 @@
     <string name="weather_air_bad">Très mauvaise</string>
     <string name="weather_air_bad_tip">Évite les efforts intenses en extérieur. Envisage de reporter ta sortie.</string>
     <string name="weather_air_badge">AQI %1$s · %2$s</string>
-    <string name="weather_air_bar">%1$s · AQI %2$s</string>
     <string name="weather_air_card">Air · AQI %1$s</string>
     <string name="weather_air_details">Voir la qualité de l’air</string>
     <string name="weather_air_extreme">Extrêmement mauvaise</string>
@@ -14,7 +13,6 @@
     <string name="weather_air_good">Bonne</string>
     <string name="weather_air_good_tip">Conditions favorables. Profite des pistes cyclables éloignées du trafic.</string>
     <string name="weather_air_missing">AQI —</string>
-    <string name="weather_air_missing_value">indisponible</string>
     <string name="weather_air_moderate">Moyenne</string>
     <string name="weather_air_moderate_tip">Si tu es sensible à la pollution, privilégie un parcours calme et un effort modéré.</string>
     <string name="weather_air_period">Évolution sur %1$s h</string>
@@ -66,9 +64,7 @@
     <string name="weather_wind_badge">%1$s · raf. %2$s km/h</string>
     <string name="weather_wind_card">Vent · %1$s km/h</string>
     <string name="weather_wind_details">Voir le vent et les rafales</string>
-    <string name="weather_wind_hint">Vitesses en km/h · Direction d’origine du vent</string>
     <string name="weather_wind_origin">%1$s · Rafales %2$s km/h</string>
-    <string name="weather_wind_select">Touche une heure pour modifier ton départ.</string>
     <string name="weather_wind_title">Vent et rafales</string>
     <string-array name="weather_compass">
         <item>N</item>

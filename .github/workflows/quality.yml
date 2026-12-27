@@ -1,0 +1,49 @@
+name: Bike Weather quality
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      - name: Configuration Firebase fictive pour les tests locaux
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          for variant, suffix in [('debug', '.debug'), ('release', '')]:
+              client = {'client_info': {'mobilesdk_app_id': '1:123456789:android:0000000000000000',
+                        'android_client_info': {'package_name': 'fr.bikeweather' + suffix}},
+                        'api_key': [{'current_key': 'ci-offline-only'}]}
+              config = {'project_info': {'project_number': '123456789', 'project_id': 'bike-weather-ci'},
+                        'client': [client], 'configuration_version': '1'}
+              with pathlib.Path('src', variant, 'google-services.json').open('x') as out:
+                  json.dump(config, out)
+          PY
+      - name: Comparer les bibliothèques au manifeste SHA-256
+        run: ./gradlew verifyLibraries
+      - name: Android
+        run: ./gradlew testDebugUnitTest testReleaseUnitTest compileDebugAndroidTestKotlin lintRelease
+      - name: Relais local
+        working-directory: backend/dev
+        run: |
+          npm ci
+          node test.mjs

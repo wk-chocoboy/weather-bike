@@ -1,5 +1,6 @@
 package fr.bikeweather
 
+import androidx.core.content.edit
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -28,7 +29,7 @@ internal fun AvatarProvider(content: @Composable () -> Unit) {
     val prefs = remember(context) { context.getSharedPreferences("avatar",0) }
     var avatar by remember { mutableStateOf(Avatar.decode(prefs.getString("style","").orEmpty())) }
     val save: (Avatar) -> Unit = remember(prefs) { { next ->
-        prefs.edit().putString("style",next.id).apply()
+        prefs.edit { putString("style", next.id) }
         avatar = next
     } }
     CompositionLocalProvider(LocalAvatar provides avatar,LocalSave provides save,content=content)
@@ -36,8 +37,8 @@ internal fun AvatarProvider(content: @Composable () -> Unit) {
 
 @Composable
 internal fun AvatarButton(
-    scene: RideScene? = null,
     modifier: Modifier = Modifier,
+    scene: RideScene? = null,
     @StringRes labelRes: Int = R.string.avatar_link,
     custom: (@Composable () -> Unit)? = null,
     preview: (@Composable () -> Unit)? = null) {

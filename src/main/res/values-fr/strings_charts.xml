@@ -6,12 +6,7 @@
     <string name="rain_jacket">Emporte une veste imperméable et anticipe les freinages.</string>
     <string name="week_best_day">Meilleure journée pour rouler</string>
     <string name="week_times">Voir les horaires détaillés →</string>
-    <string name="week_am">Matin</string>
-    <string name="week_pm">Après-midi</string>
-    <string name="week_evening">Soir</string>
-    <string name="week_later">Planification de trajet disponible dans les 24 h précédant le départ.</string>
     <string name="week_selection">Départs du %1$s</string>
-    <string name="week_bands">Meilleur départ par période</string>
     <string name="week_short">Certaines heures ne sont pas encore disponibles.</string>
     <string name="rain_peak">Risque maximal · %1$s le %2$s</string>
     <string name="next_hours">Prochaines 24 h</string>

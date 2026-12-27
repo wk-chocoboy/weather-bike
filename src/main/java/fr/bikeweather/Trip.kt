@@ -83,24 +83,22 @@ internal object TripRelay {
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
     }
 
-    internal fun call(request: Request): String {
-        return http.newCall(request).execute().use {
-            if (!it.isSuccessful) throw Unavailable(it.code)
-            it.body?.string() ?: throw IOException()
-        }
+    internal suspend fun call(request: Request): String {
+        val limit = if (request.url.encodedPath.endsWith("/route")) 4L * 1024 * 1024 else 128L * 1024
+        return http.newCall(request).readJson(limit)
     }
 
     // Appelé sur Dispatchers.IO. Le SDK réutilise le jeton valide.
-    private fun token(refresh: Boolean): String {
+    private suspend fun token(refresh: Boolean): String = kotlinx.coroutines.runInterruptible {
         try {
             val task = com.google.firebase.appcheck.FirebaseAppCheck.getInstance().getAppCheckToken(refresh)
-            return com.google.android.gms.tasks.Tasks.await(task, 15, TimeUnit.SECONDS).token
+            com.google.android.gms.tasks.Tasks.await(task, 15, TimeUnit.SECONDS).token
         } catch (_: java.util.concurrent.ExecutionException) {
             throw Unavailable(401)
         }
     }
 
-    internal fun <T> authorized(block: (String) -> T): T {
+    internal suspend fun <T> authorized(block: suspend (String) -> T): T {
         val cached = token(false)
         return try { block(cached) } catch (e: Unavailable) {
             if (e.status != 401) throw e
@@ -108,8 +106,8 @@ internal object TripRelay {
         }
     }
 
-    fun search(text: String) = authorized { search(it, text) }
-    fun route(from: Place, to: Place) = authorized { route(it, from, to) }
+    suspend fun search(text: String) = authorized { search(it, text) }
+    suspend fun route(from: Place, to: Place) = authorized { route(it, from, to) }
 
     internal fun addressRequest(token: String, text: String): Request {
         require(text.trim().length in 3..160)
@@ -122,10 +120,10 @@ internal object TripRelay {
         return post(token, "route", JSONObject().put("coordinates", coordinates))
     }
 
-    fun search(token: String, text: String) =
+    suspend fun search(token: String, text: String) =
         addresses(call(addressRequest(token, text).also { countAddress() }))
 
-    fun route(token: String, from: Place, to: Place) =
+    suspend fun route(token: String, from: Place, to: Place) =
         parseRoute(call(routeRequest(token, from, to).also { countRoute() }))
 }
 
@@ -141,7 +139,7 @@ private fun CycleRoute.query(count: Int): String {
 internal fun routeAirUrl(route: CycleRoute) =
     "https://air-quality-api.open-meteo.com/v1/air-quality?${route.query(96)}&hourly=european_aqi"
 
-internal fun routeAir(route: CycleRoute): List<AirForecast?> {
+internal suspend fun routeAir(route: CycleRoute): List<AirForecast?> {
     val raw = fetch(routeAirUrl(route))
     return parseTripAir(raw)
 }
@@ -156,10 +154,10 @@ internal fun routeWeatherUrl(route: CycleRoute) =
     "https://api.open-meteo.com/v1/forecast?${route.query(route.horizon)}&timezone=auto&wind_speed_unit=kmh" +
         "&hourly=$fields,precipitation_probability"
 
-internal fun routeWeather(route: CycleRoute): List<Forecast?> {
+internal suspend fun routeWeather(route: CycleRoute, clock: () -> Long = ::now): List<Forecast?> {
     val count = route.horizon
     val raw = fetch(routeWeatherUrl(route))
-    return parseTripWeather(raw, now(), count)
+    return parseTripWeather(raw, clock(), count)
 }
 
 internal fun parseTripWeather(raw: String, now: Long, count: Int): List<Forecast?> {

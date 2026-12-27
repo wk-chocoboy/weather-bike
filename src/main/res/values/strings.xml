@@ -43,8 +43,6 @@
     <string name="credit_cities">Cities · GeoNames via Open-Meteo</string>
     <string name="credit_map">Map · ODbL</string>
     <string name="credit_meteo">Weather · CC BY 4.0</string>
-    <string name="credit_open_meteo">© Open-Meteo</string>
-    <string name="credit_osm">© OpenStreetMap</string>
     <string name="credit_osm_contributors">© OpenStreetMap contributors</string>
     <string name="credit_story">Open-Meteo · CC BY 4.0 · openrouteservice.org</string>
     <string name="credit_trip">© openrouteservice.org by HeiGIT · © OpenStreetMap contributors · Weather adapted from Open-Meteo · Air © CAMS</string>

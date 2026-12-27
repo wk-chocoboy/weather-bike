@@ -70,7 +70,7 @@ internal fun AppCheckDiagnostic() {
 
 internal const val relayHost = "https://bike-weather-api-dev.walid-kebbati.workers.dev/v1"
 
-private fun checkAccess() = with(TripRelay) {
+private suspend fun checkAccess() = with(TripRelay) {
     authorized {
         if (!org.json.JSONObject(call(post(it, "check", org.json.JSONObject()))).optBoolean("ok")) throw Unavailable(403)
     }

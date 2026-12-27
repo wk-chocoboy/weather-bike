@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
@@ -29,6 +30,9 @@ internal data class HourBar(val height: Int?, val color: Color, val detail: Stri
 internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: Int,
                          bars: List<HourBar>, maximum: Int, select: (Int) -> Unit) {
     if (active !in bars.indices || bars.size != hours.size) return
+    val previous = stringResource(R.string.chart_previous)
+    val next = stringResource(R.string.chart_next)
+    val description = time(hours[active].time, zone, "dd/MM HH:mm z") + " · " + bars[active].detail
     val change by rememberUpdatedState(select)
     val index by rememberUpdatedState(active)
     Column {
@@ -36,7 +40,14 @@ internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: I
         // Mesurer le texte réel pour que la bulle atteigne aussi les bords.
         Layout(content = {
             Text(time(hours[active].time, zone, "HH'h'") + " · " + bars[active].detail,
-                Modifier.background(Ink, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+                Modifier.testTag("$tag-selection").clearAndSetSemantics {
+                    contentDescription = description
+                    liveRegion = LiveRegionMode.Polite
+                    customActions = buildList {
+                        if (active > 0) add(CustomAccessibilityAction(previous) { select(active - 1); true })
+                        if (active < hours.lastIndex) add(CustomAccessibilityAction(next) { select(active + 1); true })
+                    }
+                }.background(Ink, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
                 fontSize = 12.sp, lineHeight = 16.sp, color = Color.White)
         }, modifier = Modifier.fillMaxWidth()) { children, constraints ->
             val bubble = children.single().measure(constraints.copy(minWidth = 0))

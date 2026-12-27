@@ -9,8 +9,6 @@
     <string name="trip_computing">Calculating cycling route…</string>
     <string name="trip_conditions_action">"Weather and outfit   →"</string>
     <string name="trip_conditions_title">Weather and outfit</string>
-    <string name="trip_departure_date">Start on %1$s · %2$s</string>
-    <string name="trip_departure_time">Start time</string>
     <string name="trip_detail">Details by stop</string>
     <string name="trip_distance">Distance</string>
     <string name="trip_duration">%1$d h %2$02d min</string>
@@ -19,7 +17,6 @@
     <string name="trip_estimate">Estimated at constant speed, excluding breaks and elevation changes. Times in the starting time zone · %1$s.</string>
     <string name="trip_forecast_hint">Three hourly forecasts at estimated arrival times · %1$s. Showers may occur between these points.</string>
     <string name="trip_gusts">Gusts %1$s km/h</string>
-    <string name="trip_help">Choose two addresses to see ride time, weather along the route and clothing advice.</string>
     <string name="trip_incomplete">Partial data</string>
     <string name="trip_kilometres">%.1f km</string>
     <string name="trip_last_place">Last location from Today · approximate</string>
@@ -28,7 +25,6 @@
     <string name="trip_max">Forecast maximum at the start, midpoint and finish</string>
     <string name="trip_on_route">Along the route</string>
     <string name="trip_partial">Partial forecast</string>
-    <string name="trip_prepare">Plan your bike ride</string>
     <string name="trip_privacy">Cloudflare and HeiGIT receive your search and selected locations. Open-Meteo receives three rounded points.</string>
     <string name="trip_profile">%1$s km/h · %2$s · %3$s</string>
     <string name="trip_reload">Refresh weather</string>

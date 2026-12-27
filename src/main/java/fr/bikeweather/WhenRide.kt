@@ -39,21 +39,15 @@ internal fun DepartureRating.displayScore() = score?.toInt()
 
 @Composable
 internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: AirForecast?,
-                      airStatus: String, day: Long?, chosen: Long, sync: (Long) -> Unit, reset: () -> Unit, choose: (Long) -> Unit) {
+                      airStatus: String, day: Long?, chosen: Long?, sync: (Long) -> Unit, reset: () -> Unit, choose: (Long) -> Unit) {
     val slots = remember(f,day) { day?.let { f.daySlots(it) } }
     val offset = slots?.first ?: 0
     val count = slots?.count() ?: DepartureRules.horizon
     val plan = remember(f,ride,now,updated,air,day) { DepartureRules.rank(f.hours,now,updated,ride,air,offset,count) }
     val hours = remember(f,day) { f.hours.drop(offset).take(count) }
-    var selection by rememberSaveable(hours.first().time,ride.minutes,day) {
-        val existing = hours.indexOfFirst { it.time == chosen }.takeIf { it >= 0 && day == null }
-        mutableIntStateOf(existing ?: plan.pick ?: 0)
-    }
-    val selected = selection.coerceIn(hours.indices)
-    fun select(index: Int) {
-        selection = index
-        if (offset + index < DepartureRules.horizon) sync(if (offset + index == 0) 0L else hours[index].time)
-    }
+    val selected = hours.departureIndex(chosen, offset, if (day != null) plan.pick else null)
+    fun departure(index: Int) = if (offset + index == 0) 0L else hours[index].time
+    fun select(index: Int) = sync(departure(index))
     val current = hours[selected]
     val rating = plan.ratings.getOrNull(selected) ?: DepartureRating()
     val summary = departureSummary(plan,f.zone,now,selected)
@@ -96,17 +90,15 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
         }
         HourlyChart("score",hours,f.zone,selected,bars,100,::select)
     }
-    val startTrip = { choose(if (selected + offset == 0) 0L else current.time) }
-    val enabled = rating.score != null
+    val blocked = plan.blockReason(selected)
+    val startTrip = { if (blocked == null) choose(departure(selected)) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Button(enabled = enabled, modifier = Modifier.testTag("whenChoose").heightIn(min = 48.dp),
+        Button(enabled = blocked == null, modifier = Modifier.testTag("whenChoose").heightIn(min = 48.dp),
             onClick = startTrip) {
             Icon(painterResource(R.drawable.route), null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(when {
-                rating.hazard != null -> stringResource(R.string.when_blocked)
-                plan.stale -> stringResource(R.string.slot_refresh)
-                !enabled -> stringResource(R.string.when_unknown)
+                blocked != null -> stringResource(blocked)
                 else -> stringResource(R.string.plan_short) + " · " +
                     time(if (selected + offset == 0) now else current.time, f.zone, "d MMM HH:mm")
             })
@@ -117,7 +109,7 @@ internal fun WhenRide(f: Forecast, ride: Ride, now: Long, updated: Long, air: Ai
     val slice = remember(f, hours) { f.copy(hours = hours) }
     var detail by rememberSaveable(day) { mutableStateOf("") }
     val close = { detail = "" }
-    val launch = startTrip.takeIf { enabled }
+    val launch = startTrip.takeIf { blocked == null }
     RainCard(current, f.zone) { detail = "rain" }
     WindCard(current) { detail = "wind" }
     AirCard(air?.hours?.get(current.time), airStatus) { detail = "air" }

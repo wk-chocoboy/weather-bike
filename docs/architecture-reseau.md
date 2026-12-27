@@ -1,4 +1,4 @@
-# Architecture réseau et cloud · 0.1.37
+# Architecture réseau et cloud · 0.1.38
 
 Sur `develop`, seul le service d’adresses et d’itinéraires passe par le relais. Le téléphone calcule les scores de départ, les conseils de tenue et les vidéos de Story. Le partage dépend d’une action de l’utilisateur.
 
@@ -135,3 +135,11 @@ La page de suppression explique l’effacement local et propose un lien mailto. 
 La variante compilée détermine les diagnostics, quelle que soit la piste de diffusion. Dans Debug, ApiUsage compte localement les tentatives et estime la consommation. Les boutons permettent de vérifier App Check et le relais. Dans [Release](../src/release/java/fr/bikeweather/AppCheck.kt), AppCheckDiagnostic et les fonctions de comptage ne font rien. App Check utilise Play Integrity pour protéger les appels au relais. Les quotas côté Worker continuent à s’appliquer.
 
 La recherche de ville indique à Open-Meteo la langue de l’application (fr ou en). Le choix de langue influe aussi sur les liens publics, sans modifier le projet Firebase ni le Worker cible.
+
+## Version 0.1.38 · limites et conservation
+
+OkHttp annule les appels avec leur coroutine. La lecture après décompression est bornée à 128 Kio pour la recherche et le diagnostic, 1 Mio pour la météo et l’air et 4 Mio pour le tracé. Les requêtes de tuiles restent séparées.
+
+La ville choisie reste mémorisée jusqu’au remplacement ou à l’oubli. La position automatique expire après six heures. Au démarrage ou au chargement suivant, le modèle retire les données expirées du stockage privé. Le trajet actif peut rester en mémoire. La suppression manuelle annule aussi les requêtes et vide les trajets récents.
+
+Au démarrage, le nettoyage vise les fichiers temporaires Story de plus de 24 h. Le partage actualise la date du MP4. Les copies enregistrées par l’utilisateur restent indépendantes.

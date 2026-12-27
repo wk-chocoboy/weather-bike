@@ -86,7 +86,7 @@ internal object DepartureRules {
     private fun evaluate(hours: List<Hour>, index: Int, now: Long, ride: Ride, air: AirForecast?): DepartureRating {
         val start = max(now,hours[index].time)
         val end = start + ride.minutes * 60L
-        val parts = hours.drop(index).takeWhile { it.time < end }
+        val parts = hours.subList(index, hours.size).takeWhile { it.time < end }
         fun aqi(h: Hour) = air?.hours?.get(h.time)?.index?.takeIf { it >= 0 }
         parts.firstNotNullOfOrNull { hazard(it,aqi(it)) }?.let { return DepartureRating(hazard = it) }
         if (parts.last().time + 3600 < end || parts.zipWithNext().any { (a,b) -> b.time-a.time != 3600L })
@@ -126,7 +126,6 @@ internal object DepartureRules {
             hours.isEmpty() || now !in hours.first().time until hours.first().time+3600)
             return DeparturePlan(emptyList(), stale = true)
         val ratings = (offset until minOf(hours.size, offset + count)).map { evaluate(hours,it,now,ride,air) }
-        val candidatesHours = hours.drop(offset)
         val peak = ratings.mapNotNull { it.score }.maxOrNull() ?: return DeparturePlan(ratings)
         val candidates = ratings.indices.filter { (ratings[it].score ?: 0.0) >= max(favorable.toDouble(),peak-tolerance) }
         val pick = candidates.minByOrNull { ratings[it].spread } ?: return DeparturePlan(ratings)
@@ -134,9 +133,9 @@ internal object DepartureRules {
         var last = pick
         while (first-1 in candidates) first--
         while (last+1 in candidates) last++
-        val start = max(now,candidatesHours[first].time)
-        val finish = max(now,candidatesHours[last].time) + ride.minutes*60L
-        val window = candidatesHours.drop(first).takeWhile { it.time < finish }
+        val start = max(now,hours[offset + first].time)
+        val finish = max(now,hours[offset + last].time) + ride.minutes*60L
+        val window = hours.subList(offset + first, hours.size).takeWhile { it.time < finish }
         return DeparturePlan(ratings,pick,first..last,start,window.last().time+3600,
             dry = window.all { !it.precipitation && it.intervalCode !in 51..99 &&
                 it.mm!! < trace && it.risk!! <= dryRisk },
@@ -150,3 +149,11 @@ internal data class DepartureRating(val score: Double? = null, val spread: Doubl
 internal data class DeparturePlan(val ratings: List<DepartureRating>, val pick: Int? = null,
     val compatible: IntRange = IntRange.EMPTY, val start: Long = 0, val end: Long = 0,
     val dry: Boolean = false, val calm: Boolean = false, val stale: Boolean = false)
+
+// L’instant Unix reste stable quand la fenêtre avance, y compris au changement d’heure.
+// 0 suit « maintenant ». Une suggestion de la semaine reste locale tant qu’elle n’est pas choisie.
+internal fun List<Hour>.departureIndex(chosen: Long?, offset: Int = 0, suggestion: Int? = null): Int {
+    if (chosen == 0L && offset == 0) return 0
+    return indexOfFirst { it.time == chosen }.takeIf { it >= 0 }
+        ?: suggestion?.takeIf { it in indices } ?: 0
+}

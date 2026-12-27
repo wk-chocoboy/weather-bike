@@ -9,8 +9,6 @@
     <string name="trip_computing">Calcul de l’itinéraire vélo…</string>
     <string name="trip_conditions_action">"Météo et tenue   →"</string>
     <string name="trip_conditions_title">Météo et tenue</string>
-    <string name="trip_departure_date">Départ le %1$s · %2$s</string>
-    <string name="trip_departure_time">Heure de départ</string>
     <string name="trip_detail">Détail par étape</string>
     <string name="trip_distance">Distance</string>
     <string name="trip_duration">%1$d h %2$02d</string>
@@ -19,7 +17,6 @@
     <string name="trip_estimate">Durée estimée à vitesse constante, hors pauses et dénivelé. Heures du départ · %1$s.</string>
     <string name="trip_forecast_hint">Trois prévisions horaires aux heures de passage estimées · %1$s. Des averses restent possibles entre ces points.</string>
     <string name="trip_gusts">Rafales %1$s km/h</string>
-    <string name="trip_help">Choisis tes deux adresses pour voir la durée, la météo en chemin et ta tenue.</string>
     <string name="trip_incomplete">Données partielles</string>
     <string name="trip_kilometres">%.1f km</string>
     <string name="trip_last_place">Dernier lieu d’Aujourd’hui · approximatif</string>
@@ -28,7 +25,6 @@
     <string name="trip_max">Maximum prévu au départ, à mi-parcours et à l’arrivée</string>
     <string name="trip_on_route">Sur le trajet</string>
     <string name="trip_partial">Prévisions partielles</string>
-    <string name="trip_prepare">Prépare ta sortie à vélo</string>
     <string name="trip_privacy">Cloudflare et HeiGIT reçoivent ta recherche et les lieux choisis. Open-Meteo reçoit trois points arrondis.</string>
     <string name="trip_profile">%1$s km/h · %2$s · %3$s</string>
     <string name="trip_reload">Recharger la météo</string>

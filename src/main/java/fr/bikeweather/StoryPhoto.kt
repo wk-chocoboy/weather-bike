@@ -1,8 +1,9 @@
 package fr.bikeweather
 
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.*
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 
 // Rééchantillonner avant de décoder, appliquer l’orientation sans copier les métadonnées.
@@ -20,7 +21,7 @@ internal fun storyPhoto(context: Context, uri: Uri): Bitmap {
     }
     opts.inJustDecodeBounds = false
     val src = requireNotNull(stream().use { BitmapFactory.decodeStream(it,null,opts) })
-    val target = Bitmap.createBitmap(720,1280,Bitmap.Config.ARGB_8888)
+    val target = createBitmap(720,1280,Bitmap.Config.ARGB_8888)
     val c = Canvas(target)
     c.drawColor(Color.BLACK)
     c.translate(360f,640f)

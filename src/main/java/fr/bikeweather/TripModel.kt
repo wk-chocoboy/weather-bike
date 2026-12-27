@@ -41,7 +41,14 @@ internal class RecentTrips {
 internal fun recentTripWeather(stamp: Long, updated: Long, first: Long?) =
     first != null && stamp - first in 0..3599 && !needsWeather(stamp - updated, false)
 
-internal class TripModel(private val scope: CoroutineScope) {
+internal class TripModel(
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = ::now,
+    private val findRoute: suspend (Place, Place) -> CycleRoute = TripRelay::route,
+    private val weatherFor: suspend (CycleRoute) -> List<Forecast?> = { routeWeather(it, clock) },
+    private val airFor: suspend (CycleRoute) -> List<AirForecast?> = ::routeAir,
+    private val io: CoroutineDispatcher = Dispatchers.IO
+) {
     var from by mutableStateOf<Place?>(null)
         private set
     var to by mutableStateOf<Place?>(null)
@@ -69,13 +76,22 @@ internal class TripModel(private val scope: CoroutineScope) {
     private val paths = RecentTrips()
     private var active: RecentTrips.Entry? = null
 
-    suspend fun search(term: String) = withContext(Dispatchers.IO) { TripRelay.search(term) }
+    suspend fun search(term: String) = withContext(io) { TripRelay.search(term) }
 
     fun begin(origin: Place, at: Long = 0L) {
         from = origin
         to = null
         departure = at
         invalidateRoute()
+    }
+
+    fun forget() {
+        paths.clear()
+        invalidateRoute()
+        from = null
+        to = null
+        departure = 0L
+        updated = 0L
     }
 
     fun clear(origin: Place) {
@@ -120,15 +136,16 @@ internal class TripModel(private val scope: CoroutineScope) {
         job = scope.launch {
             pending = labelText(R.string.trip_computing)
             try {
-                val entry = paths.find(a, b, now()) ?: withContext(Dispatchers.IO) {
-                    TripRelay.route(a, b)
-                }.let { paths.remember(a, b, now(), it) }
+                val entry = paths.find(a, b, clock()) ?: withContext(io) {
+                    findRoute(a, b)
+                }.let { paths.remember(a, b, clock(), it) }
                 active = entry
                 route = entry.path
                 loadWeather(entry)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 pending = ""
                 error = routingError(e)
             }
@@ -146,7 +163,7 @@ internal class TripModel(private val scope: CoroutineScope) {
 
     private suspend fun loadWeather(entry: RecentTrips.Entry, force: Boolean = false) {
         // Les deux séries restent en mémoire avec ce tracé. La tenue n’attend jamais CAMS.
-        val stamp = now()
+        val stamp = clock()
         val path = entry.path
         val savedAir = entry.air?.takeIf { (time, data) ->
             stamp - time in 0..3599 && data.all { it?.covers(stamp) == true }
@@ -159,12 +176,13 @@ internal class TripModel(private val scope: CoroutineScope) {
             air = emptyList()
             airJob = scope.launch {
                 air = try {
-                    withContext(Dispatchers.IO) { routeAir(path) }.also {
-                        entry.air = now() to it
+                    withContext(io) { airFor(path) }.also {
+                        entry.air = clock() to it
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    ensureActive()
                     emptyList()
                 }
                 loadingAir = false
@@ -182,12 +200,13 @@ internal class TripModel(private val scope: CoroutineScope) {
         pending = labelText(R.string.weather_loading)
         error = ""
         try {
-            forecasts = withContext(Dispatchers.IO) { routeWeather(path) }
-            updated = now()
+            forecasts = withContext(io) { weatherFor(path) }
+            updated = clock()
             entry.weather = updated to forecasts
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             forecasts = emptyList()
             error = labelText(R.string.error_route_weather, networkError(e))
         }

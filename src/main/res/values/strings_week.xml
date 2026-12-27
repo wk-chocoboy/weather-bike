@@ -1,21 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="week_air_detail">Air · %1$s · peak of %2$s at %3$s</string>
-    <string name="week_air_help">Air · Daily peak European AQI for up to 4 days. A dash means no forecast and an asterisk marks a partial day.</string>
-    <string name="week_air_level">Peak AQI · %1$s</string>
     <string name="week_amount">%.1f mm</string>
     <string name="week_day">Day</string>
-    <string name="week_details_help">Tap a day to see rainfall and gusts. Longer-range forecasts are less certain.</string>
-    <string name="week_gust">Max gusts %1$s</string>
-    <string name="week_hide">Hide details</string>
-    <string name="week_max_wind">Max wind</string>
     <string name="week_partial">Partial forecast · %1$s / 7 days</string>
-    <string name="week_partial_marker">*</string>
-    <string name="week_peak">Air · peak AQI</string>
     <string name="week_probability">Chance of precipitation</string>
-    <string name="week_show">Show details</string>
     <string name="week_title">7-day outlook</string>
-    <string name="week_tomorrow">Tomorrow</string>
     <string name="week_total">Total %1$s</string>
-    <string name="week_values_help">Low and high in °C. Peak chance of precipitation and wind speed for the day.</string>
 </resources>

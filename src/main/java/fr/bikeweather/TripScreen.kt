@@ -45,10 +45,14 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
     val zone = forecasts.firstOrNull()?.zone ?: originZone ?: ZoneId.systemDefault()
     val options = remember(stamp,zone) { tripTimes(stamp,zone) }
     val departure = maxOf(stamp,model.departure)
-    val hours = forecasts.firstOrNull()?.hours.orEmpty().filter { it.time + 3600 > stamp && it.time <= options.last() }
-    val selected = hours.find { departure - it.time in 0..3599 }
-    val storyHours = hours.filter { time(it.time,zone,"yyyyMMdd") == time(departure,zone,"yyyyMMdd") }
-    val plan = if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
+    val hours = remember(forecasts, stamp, options.last()) {
+        forecasts.firstOrNull()?.hours.orEmpty().filter { it.time + 3600 > stamp && it.time <= options.last() }
+    }
+    val selected = remember(hours, departure) { hours.find { departure - it.time in 0..3599 } }
+    val storyHours = remember(hours, departure, zone) { hours.onLocalDay(departure, zone) }
+    val plan = remember(path, forecasts, departure, profile, model.air, selected, uiLocale) {
+        if (path != null && selected != null) planTrip(path, forecasts, departure, profile, model.air) else null
+    }
     val page = if (plan == null) TripPage.EDIT else model.page
     fun back() {
         model.page = TripPage.EDIT
@@ -63,7 +67,7 @@ internal fun TripScreen(model: TripModel, current: Place, profile: Ride, stamp: 
                 Text(stringResource(R.string.common_arrow_back), fontSize = 23.sp)
             }
             Text(page.label, Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
-            if (page == TripPage.EDIT) AvatarButton(plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
+            if (page == TripPage.EDIT) AvatarButton(scene = plan?.advice?.let { plan.stops.first().hour?.scene(it.wear) })
             IconButton(settings) {
                 Icon(painterResource(R.drawable.sliders), stringResource(R.string.common_settings), Modifier.size(22.dp))
             }

@@ -2,13 +2,14 @@ package fr.bikeweather
 
 import org.json.JSONObject
 import java.io.IOException
-import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import javax.net.ssl.HttpsURLConnection
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 data class Place(val name: String, val lat: Double, val lon: Double)
 /** Créneaux ordonnés par instant UTC. [zone] sert à afficher l’heure locale du départ. */
@@ -22,24 +23,20 @@ data class Day(
 
 class Unavailable(val status: Int) : IOException()
 
-/**
- * Lecture HTTPS bloquante des réponses texte. Les appelants Android utilisent Dispatchers.IO.
- * Le statut HTTP est conservé dans [Unavailable] pour distinguer quota, refus et panne.
- */
-fun fetch(url: String): String {
-    val connection = URL(url).openConnection() as HttpsURLConnection
-    return try {
-        connection.connectTimeout = 8000
-        connection.readTimeout = 12000
-        connection.instanceFollowRedirects = false
-        connection.setRequestProperty("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)")
-        countWeather(url)
-        if (connection.responseCode != 200) throw Unavailable(connection.responseCode)
-        connection.inputStream.bufferedReader().use { it.readText() }
-    } finally { connection.disconnect() }
+private val weatherHttp by lazy {
+    OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(22, TimeUnit.SECONDS).followRedirects(false).retryOnConnectionFailure(false).build()
 }
 
-fun cities(query: String): List<Place> {
+suspend fun fetch(url: String): String {
+    val request = Request.Builder().url(url).header("User-Agent", "BikeWeather/0.1 (Android fr.bikeweather)").build()
+    require(request.isHttps)
+    countWeather(url)
+    val limit = if (request.url.host == "geocoding-api.open-meteo.com") 128L * 1024 else 1024L * 1024
+    return weatherHttp.newCall(request).readJson(limit)
+}
+
+suspend fun cities(query: String): List<Place> {
     val name = URLEncoder.encode(query.trim(), "UTF-8")
     val data = JSONObject(fetch("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=${uiLocale.language}&count=8"))
     val results = data.optJSONArray("results") ?: return emptyList()
@@ -138,4 +135,11 @@ internal fun Forecast.daySlots(epochDay: Long): IntRange? {
     val first = hours.indexOfFirst { it.time in start until end }
     if (first < 0) return null
     return first..hours.indexOfLast { it.time < end }
+}
+
+internal fun List<Hour>.onLocalDay(departure: Long, zone: ZoneId): List<Hour> {
+    val day = Instant.ofEpochSecond(departure).atZone(zone).toLocalDate()
+    val start = day.atStartOfDay(zone).toEpochSecond()
+    val end = day.plusDays(1).atStartOfDay(zone).toEpochSecond()
+    return filter { it.time in start until end }
 }

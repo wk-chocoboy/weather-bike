@@ -13,7 +13,7 @@ class LiveApiTest : ResourceFixture() {
     @Test fun marseille() = weather("Marseille", "Europe/Paris")
     @Test fun montreal() = weather("Montréal", "America/Toronto")
 
-    @Test fun airBezons() {
+    @Test fun airBezons() = kotlinx.coroutines.runBlocking<Unit> {
         val place = Place("Bezons", 48.92426, 2.2128)
         val f = parseForecast(fetch(forecastUrl(place)), now())
         val raw = fetch(airUrl(place))
@@ -32,7 +32,7 @@ class LiveApiTest : ResourceFixture() {
         check(peaks.take(4).all { it != null } && peaks.drop(4).all { it == null })
     }
 
-    private fun weather(city: String, zone: String) {
+    private fun weather(city: String, zone: String) = kotlinx.coroutines.runBlocking<Unit> {
         val place = cities(city).first { it.name.substringBefore(',') == city }
         val raw = fetch(forecastUrl(place))
         val json = JSONObject(raw)

@@ -197,7 +197,7 @@ internal fun StoryButton(zone: ZoneId, hours: List<Hour>, initial: Hour, modifie
                         Modifier.clickable { changing = true })
                     if (story.trip) Caption(stringResource(R.string.story_stops, story.distance))
                     HorizontalDivider()
-                    AvatarButton(first.scene, Modifier.fillMaxWidth(), custom = {
+                    AvatarButton(Modifier.fillMaxWidth(), first.scene, custom = {
                         val colors = stringArrayResource(R.array.avatar_equipment_colors)
                         StorySetting(R.drawable.bike, stringResource(R.string.story_edit_avatar),
                             stringResource(R.string.story_colors, colors[avatar.shell].lowercase(), colors[avatar.frame].lowercase()))
@@ -266,6 +266,7 @@ private fun StoryDialog(story: Story, photo: Bitmap?, cached: File?, onReady: (F
                 }) { percent = it }.also { video = it; onReady(it) }
                 ensureActive()
                 if (share) {
+                    file.setLastModified(System.currentTimeMillis())
                     val uri = FileProvider.getUriForFile(context,context.packageName+".stories",file)
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "video/mp4"

@@ -1,11 +1,13 @@
 package fr.bikeweather
 
+import androidx.core.graphics.createBitmap
 import androidx.annotation.StringRes
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
 import android.os.SystemClock
-import com.airbnb.lottie.model.LottieCompositionCache
+import android.util.LruCache
+import com.airbnb.lottie.LottieComposition
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.effect.BitmapOverlay
@@ -75,25 +77,30 @@ private fun makeStory(stops: List<Passage>, advice: Advice, zone: ZoneId, update
         time(start, zone, "dd/MM/yyyy · HH:mm z"))
 }
 
+// Éviter de reconstruire le JSON entre aperçu et export du même avatar.
+private val storyCompositions by lazy { LruCache<String, LottieComposition>(2) }
+
 // Le rendu utilise ses propres instances Lottie, indépendantes de l’horloge Compose.
 internal fun storyRenderer(context: Context, story: Story, photo: Bitmap?, preview: Boolean = false,
                           compact: Boolean = false): StoryOverlay {
     val scene = requireNotNull(story.frames.first().scene)
     // Garder uniquement la cycliste et le vélo. La météo couvre désormais tout le cadre.
     val key = "story:${scene.top}:${scene.bottom}:${story.avatar.id}"
-    val composition = LottieCompositionCache.getInstance().get(key) ?: run {
+    val composition = storyCompositions.get(key) ?: run {
         val json = scene.avatarJson(story.avatar) { name ->
             if (name.startsWith("sky_") || name.startsWith("fx_")) "[]"
             else context.assets.open("ride/$name.json").bufferedReader().use { it.readText() }
         }
-        requireNotNull(LottieCompositionFactory.fromJsonStringSync(json,key).value)
+        requireNotNull(LottieCompositionFactory.fromJsonStringSync(json, null).value)
+            .also { storyCompositions.put(key, it) }
     }
     return StoryOverlay(story, LottieDrawable().apply { setComposition(composition) }, photo,
         if (!compact && story.message == StoryMessage.KIT) story.gear.map {
-            requireNotNull(context.getDrawable(it.illustration())).mutate()
+            requireNotNull(androidx.appcompat.content.res.AppCompatResources.getDrawable(context, it.illustration())).mutate()
         } else emptyList(), preview, compact)
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal suspend fun exportStory(context: Context, story: Story, photo: Bitmap?, timings: (Long,Long) -> Unit, progress: (Int) -> Unit): File {
     val startMs = SystemClock.elapsedRealtime()
     val dir = File(context.cacheDir,"story").apply { mkdirs() }
@@ -104,7 +111,7 @@ internal suspend fun exportStory(context: Context, story: Story, photo: Bitmap?,
     try {
         val overlay = withContext(Dispatchers.IO) {
             dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis()-86400000 }?.forEach { it.delete() }
-            val bg = Bitmap.createBitmap(720,1280,Bitmap.Config.ARGB_8888)
+            val bg = createBitmap(720,1280,Bitmap.Config.ARGB_8888)
             bg.eraseColor(Color.WHITE)
             source.outputStream().use { check(bg.compress(Bitmap.CompressFormat.PNG,100,it)) }
             bg.recycle()

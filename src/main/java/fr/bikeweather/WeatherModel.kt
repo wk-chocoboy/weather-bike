@@ -20,24 +20,49 @@ fun networkError(error: Throwable) = when ((error as? Unavailable)?.status) {
     else -> labelText(R.string.error_network)
 }
 
+// Les anciennes versions enregistrent l’effort par position et la sensibilité par nom.
+internal fun restoredRide(values: Map<String, *>): Ride {
+    val defaults = Ride()
+    return Ride(
+        speed = (values["speed"] as? Int)?.takeIf { it in 10..35 } ?: defaults.speed,
+        effort = (values["effort"] as? Int)?.let { Effort.entries.getOrNull(it) } ?: defaults.effort,
+        minutes = (values["minutes"] as? Int)?.takeIf { it in 15..180 && it % 15 == 0 } ?: defaults.minutes,
+        sensitivity = Sensitivity.entries.firstOrNull { it.name == values["sensitivity"] } ?: defaults.sensitivity
+    )
+}
+
+internal fun restoredPlace(values: Map<String, *>): Place? {
+    val name = (values["name"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+    val lat = (values["lat"] as? String)?.toDoubleOrNull() ?: return null
+    val lon = (values["lon"] as? String)?.toDoubleOrNull() ?: return null
+    if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+    return Place(name, lat, lon)
+}
+
 /**
- * État partagé des quatre onglets. Le ViewModel survit à la rotation de l’écran.
+ * État partagé des trois onglets. Le ViewModel survit à la rotation de l’écran.
  * [store] sépare les préférences de l’application de celles des tests Android.
  */
-class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
+class WeatherModel(
+    app: Application, store: String,
+    private val clock: () -> Long = ::now,
+    private val download: suspend (String) -> String = ::fetch
+) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, "weather")
     private val prefs = app.getSharedPreferences(store, 0)
-    var ride by mutableStateOf(Ride(
-        speed = prefs.getInt("speed", 20),
-        effort = Effort.entries[prefs.getInt("effort", 1)],
-        minutes = prefs.getInt("minutes", 30),
-        sensitivity = Sensitivity.entries.firstOrNull { it.name == prefs.getString("sensitivity", null) }
-            ?: Sensitivity.NORMAL
-    ))
+    init {
+        val values = prefs.all
+        val stamp = clock()
+        if (expiredLocation(values, stamp) || restoredPlace(values) == null) prefs.removeLocation()
+        else {
+            if ("locatedAt" !in values && isLegacyPosition(values))
+                (values["time"] as? Long)?.let { time -> prefs.edit { putLong("locatedAt", time) } }
+            prefs.pruneForecasts(stamp)
+        }
+    }
+    var ride by mutableStateOf(restoredRide(prefs.all))
         private set
-    var place by mutableStateOf(prefs.getString("name", null)?.let {
-        Place(it, prefs.getString("lat", null)!!.toDouble(), prefs.getString("lon", null)!!.toDouble())
-    })
+    var place by mutableStateOf(restoredPlace(prefs.all))
         private set
     var forecast by mutableStateOf<Forecast?>(null)
         private set
@@ -52,7 +77,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         private set
     private var airRequest: Job? = null
     private var airRetryAt = 0L
-    internal val trip = TripModel(viewModelScope)
+    internal val trip = TripModel(viewModelScope, clock)
     private var request: Job? = null
     private var retryAt = 0L
 
@@ -68,17 +93,31 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Changer de lieu invalide la fiche avant de lancer le chargement pour éviter
-     * d’afficher les conditions de la ville précédente sous le nouveau nom.
-     */
-    fun select(value: Place) {
+    fun forgetLocation() {
+        stopLocation()
+        request?.cancel()
+        airRequest?.cancel()
+        trip.forget()
+        prefs.removeLocation()
+        forecast = null
+        updated = 0
+        air = null
+        airStatus = ""
+        loading = false
+        message = ""
+        place = null
+    }
+
+    fun select(value: Place, located: Boolean = false) {
         val previous = place
-        if (previous != null && previous.lat == value.lat && previous.lon == value.lon) {
-            if (previous.name != value.name) {
-                place = value
-                prefs.edit { putString("name", value.name) }
-            }
+        val same = previous != null && previous.lat == value.lat && previous.lon == value.lon
+        prefs.edit {
+            putString("name", value.name).putString("lat", value.lat.toString()).putString("lon", value.lon.toString())
+            if (located) putLong("locatedAt", clock()) else remove("locatedAt")
+            if (!same) remove("raw").remove("time").remove("air").remove("airTime")
+        }
+        place = value
+        if (same) {
             if (!loading) load()
             return
         }
@@ -88,12 +127,6 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
         airStatus = ""
         forecast = null
         updated = 0
-        prefs.edit {
-            putString("name", value.name).putString("lat", value.lat.toString())
-            putString("lon", value.lon.toString()).remove("raw").remove("time")
-                .remove("air").remove("airTime")
-        }
-        place = value
         load()
     }
 
@@ -104,33 +137,38 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
      */
     fun load(force: Boolean = false) {
         val target = place ?: return
+        // L’expiration sur disque ne doit pas effacer un trajet en cours.
+        if (expiredLocation(prefs.all, clock())) prefs.removeLocation()
+        prefs.pruneForecasts(clock())
         loadAir(target)
         request?.cancel()
         request = viewModelScope.launch {
             loading = true
             message = ""
-            val saved = prefs.getLong("time", 0)
-            val age = now() - saved
-            val raw = prefs.getString("raw", null)
+            val cache = prefs.all
+            val saved = cache["time"] as? Long ?: 0L
+            val age = clock() - saved
+            val raw = cache["raw"] as? String
             val cached = if (raw != null && age in 0..21600)
-                withContext(Dispatchers.Default) { runCatching { parseForecast(raw, now(), weekCoverage) }.getOrNull() }
+                withContext(Dispatchers.Default) { runCatching { parseForecast(raw, clock(), weekCoverage) }.getOrNull() }
             else null
             forecast = cached
             updated = saved
             if (cached == null || cached.days.isEmpty() || needsWeather(age, force)) {
                 try {
-                    if (now() < retryAt) throw Unavailable(429)
+                    if (clock() < retryAt) throw Unavailable(429)
                     val (text, result) = withContext(Dispatchers.IO) {
-                        val response = fetch(forecastUrl(target))
-                        response to parseForecast(response, now(), weekCoverage)
+                        val response = download(forecastUrl(target))
+                        response to parseForecast(response, clock(), weekCoverage)
                     }
                     forecast = result
-                    updated = now()
-                    prefs.edit { putString("raw", text).putLong("time", updated) }
+                    updated = clock()
+                    if (prefs.contains("name")) prefs.edit { putString("raw", text).putLong("time", updated) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (e is Unavailable && e.status == 429) retryAt = now() + 1800
+                    ensureActive()
+                    if (e is Unavailable && e.status == 429) retryAt = clock() + 1800
                     message = if (cached != null) labelText(R.string.error_cached, networkError(e)) else networkError(e)
                 }
             }
@@ -142,29 +180,31 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     private fun loadAir(target: Place) {
         if (airRequest?.isActive == true) return
         airRequest = viewModelScope.launch {
-            val saved = prefs.getLong("airTime", 0)
-            val age = now() - saved
-            val raw = prefs.getString("air", null)
+            val cache = prefs.all
+            val saved = cache["airTime"] as? Long ?: 0L
+            val age = clock() - saved
+            val raw = cache["air"] as? String
             val cached = if (raw != null && age in 0..21600) withContext(Dispatchers.Default) {
                 runCatching { parseAir(raw) }.getOrNull()
             } else null
             air = cached
             airStatus = ""
-            if (age < 3600 && cached?.covers(now()) == true) return@launch
+            if (age < 3600 && cached?.covers(clock()) == true) return@launch
             airStatus = labelText(R.string.weather_air_refresh)
             try {
-                if (now() < airRetryAt) throw Unavailable(429)
+                if (clock() < airRetryAt) throw Unavailable(429)
                 val (text, result) = withContext(Dispatchers.IO) {
-                    val response = fetch(airUrl(target))
+                    val response = download(airUrl(target))
                     response to parseAir(response)
                 }
                 air = result
                 airStatus = ""
-                prefs.edit { putString("air", text).putLong("airTime", now()) }
+                if (prefs.contains("name")) prefs.edit { putString("air", text).putLong("airTime", clock()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e is Unavailable && e.status == 429) airRetryAt = now() + 1800
+                ensureActive()
+                if (e is Unavailable && e.status == 429) airRetryAt = clock() + 1800
                 airStatus = if (cached != null) labelText(R.string.error_air_cache)
                     else labelText(R.string.error_air, networkError(e))
             }
@@ -175,8 +215,9 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
     private var timeout: Job? = null
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
+            if (timeout?.isActive != true) return
             stopLocation()
-            select(Place(labelText(R.string.location_current), round(location.latitude * 100) / 100, round(location.longitude * 100) / 100))
+            select(Place(labelText(R.string.location_current), round(location.latitude * 100) / 100, round(location.longitude * 100) / 100), located = true)
         }
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) {}
@@ -186,6 +227,7 @@ class WeatherModel(app: Application, store: String) : AndroidViewModel(app) {
 
     fun stopLocation() {
         timeout?.cancel()
+        timeout = null
         manager?.removeUpdates(listener)
     }
 

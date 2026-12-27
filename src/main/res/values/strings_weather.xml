@@ -4,7 +4,6 @@
     <string name="weather_air_bad">Very poor</string>
     <string name="weather_air_bad_tip">Avoid intense outdoor activity. Consider postponing your ride.</string>
     <string name="weather_air_badge">AQI %1$s · %2$s</string>
-    <string name="weather_air_bar">%1$s · AQI %2$s</string>
     <string name="weather_air_card">Air · AQI %1$s</string>
     <string name="weather_air_details">View air quality</string>
     <string name="weather_air_extreme">Extremely poor</string>
@@ -14,7 +13,6 @@
     <string name="weather_air_good">Good</string>
     <string name="weather_air_good_tip">Good conditions. Enjoy cycle paths away from traffic.</string>
     <string name="weather_air_missing">AQI —</string>
-    <string name="weather_air_missing_value">unavailable</string>
     <string name="weather_air_moderate">Average</string>
     <string name="weather_air_moderate_tip">If you are sensitive to pollution, choose a quiet route and moderate effort.</string>
     <string name="weather_air_period">Trend over %1$s h</string>
@@ -66,9 +64,7 @@
     <string name="weather_wind_badge">%1$s · gusts %2$s km/h</string>
     <string name="weather_wind_card">Wind · %1$s km/h</string>
     <string name="weather_wind_details">View wind and gusts</string>
-    <string name="weather_wind_hint">Speed in km/h · Direction the wind blows from</string>
     <string name="weather_wind_origin">%1$s · Gusts %2$s km/h</string>
-    <string name="weather_wind_select">Tap an hour to change your start time.</string>
     <string name="weather_wind_title">Wind and gusts</string>
     <string-array name="weather_compass">
         <item>N</item>

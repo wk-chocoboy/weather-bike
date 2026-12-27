@@ -6,12 +6,7 @@
     <string name="rain_jacket">Pack a rain jacket and allow extra braking distance.</string>
     <string name="week_best_day">Best day to ride</string>
     <string name="week_times">See hourly scores →</string>
-    <string name="week_am">Morning</string>
-    <string name="week_pm">Afternoon</string>
-    <string name="week_evening">Evening</string>
-    <string name="week_later">Route planning is available within 24 hours of departure.</string>
     <string name="week_selection">Start times for %1$s</string>
-    <string name="week_bands">Best start by time of day</string>
     <string name="week_short">Some hours are not available yet.</string>
     <string name="rain_peak">Peak chance · %1$s on %2$s</string>
     <string name="next_hours">Next 24 h</string>

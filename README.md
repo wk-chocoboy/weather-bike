@@ -1,11 +1,11 @@
-# Bike Weather · Android 0.1.37
+# Bike Weather · Android 0.1.38
 
-**Version validée sur develop · code 43.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
+**Version validée sur develop · code 44.** Bike Weather aide à choisir une heure de départ, préparer un trajet et adapter sa tenue aux prévisions.
 
 | Variante | Destination | État |
 |---|---|---|
-| Bike Weather Test · Debug | Firebase Test et Worker DEV | V13 ARM64 validée sur téléphone. Diagnostics et compteur API disponibles. |
-| Bike Weather · Release | Firebase Production et Worker PROD | AAB généré, à signer sous Windows. Contrôle du code 43 à faire sur la piste interne. |
+| Bike Weather Test · Debug | Firebase Test et Worker DEV | V2 ARM64 validée sur téléphone. Diagnostics et compteur API disponibles. |
+| Bike Weather · Release | Firebase Production et Worker PROD | Bundle 44 à signer sous Windows avant le test interne. |
 
 **Android 16 (API 36), minimum Android 8 (API 26).** Bike Weather propose le français et l’anglais, avec l’anglais comme langue de repli. Dès Android 13, la langue se choisit aussi dans les paramètres de l’application. Les unités restent métriques.
 
@@ -13,17 +13,24 @@
 
 La navigation regroupe **Aujourd’hui**, **Trajet** et **Quand rouler ?**. Ce dernier onglet permet de comparer les prochaines 24 h ou de choisir une journée de la semaine.
 
-- [Recette et contrôles restants](docs/recette-0.1.37.md)
-- [Suivi Excel · onglet Android 0.1.37](docs/BikeWeather-0.1.37-UAT.xlsx)
+- [Recette et contrôles restants](docs/recette-0.1.38.md)
+- [Suivi Excel · onglet Android 0.1.38](docs/BikeWeather-0.1.38-UAT.xlsx)
+- [Audit et suivi des douze corrections](AUDIT_REPORT.md)
 - [Architecture réseau, données et quotas](docs/architecture-reseau.md)
-- [Signature Windows et dépannage Java](docs/signature-android.md)
+- [Régénérer l’AAB sous PowerShell et créer une release Google Play](docs/signature-android.md)
 - [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
+
+### Version 0.1.38
+
+Les écrans partagent le même contrôle avant planification et conservent le départ choisi par instant. Les graphiques proposent deux actions TalkBack pour passer d’une heure à l’autre. Dans le sélecteur de ville, **Oublier le lieu** supprime le lieu, les prévisions locales et le trajet en cours après confirmation. Le profil et l’avatar restent enregistrés.
+
+La V2 améliore aussi la reprise de la carte, le chargement réseau et le rendu des Stories. Les 201 exécutions JVM et les 29 scénarios locaux du relais ont réussi. Lint Release ne signale plus d’erreur ni d’avertissement.
 
 ### Site et confidentialité
 
 Depuis la recherche de ville, **Confidentialité** ouvre la [politique de confidentialité](https://bike-weather.pages.dev/confidentialite/). Les réglages du trajet donnent aussi accès au [site Bike Weather](https://bike-weather.pages.dev/) et à la [demande de suppression](https://bike-weather.pages.dev/suppression/). Le navigateur ouvre la page française si Android utilise le français et la page anglaise sinon. L’envoi d’une demande reste manuel.
 
-**Recette 0.1.37** — La V13 de test a été validée sur téléphone. Après signature, installer le code 43 depuis la piste interne pour vérifier les créneaux, la conservation des réglages et le trajet PROD.
+**Recette 0.1.37** — La V13 de test a été validée sur téléphone. Le fonctionnement du code 43 a été confirmé en test interne.
 
 ### Comparer les départs
 

@@ -9,7 +9,11 @@
     <string name="today_optional">Optional</string>
     <string name="today_optional_count">" · %1$s"</string>
     <string name="today_pack">Pack</string>
-    <string name="today_privacy">Your last location is saved on this device. Open-Meteo receives your search and forecast coordinates. No background tracking.</string>
+    <string name="location_forget">Forget location</string>
+    <string name="location_forget_info">Remove the saved location, local forecasts and current route? Your preferences will be kept.</string>
+    <string name="chart_previous">Previous hour</string>
+    <string name="chart_next">Next hour</string>
+    <string name="today_privacy">A chosen city stays on this device. An automatic location expires after 6 hours. Open-Meteo receives searches and coordinates. No background tracking.</string>
     <string name="today_profile">%1$s km/h · %2$s · %3$s min</string>
     <string name="today_received">Received on %1$s at %2$s</string>
     <string name="today_refreshing">Refreshing…</string>
@@ -52,9 +56,6 @@
     <string name="when_blocked">Ride not recommended</string>
     <string name="when_grade">%1$s · %2$d/100</string>
     <string name="when_kit">Suggested outfit</string>
-    <string name="when_return">Back at %1$s</string>
-    <string name="when_gust">Gusts up to %1$d km/h during your ride</string>
-    <string name="when_later">Gusts of %1$d km/h expected at %2$s</string>
     <string name="when_air">AQI %1$s</string>
     <string name="when_hour">%1$d h</string>
     <string name="when_duration">%1$s ▾</string>

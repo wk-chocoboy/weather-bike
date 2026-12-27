@@ -1,6 +1,7 @@
 package fr.bikeweather
 
 import android.app.Application
+import androidx.core.content.edit
 import androidx.annotation.StringRes
 import java.util.Locale
 
@@ -18,10 +19,11 @@ class BikeWeatherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         installAppCheck(this)
+        Thread { purgeStoryFiles(cacheDir, System.currentTimeMillis()) }.start()
         if (BuildConfig.DEBUG) {
             val legacy = getSharedPreferences("weather.relay", MODE_PRIVATE)
             if (legacy.contains("encrypted")) {
-                legacy.edit().clear().apply()
+                legacy.edit { clear() }
                 Thread {
                     runCatching {
                         java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

@@ -1,0 +1,33 @@
+// Bibliothèques Android et JVM. Les plugins, le SDK et les outils natifs ne sont pas inclus.
+tasks.register('verifyLibraries') {
+    group = 'verification'
+    doLast {
+        def lines = new TreeSet<String>()
+        def seen = new HashSet<File>()
+        ['debug', 'release', 'debugUnitTest', 'releaseUnitTest', 'debugAndroidTest'].each { variant ->
+            ['CompileClasspath', 'RuntimeClasspath'].each { suffix ->
+                configurations.getByName(variant + suffix).incoming.artifactView {
+                    componentFilter { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+                }.artifacts.artifacts.each { artifact ->
+                    if (seen.add(artifact.file)) {
+                        def sha = java.security.MessageDigest.getInstance('SHA-256')
+                        artifact.file.withInputStream { input ->
+                            byte[] buf = new byte[65536]
+                            int n
+                            while ((n = input.read(buf)) != -1) sha.update(buf, 0, n)
+                        }
+                        lines.add("${sha.digest().encodeHex()}  ${artifact.id.componentIdentifier}/${artifact.file.name}".toString())
+                    }
+                }
+            }
+        }
+        def report = layout.buildDirectory.file('reports/libraries.sha256').get().asFile
+        report.parentFile.mkdirs()
+        report.setText(lines.join('\n') + '\n', 'UTF-8')
+        def baseline = file('gradle/libraries.sha256')
+        if (!baseline.exists() || baseline.readLines('UTF-8') != lines.toList()) {
+            throw new GradleException("Comparer ${report} à ${baseline} et vérifier tout changement.")
+        }
+        logger.lifecycle("SHA-256 vérifié pour ${lines.size()} fichiers.")
+    }
+}

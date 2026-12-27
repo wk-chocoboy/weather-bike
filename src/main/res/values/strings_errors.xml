@@ -2,7 +2,6 @@
 <resources>
     <string name="error_air">Air data unavailable. %1$s</string>
     <string name="error_air_cache">Cached air data · refresh failed.</string>
-    <string name="error_air_unavailable">Air quality unavailable</string>
     <string name="error_cached">%1$s Cached forecast.</string>
     <string name="error_camera">Camera unavailable</string>
     <string name="error_city_empty">No cities found.</string>
@@ -11,13 +10,11 @@
     <string name="error_export">Export failed. Check storage space and video compatibility.</string>
     <string name="error_files">No file picker available.</string>
     <string name="error_gallery">Gallery unavailable</string>
-    <string name="error_key">Could not save the code on this device.</string>
     <string name="error_location">Location unavailable. Search for a city.</string>
     <string name="error_location_denied">Location access denied. Search for a city.</string>
     <string name="error_network">Data unavailable. Check your connection.</string>
     <string name="error_no_address">No results. Try a street name and city.</string>
     <string name="error_no_outfit">Temperature missing. No clothing advice available.</string>
-    <string name="error_playback">Playback failed. Save the MP4 to check it.</string>
     <string name="error_quota">Quota reached. Try again later.</string>
     <string name="error_route_denied">Could not verify the app. Check your connection and try again.</string>
     <string name="error_route_invalid">No usable results. Refine the address or move the point closer to a cycle route.</string>

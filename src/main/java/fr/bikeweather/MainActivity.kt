@@ -2,6 +2,7 @@ package fr.bikeweather
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.drop
 import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -101,7 +102,20 @@ internal fun App(model: WeatherModel) {
     val forecast = model.forecast
     var week by rememberSaveable(place) { mutableStateOf(false) }
     var scoreDay by rememberSaveable(place) { mutableStateOf<Long?>(null) }
-    var chosen by rememberSaveable(place) { mutableLongStateOf(0) }
+    var chosen by rememberSaveable(place) { mutableStateOf<Long?>(null) }
+    // Une sélection hors des 24 h se rouvre dans sa journée, sans déplacer le sélecteur du jour.
+    val laterDay = remember(forecast, chosen) {
+        forecast?.let { f ->
+            val index = f.hours.indexOfFirst { it.time == chosen }
+            if (index >= DepartureRules.horizon)
+                Instant.ofEpochSecond(f.hours[index].time).atZone(f.zone).toLocalDate().toEpochDay()
+            else null
+        }
+    }
+    fun resetFilter() {
+        scoreDay = null
+        if (laterDay != null) chosen = 0L
+    }
     val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) model.locate() else model.message = labelText(R.string.error_location_denied)
     }
@@ -126,13 +140,29 @@ internal fun App(model: WeatherModel) {
     }
     if (settings) Settings(model.ride, { settings = false }, trip, model.trip.route?.metres) { model.settings(it); settings = false }
     if (search || place == null) {
-        CitySearch(model.message, model.place != null, { search = false }, {
+        key(place) { CitySearch(model.message, model.place != null, { search = false }, {
+            model.forgetLocation()
+            tab = Tab.TODAY
+            search = false
+        }, {
             search = false
             location.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }) { model.stopLocation(); chosen = 0; model.select(it); search = false }
+        }) { model.stopLocation(); chosen = null; model.select(it); search = false } }
         return
     }
+    // Vérifier à nouveau au clic si le seuil de fraîcheur est passé entre deux ticks.
+    fun canPlan(departure: Long): Boolean {
+        val f = forecast ?: return false
+        val index = if (departure == 0L) 0 else f.hours.indexOfFirst { it.time == departure }
+        if (index < 0) return false
+        val clock = now()
+        val plan = DepartureRules.rank(f.hours, clock, model.updated, model.ride, model.air, index, 1)
+        if (plan.stale) minuteTick = clock
+        return plan.blockReason(0) == null
+    }
     fun planAt(departure: Long) {
+        if (!canPlan(departure)) return
+        chosen = departure
         model.trip.begin(place,departure)
         tab = Tab.TRIP
     }
@@ -176,13 +206,13 @@ internal fun App(model: WeatherModel) {
                         if (tab == Tab.WHEN_RIDE) {
                             RideTabs(week, scoreDay != null, model.ride, model::settings) { showWeek ->
                                 week = showWeek
-                                scoreDay = null
+                                if (showWeek) scoreDay = null else resetFilter()
                             }
                             if (week) Week(forecast,model.air,model.airStatus,model.ride,currentTime,model.updated) { day ->
                                 scoreDay = day
                                 week = false
                             } else WhenRide(forecast,model.ride,currentTime,model.updated,model.air,
-                                model.airStatus,scoreDay,chosen,{ chosen = it },{ scoreDay = null },::planAt)
+                                model.airStatus,scoreDay,chosen,{ chosen = it },::resetFilter,::planAt)
                         } else Today(forecast,chosen,model.ride,currentTime,model.updated,model.air,model.airStatus,
                             scroll,{ chosen = it },::planAt)
                     } else if (!model.loading) {
@@ -198,11 +228,13 @@ internal fun App(model: WeatherModel) {
                 val selected = tab == item
                 Button({
                     if (item == Tab.TRIP) {
-                        if (model.trip.from == null && model.trip.to == null) model.trip.begin(place,chosen)
-                        else if (selected) model.trip.page = TripPage.EDIT
+                        if (model.trip.from == null && model.trip.to == null) {
+                            val prefill = chosen?.takeUnless { tab == Tab.TODAY && laterDay != null }
+                            model.trip.begin(place, prefill?.takeIf(::canPlan) ?: 0L)
+                        } else if (selected) model.trip.page = TripPage.EDIT
                     }
                     week = false
-                    scoreDay = null
+                    scoreDay = if (item == Tab.WHEN_RIDE) laterDay else null
                     tab = item
                 }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
@@ -239,7 +271,8 @@ internal fun Hour.icon(): Int = when {
 internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState, plan: DeparturePlan? = null, choose: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, hours) {
-        snapshotFlow { pager.currentPage }.collect { index ->
+        // La première émission reflète l’affichage initial, pas une action de l’utilisateur.
+        snapshotFlow { pager.currentPage }.drop(1).collect { index ->
             choose(if (index == 0) 0 else hours[index].time)
         }
     }
@@ -276,7 +309,10 @@ internal fun DeparturePicker(hours: List<Hour>, zone: ZoneId, pager: PagerState,
                     selected = pager.currentPage == index
                     if (status != null) stateDescription = status
                 }
-                .clickable { scope.launch { pager.animateScrollToPage(index) } }) {
+                .clickable {
+                    if (index == pager.currentPage) choose(if (index == 0) 0L else item.time)
+                    else scope.launch { pager.animateScrollToPage(index) }
+                }) {
               Box(Modifier.fillMaxWidth().background(
                   if (recommended && pager.currentPage != index) Color(0x192da05d) else Color.Transparent,pill)) {
                 DepartureHour(item, label, rating, false, Modifier.fillMaxWidth())
@@ -333,31 +369,32 @@ private fun DepartureHour(item: Hour, label: String, result: DepartureRating?, l
  * La durée du trajet agit sur la tenue. L’encart pluie reste celui du créneau sélectionné.
  */
 @Composable
-private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, updated: Long,
+private fun Today(full: Forecast, chosen: Long?, ride: Ride, currentTime: Long, updated: Long,
                   air: AirForecast?, airStatus: String, scroll: ScrollState,
                   choose: (Long) -> Unit, planAt: (Long) -> Unit) {
     val f = remember(full) { full.copy(hours = full.hours.take(DepartureRules.horizon)) }
     val plan = remember(full, ride, currentTime, updated, air) {
         DepartureRules.rank(full.hours,currentTime,updated,ride,air)
     }
-    val h = f.hours.find { it.time == chosen } ?: f.hours.first()
+    // Restaurer par instant via App, jamais par un ancien numéro de page.
+    val pager = remember(f.hours.first().time, f.hours.size) {
+        PagerState(currentPage = f.hours.departureIndex(chosen)) { f.hours.size }
+    }
+    val index = pager.currentPage
+    val h = f.hours[index]
     val zone = f.zone
     val currentAir = air?.hours?.get(h.time)
     val scope = rememberCoroutineScope()
     var rainOpen by rememberSaveable { mutableStateOf(false) }
     var windOpen by rememberSaveable { mutableStateOf(false) }
     var airOpen by rememberSaveable { mutableStateOf(false) }
-    val pager = key(f.hours.first().time) {
-        rememberPagerState(initialPage = f.hours.indexOf(h)) { f.hours.size }
-    }
-    val startTrip = {
-        val index = pager.currentPage
-        planAt(if (index == 0) 0L else f.hours[index].time)
-    }
-    if (windOpen || rainOpen) WeatherDetail(f, h, rainOpen, { windOpen = false; rainOpen = false }, startTrip) { index ->
+    val blocked = plan.blockReason(index)
+    val startTrip = { if (blocked == null) planAt(if (index == 0) 0L else h.time) }
+    val launch = startTrip.takeIf { blocked == null }
+    if (windOpen || rainOpen) WeatherDetail(f, h, rainOpen, { windOpen = false; rainOpen = false }, launch) { index ->
         scope.launch { pager.scrollToPage(index) }
     }
-    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }, startTrip) { index ->
+    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }, launch) { index ->
         scope.launch { pager.scrollToPage(index) }
     }
     val advice = remember(full, h, ride, currentTime) { full.outfit(h, ride, currentTime) }
@@ -381,12 +418,12 @@ private fun Today(full: Forecast, chosen: Long, ride: Ride, currentTime: Long, u
         if (advice != null) StoryButton(zone, f.hours, h, Modifier.weight(1.15f)) { slot, clock ->
             full.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
         }
-        Button(onClick = startTrip, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+        Button(onClick = startTrip, enabled = blocked == null, modifier = Modifier.testTag("todayChoose").weight(1f).heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Lavender, contentColor = Purple),
             contentPadding = PaddingValues(4.dp)) {
             Icon(painterResource(R.drawable.route), null, Modifier.size(17.dp))
             Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.plan_short), fontSize = 13.sp)
+            Text(stringResource(blocked ?: R.string.plan_short), fontSize = 13.sp)
         }
     }
     HorizontalDivider()
@@ -418,7 +455,7 @@ internal fun RideWeather(h: Hour, advice: Advice?, aqi: Int?, openWind: (() -> U
                 fontSize = 12.sp, lineHeight = 17.sp, color = Muted)
             Indicators(h, aqi, openWind, openRain, openAir)
         }
-        AvatarButton(advice?.let { h.scene(it.wear) }, Modifier.weight(1.08f), labelRes = avatarLabel) {
+        AvatarButton(Modifier.weight(1.08f), advice?.let { h.scene(it.wear) }, labelRes = avatarLabel) {
             AnimatedRide(h, advice, Modifier.fillMaxWidth().aspectRatio(1.21f))
         }
     }
@@ -543,7 +580,7 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
 }
 
 @Composable
-private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
+private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit, forget: () -> Unit,
                        locate: () -> Unit, choose: (Place) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<Place>()) }
@@ -561,14 +598,27 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit,
             try {
                 results = withContext(Dispatchers.IO) { cities(term) }
                 if (results.isEmpty()) feedback = labelText(R.string.error_city_empty)
-            } catch (e: Exception) { feedback = networkError(e) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { feedback = networkError(e) }
             finally { busy = false }
         }
     }
     BackHandler(canClose) { close() }
     Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (canClose) TextButton(close) { Text(stringResource(R.string.action_back)) }
+        if (canClose) {
+            var confirm by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(close) { Text(stringResource(R.string.action_back)) }
+                TextButton({ confirm = true }) { Text(stringResource(R.string.location_forget)) }
+            }
+            if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                text = { Text(stringResource(R.string.location_forget_info)) },
+                confirmButton = { TextButton({ confirm = false; query = ""; results = emptyList(); forget() }) {
+                    Text(stringResource(R.string.location_forget))
+                } },
+                dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.action_cancel)) } })
+        }
         AvatarRide(demoScene,Modifier.fillMaxWidth().height(150.dp))
         Text(stringResource(R.string.location_origin), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(query, { query = it; results = emptyList(); feedback = "" },
@@ -603,7 +653,7 @@ private fun PublicLinks(privacyOnly: Boolean = false) {
     links.take(if (privacyOnly) 1 else links.size).forEach { (label, path) ->
         val url = home + path
         TextButton(onClick = {
-            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())
             try {
                 context.startActivity(intent)
             } catch (_: android.content.ActivityNotFoundException) {
