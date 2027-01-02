@@ -140,6 +140,6 @@ La recherche de ville indique à Open-Meteo la langue de l’application (fr ou 
 
 OkHttp annule les appels avec leur coroutine. La lecture après décompression est bornée à 128 Kio pour la recherche et le diagnostic, 1 Mio pour la météo et l’air et 4 Mio pour le tracé. Les requêtes de tuiles restent séparées.
 
-La ville choisie reste mémorisée jusqu’au remplacement ou à l’oubli. La position automatique expire après six heures. Au démarrage ou au chargement suivant, le modèle retire les données expirées du stockage privé. Le trajet actif peut rester en mémoire. La suppression manuelle annule aussi les requêtes et vide les trajets récents.
+La ville choisie reste mémorisée jusqu’au remplacement ou à l’oubli. En V13, les coordonnées automatiques expirent après six heures. La préférence followDevice reste distincte. Au retour au premier plan, MainActivity demande une actualisation ponctuelle si le mode automatique est actif et la permission déjà accordée. Aucun suivi en arrière-plan. Le choix manuel d’une ville ou l’oubli du lieu désactive ce mode. Au démarrage ou au chargement suivant, le modèle retire les données expirées du stockage privé. Le trajet actif peut rester en mémoire. La suppression manuelle annule aussi les requêtes et vide les trajets récents.
 
 Au démarrage, le nettoyage vise les fichiers temporaires Story de plus de 24 h. Le partage actualise la date du MP4. Les copies enregistrées par l’utilisateur restent indépendantes.

@@ -61,7 +61,7 @@
     <string name="weather_storm">Thunderstorm</string>
     <string name="weather_wind">Wind</string>
     <string name="weather_wind_action">Wind details</string>
-    <string name="weather_wind_badge">%1$s · gusts %2$s km/h</string>
+    <string name="weather_wind_badge">%1$s km/h · gusts %2$s</string>
     <string name="weather_wind_card">Wind · %1$s km/h</string>
     <string name="weather_wind_details">View wind and gusts</string>
     <string name="weather_wind_origin">%1$s · Gusts %2$s km/h</string>
@@ -84,4 +84,11 @@
         <item>NW</item>
         <item>NNW</item>
     </string-array>
+    <string name="metric_rain_title">Rain risk (%) ⓘ</string>
+    <string name="metric_wind_title">Wind in km/h ⓘ</string>
+    <string name="metric_air_title">European AQI ⓘ</string>
+    <string name="metric_rain_help">Bar height shows the chance of rain. The bubble also shows the expected hourly rainfall in millimetres.</string>
+    <string name="metric_wind_help">The dark section shows average wind. The top of the bar shows gusts. Both speeds are in km/h.</string>
+    <string name="metric_air_help">A lower European index means cleaner air. Grey bars indicate unavailable data.</string>
+    <string name="metric_air_key">Good|Fair|Average|Poor|Very poor|Extreme</string>
 </resources>

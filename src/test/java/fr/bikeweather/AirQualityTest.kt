@@ -10,6 +10,20 @@ import java.time.ZoneId
 class AirQualityTest : ResourceFixture() {
     private val zone = ZoneId.of("Europe/Paris")
 
+    @Test fun windUnitFollowsMeanSpeed() {
+        val h = Hour(0L, 18.0, 18.0, 50, 5, 0, 10, 0, 0.0, 0, daylight = true)
+        val bar = weatherBars(listOf(h.copy(wind = 20, gust = 31)), false).single()
+        assertEquals("20 km/h · rafales 31", bar.detail)
+    }
+
+    @Test fun onlyTheFilterHasFixedYellow() {
+        assertEquals(airBadge(48), airFilterBadge)
+        for (index in listOf(null, 18, 30, 65, 90, 110)) {
+            assertEquals(airFilterBadge.icon, airBadge(index).icon)
+            assertNotEquals(airFilterBadge.background, airBadge(index).background)
+        }
+    }
+
     @Test fun thresholdsIncludeUpperEndpointAndDoNotClampExtremeValues() {
         assertEquals(listOf(0,0,1,1,2,2,3,3,4,4,5,5),
             listOf(0,20,21,40,41,60,61,80,81,100,101,154).map(::airLevel))

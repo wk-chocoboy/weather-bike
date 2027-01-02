@@ -50,7 +50,14 @@ class WeatherModel(
 ) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, "weather")
     private val prefs = app.getSharedPreferences(store, 0)
+    var followDevice by mutableStateOf(prefs.all["followDevice"] as? Boolean
+        ?: (prefs.contains("locatedAt") || isLegacyPosition(prefs.all)))
+        private set
+    var locating by mutableStateOf(false)
+        private set
+
     init {
+        if (followDevice) prefs.edit { putBoolean("followDevice", true) }
         val values = prefs.all
         val stamp = clock()
         if (expiredLocation(values, stamp) || restoredPlace(values) == null) prefs.removeLocation()
@@ -98,6 +105,8 @@ class WeatherModel(
         request?.cancel()
         airRequest?.cancel()
         trip.forget()
+        followDevice = false
+        prefs.edit { remove("followDevice") }
         prefs.removeLocation()
         forecast = null
         updated = 0
@@ -109,9 +118,11 @@ class WeatherModel(
     }
 
     fun select(value: Place, located: Boolean = false) {
+        followDevice = located
         val previous = place
         val same = previous != null && previous.lat == value.lat && previous.lon == value.lon
         prefs.edit {
+            if (located) putBoolean("followDevice", true) else remove("followDevice")
             putString("name", value.name).putString("lat", value.lat.toString()).putString("lon", value.lon.toString())
             if (located) putLong("locatedAt", clock()) else remove("locatedAt")
             if (!same) remove("raw").remove("time").remove("air").remove("airTime")
@@ -226,9 +237,17 @@ class WeatherModel(
     }
 
     fun stopLocation() {
+        locating = false
         timeout?.cancel()
         timeout = null
         manager?.removeUpdates(listener)
+    }
+
+    fun refreshPosition() {
+        val app = getApplication<Application>()
+        if (app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) locate()
+        else message = labelText(R.string.error_location_denied)
     }
 
     /**
@@ -238,6 +257,8 @@ class WeatherModel(
     @Suppress("MissingPermission")
     fun locate() {
         stopLocation()
+        followDevice = true
+        prefs.edit { putBoolean("followDevice", true) }
         val failure = labelText(R.string.error_location)
         try {
             if (manager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) != true) {
@@ -246,9 +267,10 @@ class WeatherModel(
             }
             message = labelText(R.string.location_search)
             manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0L, 0f, listener)
+            locating = true
             timeout = viewModelScope.launch {
                 delay(12000)
-                manager.removeUpdates(listener)
+                stopLocation()
                 message = failure
             }
         } catch (_: SecurityException) { message = failure }

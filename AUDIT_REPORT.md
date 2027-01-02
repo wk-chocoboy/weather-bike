@@ -1,6 +1,6 @@
 # Bike Weather · Suivi 0.1.38 (44)
 
-**V2 ARM64 validée par le propriétaire.** Les douze constats ont reçu une correction. Le score de 73/100 et les diagnostics ci-dessous décrivent exclusivement la 0.1.37. Aucune nouvelle notation de sécurité.
+**V13 ARM64 validée par le propriétaire.** Les douze constats ont reçu une correction. Le score de 73/100 et les diagnostics ci-dessous décrivent exclusivement la 0.1.37. Aucune nouvelle notation de sécurité.
 
 | Référence | Correction et preuve disponible |
 |---|---|
@@ -17,7 +17,13 @@
 | BW-11 | Filtrage par bornes de jour, calculs mémorisés et copies réduites. Tests des jours de 23 et 25 h. |
 | BW-12 | Nettoyage des ressources, compatibilité photo et extensions KTX. Les 52 avertissements ont disparu. |
 
-**Contrôles** — 102 tests Debug, 99 Release et 29 scénarios locaux du relais réussis. Lint Release sans diagnostic. Les empreintes détectent les écarts avec le cache de référence, sans certifier la provenance initiale ni l’absence de vulnérabilités. Les tests instrumentés sont compilés. La validation globale du propriétaire ne remplace pas un profilage ni le contrôle du bundle signé sur Google Play. Voir la [recette](docs/recette-0.1.38.md).
+### Suivi V13
+
+Le graphique partagé étend le périmètre de BW-10 à Aujourd’hui. Vérifier avec TalkBack le passage de minuit et le maintien de la sélection entre filtres. Pour la localisation, distinguer la préférence persistante des coordonnées temporaires. Vérifier sur appareil la révocation de permission, la reprise après expiration et l’oubli du lieu. Contrôler aussi la cohérence de la politique publique avant diffusion. Ces vérifications restent ouvertes, sans nouvelle notation.
+
+**Contrôles V13** — 104 tests JVM Debug (résultats réutilisés par Gradle) et 101 Release réussis. Empreintes de 141 fichiers vérifiées. Tests instrumentés compilés, sans exécution sur appareil. Lint Release relève 0 erreur et 6 avertissements, dont 5 ressources inutilisées et la forme de l’icône de lancement. Vérifier le rendu de l’icône sous plusieurs masques Android et prévoir le nettoyage des ressources après validation.
+
+**Contrôles V2** — 102 tests Debug, 99 Release et 29 scénarios locaux du relais réussis. Lint Release sans diagnostic. Les empreintes détectent les écarts avec le cache de référence, sans certifier la provenance initiale ni l’absence de vulnérabilités. Les tests instrumentés sont compilés. La validation globale du propriétaire ne remplace pas un profilage ni le contrôle du bundle signé sur Google Play. Voir la [recette](docs/recette-0.1.38.md).
 
 ---
 

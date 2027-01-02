@@ -61,7 +61,7 @@
     <string name="weather_storm">Orage</string>
     <string name="weather_wind">Vent</string>
     <string name="weather_wind_action">Détail du vent</string>
-    <string name="weather_wind_badge">%1$s · raf. %2$s km/h</string>
+    <string name="weather_wind_badge">%1$s km/h · rafales %2$s</string>
     <string name="weather_wind_card">Vent · %1$s km/h</string>
     <string name="weather_wind_details">Voir le vent et les rafales</string>
     <string name="weather_wind_origin">%1$s · Rafales %2$s km/h</string>
@@ -84,4 +84,11 @@
         <item>NO</item>
         <item>NNO</item>
     </string-array>
+    <string name="metric_rain_title">Risque en % ⓘ</string>
+    <string name="metric_wind_title">Vent en km/h ⓘ</string>
+    <string name="metric_air_title">AQI européen ⓘ</string>
+    <string name="metric_rain_help">La hauteur indique la probabilité de pluie. La bulle précise le cumul prévu sur une heure en millimètres.</string>
+    <string name="metric_wind_help">La partie foncée représente le vent moyen. Le sommet de la barre indique les rafales. Les deux valeurs sont en km/h.</string>
+    <string name="metric_air_help">Plus l’indice européen est bas, meilleure est la qualité de l’air. Une barre grise indique une donnée indisponible.</string>
+    <string name="metric_air_key">Bon|Correct|Moyen|Mauvais|Très mauvais|Extrême</string>
 </resources>

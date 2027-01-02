@@ -13,7 +13,7 @@
     <string name="location_forget_info">Remove the saved location, local forecasts and current route? Your preferences will be kept.</string>
     <string name="chart_previous">Previous hour</string>
     <string name="chart_next">Next hour</string>
-    <string name="today_privacy">A chosen city stays on this device. An automatic location expires after 6 hours. Open-Meteo receives searches and coordinates. No background tracking.</string>
+    <string name="today_privacy">A chosen city stays on this device. If you use your location, it refreshes each time you open the app. Coordinates expire after 6 hours. Choose a city or forget your location to stop. Open-Meteo receives searches and coordinates. No background tracking.</string>
     <string name="today_profile">%1$s km/h · %2$s · %3$s min</string>
     <string name="today_received">Received on %1$s at %2$s</string>
     <string name="today_refreshing">Refreshing…</string>

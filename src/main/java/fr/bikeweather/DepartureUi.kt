@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.sp
 import java.time.ZoneId
 
 internal enum class DepartureGrade(val color: Color, val label: Int) {
-    IDEAL(Color(0xff4ca775),R.string.slot_ideal),
-    GOOD(Color(0xffb49add),R.string.slot_good),
-    FAIR(Color(0xffcfccd7),R.string.slot_fair),
+    IDEAL(Color(0xff08794f),R.string.slot_ideal),
+    GOOD(Color(0xff85c84b),R.string.slot_good),
+    FAIR(Color(0xfff1c137),R.string.slot_fair),
     BAD(Color(0xffe98a3b),R.string.slot_bad),
     DANGER(Color(0xffbb242c),R.string.slot_danger),
     UNKNOWN(Color.Transparent,R.string.slot_missing)

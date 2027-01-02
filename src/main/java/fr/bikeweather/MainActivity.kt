@@ -80,8 +80,9 @@ fun Caption(value: String, modifier: Modifier = Modifier) {
 }
 
 private enum class Tab(@StringRes val title: Int, val icon: Int) {
-    TODAY(R.string.tab_today, R.drawable.bike), TRIP(R.string.tab_trip, R.drawable.route),
-    WHEN_RIDE(R.string.tab_when, R.drawable.story_clock)
+    TODAY(R.string.tab_today, R.drawable.bike),
+    WHEN_RIDE(R.string.tab_when, R.drawable.story_clock),
+    TRIP(R.string.tab_trip, R.drawable.route)
 }
 
 /**
@@ -100,10 +101,10 @@ internal fun App(model: WeatherModel) {
     val currentTime = remember(minuteTick, model.updated) { now() }
     val place = model.place
     val forecast = model.forecast
-    var week by rememberSaveable(place) { mutableStateOf(false) }
+    var week by rememberSaveable(place) { mutableStateOf(true) }
     var scoreDay by rememberSaveable(place) { mutableStateOf<Long?>(null) }
     var chosen by rememberSaveable(place) { mutableStateOf<Long?>(null) }
-    // Une sélection hors des 24 h se rouvre dans sa journée, sans déplacer le sélecteur du jour.
+    // Ne pas reporter un départ hors fenêtre sur les prochaines 24 h.
     val laterDay = remember(forecast, chosen) {
         forecast?.let { f ->
             val index = f.hours.indexOfFirst { it.time == chosen }
@@ -125,22 +126,27 @@ internal fun App(model: WeatherModel) {
     }
     LaunchedEffect(resumed) {
         if (resumed) {
-            if (!model.loading) model.load()
+            if (!search && model.followDevice && !model.locating) model.refreshPosition()
+            else if (!model.loading && !model.locating) model.load()
             while (true) {
                 minuteTick = now()
                 delay((60 - minuteTick % 60) * 1000)
                 val age = now() - model.updated
                 val hourChanged = model.forecast?.hours?.firstOrNull()?.let { now()-it.time >= 3600 } == true
                 val expired = age > 21600 && model.forecast != null
-                if (!model.loading && (hourChanged || expired || age >= 1800 && model.message.isEmpty())) {
+                if (!model.locating && !model.loading && (!model.followDevice || model.message.isEmpty()) && (hourChanged || expired || age >= 1800 && model.message.isEmpty())) {
                     model.load()
                 }
             }
         }
     }
     if (settings) Settings(model.ride, { settings = false }, trip, model.trip.route?.metres) { model.settings(it); settings = false }
+    if (place == null && !search && (model.locating || model.followDevice && model.message.isEmpty())) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     if (search || place == null) {
-        key(place) { CitySearch(model.message, model.place != null, { search = false }, {
+        key(place) { CitySearch(model.message, model.place != null, model.followDevice, { search = false }, {
             model.forgetLocation()
             tab = Tab.TODAY
             search = false
@@ -200,7 +206,7 @@ internal fun App(model: WeatherModel) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(if (tab == Tab.WHEN_RIDE && !week) 5.dp else 8.dp)) {
-                    if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (model.loading || model.locating) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (model.message.isNotEmpty()) Text(model.message, color = Color(0xff913709))
                     if (forecast != null) {
                         if (tab == Tab.WHEN_RIDE) {
@@ -214,9 +220,10 @@ internal fun App(model: WeatherModel) {
                             } else WhenRide(forecast,model.ride,currentTime,model.updated,model.air,
                                 model.airStatus,scoreDay,chosen,{ chosen = it },::resetFilter,::planAt)
                         } else Today(forecast,chosen,model.ride,currentTime,model.updated,model.air,model.airStatus,
-                            scroll,{ chosen = it },::planAt)
-                    } else if (!model.loading) {
-                        Button(onClick = { model.load(true) }) { Text(stringResource(R.string.action_retry)) }
+                            { chosen = it },::planAt)
+                        ForecastCredits()
+                    } else if (!model.loading && !model.locating) {
+                        Button(enabled = !model.locating, onClick = { if (model.followDevice) model.refreshPosition() else model.load(true) }) { Text(stringResource(R.string.action_retry)) }
                         TextButton(onClick = { search = true }) { Text(stringResource(R.string.location_change)) }
                     }
                 }
@@ -233,8 +240,8 @@ internal fun App(model: WeatherModel) {
                             model.trip.begin(place, prefill?.takeIf(::canPlan) ?: 0L)
                         } else if (selected) model.trip.page = TripPage.EDIT
                     }
-                    week = false
-                    scoreDay = if (item == Tab.WHEN_RIDE) laterDay else null
+                    week = item == Tab.WHEN_RIDE
+                    scoreDay = null
                     tab = item
                 }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("tab-${item.name}"),
                     contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(
@@ -370,50 +377,31 @@ private fun DepartureHour(item: Hour, label: String, result: DepartureRating?, l
  */
 @Composable
 private fun Today(full: Forecast, chosen: Long?, ride: Ride, currentTime: Long, updated: Long,
-                  air: AirForecast?, airStatus: String, scroll: ScrollState,
+                  air: AirForecast?, airStatus: String,
                   choose: (Long) -> Unit, planAt: (Long) -> Unit) {
     val f = remember(full) { full.copy(hours = full.hours.take(DepartureRules.horizon)) }
     val plan = remember(full, ride, currentTime, updated, air) {
         DepartureRules.rank(full.hours,currentTime,updated,ride,air)
     }
-    // Restaurer par instant via App, jamais par un ancien numéro de page.
-    val pager = remember(f.hours.first().time, f.hours.size) {
-        PagerState(currentPage = f.hours.departureIndex(chosen)) { f.hours.size }
-    }
-    val index = pager.currentPage
+    val index = f.hours.departureIndex(chosen)
+    fun select(hour: Int) = choose(if (hour == 0) 0L else f.hours[hour].time)
     val h = f.hours[index]
     val zone = f.zone
     val currentAir = air?.hours?.get(h.time)
-    val scope = rememberCoroutineScope()
     var rainOpen by rememberSaveable { mutableStateOf(false) }
     var windOpen by rememberSaveable { mutableStateOf(false) }
     var airOpen by rememberSaveable { mutableStateOf(false) }
     val blocked = plan.blockReason(index)
     val startTrip = { if (blocked == null) planAt(if (index == 0) 0L else h.time) }
     val launch = startTrip.takeIf { blocked == null }
-    if (windOpen || rainOpen) WeatherDetail(f, h, rainOpen, { windOpen = false; rainOpen = false }, launch) { index ->
-        scope.launch { pager.scrollToPage(index) }
-    }
-    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }, launch) { index ->
-        scope.launch { pager.scrollToPage(index) }
-    }
+    if (windOpen || rainOpen) WeatherDetail(f, h, rainOpen, { windOpen = false; rainOpen = false }, launch, ::select)
+    if (airOpen) AirDetail(f, h, air, airStatus, { airOpen = false }, launch, ::select)
     val advice = remember(full, h, ride, currentTime) { full.outfit(h, ride, currentTime) }
     RideWeather(h, advice, currentAir?.index, openWind = { windOpen = true }, openRain = {
         rainOpen = true
     }, openAir = { airOpen = true }, avatarLabel = R.string.today_avatar_link)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Caption(stringResource(R.string.today_profile, ride.speed, ride.effort.title, ride.minutes))
-            if (h.time != f.hours.first().time && time(h.time, zone, "dd/MM") != time(f.hours.first().time, zone, "dd/MM"))
-                Caption(time(h.time, zone, "dd/MM · HH:mm z"))
-        }
-    }
-    DepartureBanner(plan,zone,currentTime,pager.currentPage) { index ->
-        scope.launch { pager.animateScrollToPage(index) }
-    }
-    key(f.hours.first().time) {
-        DepartureComparison { DeparturePicker(f.hours, zone, pager, plan, choose) }
-    }
+    DepartureChart(f, plan, index, air, ::select, extraGap = 6.dp)
+    DepartureBanner(plan, zone, currentTime, index, ::select)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (advice != null) StoryButton(zone, f.hours, h, Modifier.weight(1.15f)) { slot, clock ->
             full.outfit(slot, ride, clock)?.let { slot.todayStory(it, zone, updated, clock, slot == f.hours.first()) }
@@ -433,11 +421,7 @@ private fun Today(full: Forecast, chosen: Long?, ride: Ride, currentTime: Long, 
         WindCard(h) { windOpen = true }
         AirCard(currentAir, airStatus) { airOpen = true }
     }
-    Caption(stringResource(R.string.today_humidity, h.humidity ?: labelText(R.string.common_missing)))
-    Caption(stringResource(R.string.today_disclaimer, zone.id))
-    TextButton(onClick = { scope.launch { scroll.animateScrollTo(0) } }) { Text(stringResource(R.string.today_back_to_top)) }
-    val uri = LocalUriHandler.current
-    TextButton(onClick = { uri.openUri("https://open-meteo.com/en/licence") }) { Text(stringResource(R.string.credit_weather)) }
+
 }
 
 @Composable
@@ -580,14 +564,13 @@ private fun Settings(ride: Ride, dismiss: () -> Unit, trip: Boolean, metres: Dou
 }
 
 @Composable
-private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit, forget: () -> Unit,
+private fun CitySearch(message: String, canClose: Boolean, followDevice: Boolean, close: () -> Unit, forget: () -> Unit,
                        locate: () -> Unit, choose: (Place) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<Place>()) }
     var busy by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
     fun search() {
         if (busy || query.trim().length < 2) return
         val term = query
@@ -606,10 +589,10 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit, fo
     BackHandler(canClose) { close() }
     Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (canClose) {
+        if (canClose || followDevice) {
             var confirm by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(close) { Text(stringResource(R.string.action_back)) }
+                if (canClose) TextButton(close) { Text(stringResource(R.string.action_back)) }
                 TextButton({ confirm = true }) { Text(stringResource(R.string.location_forget)) }
             }
             if (confirm) AlertDialog(onDismissRequest = { confirm = false },
@@ -636,7 +619,7 @@ private fun CitySearch(message: String, canClose: Boolean, close: () -> Unit, fo
         if (message.isNotBlank()) Text(message)
         Caption(stringResource(R.string.today_privacy))
         PublicLinks(privacyOnly = true)
-        TextButton({ uri.openUri("https://www.geonames.org/") }) { Text(stringResource(R.string.credit_cities)) }
+        Credit(R.string.credit_cities, "https://www.geonames.org/")
     }
 }
 
@@ -650,9 +633,11 @@ private fun PublicLinks(privacyOnly: Boolean = false) {
         stringResource(R.string.web_delete) to if (french) "suppression/" else "delete-data/",
         stringResource(R.string.web_home) to if (french) "" else "?lang=en"
     )
-    links.take(if (privacyOnly) 1 else links.size).forEach { (label, path) ->
+    @Composable
+    fun Link(index: Int) {
+        val (label, path) = links[index]
         val url = home + path
-        TextButton(onClick = {
+        MenuLink(onClick = {
             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())
             try {
                 context.startActivity(intent)
@@ -661,6 +646,50 @@ private fun PublicLinks(privacyOnly: Boolean = false) {
             } catch (_: SecurityException) {
                 android.widget.Toast.makeText(context, url, android.widget.Toast.LENGTH_LONG).show()
             }
-        }) { Text(label) }
+        }) {
+            val short = when (index) {
+                1 -> stringResource(R.string.menu_data)
+                2 -> stringResource(R.string.menu_site)
+                else -> label
+            }
+            Text(short, Modifier.clearAndSetSemantics { contentDescription = label },
+                maxLines = 1, softWrap = false, fontSize = 11.sp)
+        }
+    }
+    if (privacyOnly) Link(0) else {
+        HorizontalDivider(Modifier.padding(top = 6.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                Link(0)
+                Link(2)
+                Link(1)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Credit(id: Int, url: String? = null) {
+    val uri = LocalUriHandler.current
+    Text(stringResource(id), if (url == null) Modifier else Modifier.clickable { uri.openUri(url) }.padding(vertical = 5.dp),
+        color = Muted, fontSize = 8.sp, lineHeight = 11.sp,
+        textDecoration = if (url == null) null else androidx.compose.ui.text.style.TextDecoration.Underline)
+}
+
+@Composable
+private fun ForecastCredits() {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Credit(R.string.credit_weather, "https://open-meteo.com/en/licence")
+        Credit(R.string.weather_air_source)
+    }
+}
+
+@Composable
+internal fun MenuLink(enabled: Boolean = true, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .heightIn(min = 36.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalContentColor provides if (enabled) Purple else Muted) {
+            ProvideTextStyle(MaterialTheme.typography.labelMedium) { content() }
+        }
     }
 }

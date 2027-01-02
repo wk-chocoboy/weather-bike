@@ -13,7 +13,7 @@
     <string name="location_forget_info">Effacer le lieu, les prévisions locales et le trajet en cours ? Tes réglages seront conservés.</string>
     <string name="chart_previous">Heure précédente</string>
     <string name="chart_next">Heure suivante</string>
-    <string name="today_privacy">La ville choisie reste sur cet appareil. La position automatique expire après 6 h. Open-Meteo reçoit les recherches et les coordonnées. Aucun suivi en arrière-plan.</string>
+    <string name="today_privacy">La ville choisie reste sur cet appareil. La position automatique se réactualise à chaque ouverture. Les coordonnées expirent après 6 h. Choisis une ville ou oublie le lieu pour arrêter. Open-Meteo reçoit les recherches et les coordonnées. Aucun suivi en arrière-plan.</string>
     <string name="today_profile">%1$s km/h · %2$s · %3$s min</string>
     <string name="today_received">Reçu le %1$s à %2$s</string>
     <string name="today_refreshing">Actualisation…</string>

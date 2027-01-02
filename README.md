@@ -4,7 +4,7 @@
 
 | Variante | Destination | État |
 |---|---|---|
-| Bike Weather Test · Debug | Firebase Test et Worker DEV | V2 ARM64 validée sur téléphone. Diagnostics et compteur API disponibles. |
+| Bike Weather Test · Debug | Firebase Test et Worker DEV | V13 ARM64 validée sur téléphone. Diagnostics et compteur API disponibles. |
 | Bike Weather · Release | Firebase Production et Worker PROD | Bundle 44 à signer sous Windows avant le test interne. |
 
 **Android 16 (API 36), minimum Android 8 (API 26).** Bike Weather propose le français et l’anglais, avec l’anglais comme langue de repli. Dès Android 13, la langue se choisit aussi dans les paramètres de l’application. Les unités restent métriques.
@@ -20,11 +20,17 @@ La navigation regroupe **Aujourd’hui**, **Trajet** et **Quand rouler ?**. Ce d
 - [Régénérer l’AAB sous PowerShell et créer une release Google Play](docs/signature-android.md)
 - [Maintenance DEV](backend/dev/README.md) · [Déploiement PROD](backend/dev/DEPLOIEMENT-PROD.md)
 
-### Version 0.1.38
+### Version 0.1.38 · V13
+
+La navigation suit l’ordre **Aujourd’hui → Quand rouler ? → Trajet**. Quand rouler ? ouvre la semaine. Sélectionner un jour ou les prochaines 24 h pour comparer les départs avec le même graphique que sur Aujourd’hui. Les filtres **Biking Score, pluie, vent et AQI** conservent l’heure sélectionnée.
+
+Sur Aujourd’hui, la recommandation précède les boutons de partage et de planification. La ligne vitesse, effort et durée disparaît. Ces paramètres restent modifiables dans les réglages et continuent de guider les calculs.
+
+**Ma position** mémorise le choix du mode automatique. Les coordonnées expirent après six heures. Au retour dans l’application, la position est actualisée si Android l’autorise. Choisir une ville ou oublier le lieu désactive ce mode.
 
 Les écrans partagent le même contrôle avant planification et conservent le départ choisi par instant. Les graphiques proposent deux actions TalkBack pour passer d’une heure à l’autre. Dans le sélecteur de ville, **Oublier le lieu** supprime le lieu, les prévisions locales et le trajet en cours après confirmation. Le profil et l’avatar restent enregistrés.
 
-La V2 améliore aussi la reprise de la carte, le chargement réseau et le rendu des Stories. Les 201 exécutions JVM et les 29 scénarios locaux du relais ont réussi. Lint Release ne signale plus d’erreur ni d’avertissement.
+La V2 améliore aussi la reprise de la carte, le chargement réseau et le rendu des Stories. Pour la V2, les 201 exécutions JVM et les 29 scénarios locaux du relais ont réussi. Pour la V13, les 205 exécutions JVM sont au vert. Lint Release signale six avertissements sans erreur. Voir la [recette V13](docs/recette-0.1.38.md).
 
 ### Site et confidentialité
 

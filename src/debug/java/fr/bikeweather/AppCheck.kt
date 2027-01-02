@@ -22,15 +22,21 @@ internal fun installAppCheck(context: android.content.Context) {
 
 @Composable
 internal fun AppCheckDiagnostic() {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    HorizontalDivider()
+    MenuLink(onClick = { expanded = !expanded }) {
+        Text(stringResource(R.string.test_diagnostics), Modifier.weight(1f))
+        Text(if (expanded) "−" else "+")
+    }
     var status by remember { mutableIntStateOf(0) }
-    TextButton(enabled = status != R.string.check_pending, onClick = {
+    if (expanded) MenuLink(enabled = status != R.string.check_pending, onClick = {
         status = R.string.check_pending
         FirebaseAppCheck.getInstance().getAppCheckToken(true).addOnCompleteListener {
             status = if (it.isSuccessful) R.string.check_valid else R.string.check_failed
         }
     }) { Text(stringResource(R.string.check_firebase)) }
     val scope = rememberCoroutineScope()
-    TextButton(enabled = status != R.string.check_pending, onClick = {
+    if (expanded) MenuLink(enabled = status != R.string.check_pending, onClick = {
         status = R.string.check_pending
         scope.launch {
             status = try {
@@ -49,9 +55,9 @@ internal fun AppCheckDiagnostic() {
             }
         }
     }) { Text(stringResource(R.string.relay_check)) }
-    if (status != 0) Text(stringResource(status))
+    if (expanded && status != 0) Text(stringResource(status))
     var show by remember { mutableStateOf(false) }
-    TextButton(onClick = { show = true }) { Text(stringResource(R.string.api_usage)) }
+    if (expanded) MenuLink(onClick = { show = true }) { Text(stringResource(R.string.api_usage)) }
     if (show) AlertDialog(onDismissRequest = { show = false },
         title = { Text(stringResource(R.string.api_usage)) },
         text = {

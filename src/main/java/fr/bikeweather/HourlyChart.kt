@@ -19,9 +19,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.ZoneId
+
+private val selectionViolet = Color(0xff6041b8)
+private val bubbleShape = RoundedCornerShape(8.dp)
 
 internal data class HourBar(val height: Int?, val color: Color, val detail: String,
                             val lower: Int? = null, val lowerColor: Color = Color.Transparent)
@@ -39,7 +43,7 @@ internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: I
         val center = (active + .5f) / bars.size
         // Mesurer le texte réel pour que la bulle atteigne aussi les bords.
         Layout(content = {
-            Text(time(hours[active].time, zone, "HH'h'") + " · " + bars[active].detail,
+            Text(time(hours[active].time, zone, "HH:mm") + " · " + bars[active].detail,
                 Modifier.testTag("$tag-selection").clearAndSetSemantics {
                     contentDescription = description
                     liveRegion = LiveRegionMode.Polite
@@ -47,8 +51,10 @@ internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: I
                         if (active > 0) add(CustomAccessibilityAction(previous) { select(active - 1); true })
                         if (active < hours.lastIndex) add(CustomAccessibilityAction(next) { select(active + 1); true })
                     }
-                }.background(Ink, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
-                fontSize = 12.sp, lineHeight = 16.sp, color = Color.White)
+                }.background(Color.White, bubbleShape)
+                    .border(1.dp, selectionViolet, bubbleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                fontSize = 12.sp, lineHeight = 16.sp, color = Color(0xff432888), fontWeight = FontWeight.SemiBold)
         }, modifier = Modifier.fillMaxWidth()) { children, constraints ->
             val bubble = children.single().measure(constraints.copy(minWidth = 0))
             val width = constraints.maxWidth
@@ -59,7 +65,7 @@ internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: I
             val x = size.width * center
             val top = size.height - 4.dp.toPx() - barHeight(bars[active], maximum).toPx()
             // Le trait rejoint le contour, même sur une barre de hauteur minimale.
-            drawLine(Ink, Offset(x,-2.dp.toPx()), Offset(x,top+1.dp.toPx()), 1.5.dp.toPx())
+            drawLine(selectionViolet, Offset(x, 0f), Offset(x,top+1.dp.toPx()), 1.dp.toPx())
         }.pointerInput(bars.size) {
             var last = -1
             fun move(x: Float) {
@@ -80,7 +86,7 @@ internal fun HourlyChart(tag: String, hours: List<Hour>, zone: ZoneId, active: I
                     val top = bar.height ?: 0
                     Box(Modifier.fillMaxWidth().height(barHeight(bar,maximum))
                         .clip(CircleShape).background(if (bar.height == null) Color.LightGray else bar.color)
-                        .then(if (active == i) Modifier.border(2.dp, Ink, CircleShape) else Modifier),
+                        .then(if (active == i) Modifier.border(1.dp, selectionViolet, CircleShape) else Modifier),
                         contentAlignment = Alignment.BottomCenter) {
                         if (bar.lower != null && top > 0) Box(Modifier.fillMaxWidth()
                             .fillMaxHeight((bar.lower.toFloat()/top).coerceIn(0f,1f)).background(bar.lowerColor))

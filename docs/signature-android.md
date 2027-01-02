@@ -1,6 +1,6 @@
 # Bike Weather · Du dépôt Windows à Google Play
 
-La 0.1.37 (43) a été validée sur la piste interne. L’exemple suivant cible la **0.1.38 (44)**, validée sur téléphone en V2. Vérifier la disponibilité du commit approuvé sur `develop` avant la signature. Adapter les numéros aux versions suivantes.
+La 0.1.37 (43) a été validée sur la piste interne. L’exemple suivant cible la **0.1.38 (44)**, validée sur téléphone en V13. Vérifier la disponibilité du commit approuvé sur `develop` avant la signature. Adapter les numéros aux versions suivantes.
 
 ## 1. Retrouver la bonne version sous PowerShell
 
@@ -53,10 +53,10 @@ Saisir le mot de passe à l’invite masquée. Attendre `BUILD SUCCESSFUL`, `jar
 
 ```text
 <fr-FR>
-Amélioration de la synchronisation des départs, de la stabilité de la carte et du partage vidéo. Nouvelle option pour oublier le lieu enregistré et navigation horaire améliorée avec TalkBack.
+Comparez les départs avec les graphiques de score vélo, pluie, vent et qualité de l’air. Avec votre autorisation, Ma position se met à jour au retour dans l’application. Amélioration de la synchronisation des départs, de la stabilité de la carte et du partage vidéo. Nouvelle option pour oublier le lieu enregistré et navigation horaire améliorée avec TalkBack.
 </fr-FR>
 <en-US>
-Improved start time syncing, map stability and video sharing. You can now forget your saved location and navigate hourly charts more easily with TalkBack.
+Compare departures with Biking Score, rain, wind and air quality charts. With your permission, My location refreshes when you return to the app. Improved start time syncing, map stability and video sharing. You can now forget your saved location and navigate hourly charts more easily with TalkBack.
 </en-US>
 ```
 

@@ -70,4 +70,6 @@
     <string name="web_privacy">Confidentialité</string>
     <string name="web_delete">Supprimer mes données</string>
     <string name="web_home">Site Bike Weather</string>
+    <string name="menu_site">Site</string>
+    <string name="menu_data">Mes données</string>
 </resources>

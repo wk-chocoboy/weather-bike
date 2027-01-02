@@ -70,4 +70,6 @@
     <string name="web_privacy">Privacy</string>
     <string name="web_delete">Delete my data</string>
     <string name="web_home">Bike Weather website</string>
+    <string name="menu_site">Website</string>
+    <string name="menu_data">My data</string>
 </resources>

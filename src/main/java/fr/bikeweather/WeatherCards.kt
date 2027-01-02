@@ -29,7 +29,7 @@ private fun Hour.origin() = direction?.let { androidx.compose.ui.res.stringArray
 
 /** L’action occupe toute la carte. La zone de texte reste séparée du paysage. */
 @Composable
-internal fun WeatherCard(title: String, action: String, image: Int,
+internal fun WeatherCard(title: String, action: String, image: Int, badge: IndicatorStyle,
                          open: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Lavender)
         .clickable(onClickLabel = action, role = Role.Button, onClick = open)) {
@@ -37,7 +37,7 @@ internal fun WeatherCard(title: String, action: String, image: Int,
             Modifier.align(Alignment.BottomEnd).fillMaxWidth(.36f).aspectRatio(210f / 146f))
         Column(Modifier.fillMaxWidth(.64f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            SectionLabel(title)
+            Indicator(badge, title)
             content()
             Text(action, color = Purple, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp)
         }
@@ -50,7 +50,7 @@ internal fun WeatherCard(title: String, action: String, image: Int,
 
 @Composable
 internal fun RainCard(h: Hour, zone: ZoneId, open: () -> Unit) {
-    WeatherCard(stringResource(R.string.weather_rain_card, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), stringResource(R.string.weather_rain_details), R.drawable.rain_landscape,
+    WeatherCard(stringResource(R.string.weather_rain_card, h.risk?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), stringResource(R.string.weather_rain_details), R.drawable.rain_landscape, rainBadge,
         open) {
         val amount = h.mm?.let { stringResource(R.string.weather_amount, it.toString().replace('.', ',')) } ?: stringResource(R.string.weather_amount_missing)
         Caption(stringResource(R.string.weather_rain_period, time(h.time, zone), time(h.time + 3600, zone), amount))
@@ -59,7 +59,7 @@ internal fun RainCard(h: Hour, zone: ZoneId, open: () -> Unit) {
 
 @Composable
 internal fun WindCard(h: Hour, open: () -> Unit) {
-    WeatherCard(stringResource(R.string.weather_wind_card, h.wind ?: labelText(R.string.common_missing)), stringResource(R.string.weather_wind_action), R.drawable.wind_landscape, open) {
+    WeatherCard(stringResource(R.string.weather_wind_card, h.wind ?: labelText(R.string.common_missing)), stringResource(R.string.weather_wind_action), R.drawable.wind_landscape, windBadge, open) {
         Caption(stringResource(R.string.weather_wind_origin, h.origin(), h.gust ?: labelText(R.string.common_missing)))
     }
 }
@@ -68,18 +68,13 @@ internal fun WindCard(h: Hour, open: () -> Unit) {
 @Composable
 internal fun WeatherDetail(f: Forecast, h: Hour, rain: Boolean, close: () -> Unit, plan: (() -> Unit)?, select: (Int) -> Unit) {
     val missing = stringResource(R.string.common_missing)
-    val colors = if (rain) listOf(0xffcde9fc,0xff96cdf6,0xff60a6e2,0xff347bc6,0xff2056a3)
-        else listOf(0xffbdebe2,0xff71cdbb,0xff28aa99,0xff138577,0xff0c5d58)
+    val colors = weatherColors(rain)
     fun level(value: Int) = (value / if (rain) 20 else 6).coerceIn(0,4)
     fun amount(hour: Hour) = hour.mm?.let { labelText(R.string.week_amount, it) } ?: missing
     fun speed(value: Int?) = value?.let { labelText(R.string.common_speed, it) } ?: missing
     fun primary(hour: Hour) = if (rain) hour.risk?.let { labelText(R.string.common_percent, it) } ?: missing else speed(hour.wind)
     val value = if (rain) h.risk else h.wind
-    val bars = f.hours.map { item ->
-        if (rain) HourBar(item.risk, Color(colors[level(item.risk ?: 0)]), primary(item) + " · " + amount(item))
-        else HourBar(listOfNotNull(item.wind,item.gust).maxOrNull(), Color(0xff87daca),
-            labelText(R.string.weather_wind_badge,item.wind ?: missing,item.gust ?: missing), item.wind, Color(0xff148679))
-    }
+    val bars = weatherBars(f.hours, rain)
     val tip = when {
         value == null -> R.string.weather_hour_missing
         rain && (h.mm ?: 0.0) >= DepartureRules.dangerRain -> R.string.slot_heavy
@@ -180,5 +175,23 @@ internal fun CyclingAdvice(text: String, variants: List<String>) {
                 Text(text, style = style, minLines = lines)
             }
         }
+    }
+}
+
+internal fun weatherColors(rain: Boolean) = if (rain) listOf(0xffcde9fc,0xff96cdf6,0xff60a6e2,0xff347bc6,0xff2056a3)
+        else listOf(0xffbdebe2,0xff71cdbb,0xff28aa99,0xff138577,0xff0c5d58)
+
+internal val gustBar = Color(0xff87daca)
+internal val meanBar = Color(0xff148679)
+
+internal fun weatherBars(hours: List<Hour>, rain: Boolean): List<HourBar> {
+    val missing = labelText(R.string.common_missing)
+    val colors = weatherColors(rain)
+    fun primary(hour: Hour) = hour.risk?.let { labelText(R.string.common_percent, it) } ?: missing
+    fun amount(hour: Hour) = hour.mm?.let { labelText(R.string.week_amount, it) } ?: missing
+    return hours.map { item ->
+        if (rain) HourBar(item.risk, Color(colors[((item.risk ?: 0) / 20).coerceIn(0,4)]), primary(item) + " · " + amount(item))
+        else HourBar(listOfNotNull(item.wind,item.gust).maxOrNull(), gustBar,
+            labelText(R.string.weather_wind_badge,item.wind ?: missing,item.gust ?: missing), item.wind, meanBar)
     }
 }

@@ -43,7 +43,10 @@ internal fun airStyle(index: Int?) = if (index == null) unknown else scale[airLe
 internal data class IndicatorStyle(val icon: Int, val background: Color, val ink: Color, val tint: Color = ink)
 internal val rainBadge = IndicatorStyle(R.drawable.drop, Color(0xffe8f3ff), Color(0xff21579a))
 internal val windBadge = IndicatorStyle(R.drawable.wind, WindTint, WindInk)
-internal fun airBadge(index: Int?) = airStyle(index).let { IndicatorStyle(R.drawable.leaf, it.background, it.text) }
+private fun AirStyle.badge() = IndicatorStyle(R.drawable.leaf, background, text)
+internal fun airBadge(index: Int?) = airStyle(index).badge()
+internal val airFilterBadge get() = scale[2].badge()
+internal val scoreBadge get() = IndicatorStyle(R.drawable.metric_score, Color(0xffeee9fc), Purple)
 
 @Composable
 internal fun Indicators(h: Hour, aqi: Int?, openWind: (() -> Unit)?, openRain: (() -> Unit)?, openAir: (() -> Unit)?) {
@@ -74,7 +77,7 @@ internal fun Indicator(style: IndicatorStyle, label: String, compact: Boolean = 
 @Composable
 internal fun AirCard(air: AirHour?, status: String, open: () -> Unit) {
     val style = airStyle(air?.index)
-    WeatherCard(stringResource(R.string.weather_air_card, air?.index ?: labelText(R.string.common_missing)), stringResource(R.string.weather_air_action), R.drawable.air_landscape, open) {
+    WeatherCard(stringResource(R.string.weather_air_card, air?.index ?: labelText(R.string.common_missing)), stringResource(R.string.weather_air_action), R.drawable.air_landscape, airBadge(air?.index), open) {
         if (air != null) {
             Caption(style.label + if (air.dominant.isEmpty()) "" else stringResource(R.string.weather_dominant, air.dominant))
         } else if (status.isEmpty()) Caption(stringResource(R.string.weather_air_unavailable))
@@ -132,10 +135,10 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
                     if (status.isNotEmpty()) Caption(status)
                     CyclingAdvice(if (hour == null) stringResource(R.string.weather_hour_missing) else style.tip,
                         scale.map { it.tip } + stringResource(R.string.weather_hour_missing))
-                    AirChart(f, h, air, select)
+                    AirChart(f, h, air, select = select)
                     if (hour != null) Pollutants(hour)
                     if (plan != null) PlanButton(plan)
-                    Caption(stringResource(R.string.weather_air_source))
+                    Credit(R.string.weather_air_source)
                 }
             }
         }
@@ -143,12 +146,12 @@ internal fun AirDetail(f: Forecast, h: Hour, air: AirForecast?, status: String, 
 }
 
 @Composable
-private fun AirChart(f: Forecast, h: Hour, air: AirForecast?, select: (Int) -> Unit) {
+internal fun AirChart(f: Forecast, h: Hour, air: AirForecast?, header: Boolean = true, select: (Int) -> Unit) {
     val indices = f.hours.map { air?.hours?.get(it.time)?.index }
     val max = maxOf(60, indices.filterNotNull().maxOrNull() ?: 0)
     Column {
-        Text(stringResource(R.string.weather_air_period, indices.size), fontWeight = FontWeight.Bold)
-        Caption(stringResource(R.string.weather_air_select))
+        if (header) Text(stringResource(R.string.weather_air_period, indices.size), fontWeight = FontWeight.Bold)
+        if (header) Caption(stringResource(R.string.weather_air_select))
         HourlyChart("air", f.hours, f.zone, f.hours.indexOf(h), indices.map { value ->
             val style = airStyle(value)
             HourBar(value, style.bar, if (value == null) style.label else "$value · ${style.label}")
@@ -174,3 +177,4 @@ private fun Pollutants(hour: AirHour) {
         }
     }
 }
+internal val airBarColors = scale.map { it.bar }

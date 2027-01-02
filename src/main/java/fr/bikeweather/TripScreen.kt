@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -245,11 +244,10 @@ private fun TripConditions(plan: TripPlan, zone: ZoneId, selected: Int, select: 
 
 @Composable
 private fun Credits() {
-    val uri = LocalUriHandler.current
-    Caption(stringResource(R.string.credit_trip))
-    Row {
-        TextButton({ uri.openUri("https://www.openstreetmap.org/copyright") }) { Text(stringResource(R.string.credit_map)) }
-        TextButton({ uri.openUri("https://open-meteo.com/en/licence") }) { Text(stringResource(R.string.credit_meteo)) }
+    Credit(R.string.credit_trip)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Credit(R.string.credit_map, "https://www.openstreetmap.org/copyright")
+        Credit(R.string.credit_meteo, "https://open-meteo.com/en/licence")
     }
 }
 
@@ -263,11 +261,11 @@ private fun TripSummary(plan: TripPlan, zone: ZoneId, loadingAir: Boolean) {
         plan.stops.any { it.hour?.risk == null } -> stringResource(R.string.trip_partial)
         else -> stringResource(R.string.trip_low_risk)
     }
-    TripMetric(stringResource(R.string.weather_rain_card, plan.rain?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), rain, R.drawable.rain_landscape, plan, zone) {
+    TripMetric(stringResource(R.string.weather_rain_card, plan.rain?.let { labelText(R.string.common_percent, it) } ?: labelText(R.string.common_missing)), rain, R.drawable.rain_landscape, rainBadge, plan, zone) {
         it.hour.rainLabel()
     }
     TripMetric(stringResource(R.string.weather_wind_card, plan.wind ?: labelText(R.string.common_missing)), stringResource(R.string.trip_gusts, plan.gust ?: labelText(R.string.common_missing)),
-        R.drawable.wind_landscape, plan, zone) {
+        R.drawable.wind_landscape, windBadge, plan, zone) {
         labelText(R.string.trip_wind_gusts, it.hour?.wind ?: labelText(R.string.common_missing), it.hour?.gust ?: labelText(R.string.common_missing))
     }
     val air = when {
@@ -275,18 +273,18 @@ private fun TripSummary(plan: TripPlan, zone: ZoneId, loadingAir: Boolean) {
         plan.aqi == null -> stringResource(R.string.trip_air_missing)
         else -> airStyle(plan.aqi).label
     }
-    TripMetric(stringResource(R.string.weather_air_card, plan.aqi ?: labelText(R.string.common_missing)), air, R.drawable.air_landscape, plan, zone) { stop ->
+    TripMetric(stringResource(R.string.weather_air_card, plan.aqi ?: labelText(R.string.common_missing)), air, R.drawable.air_landscape, airBadge(plan.aqi), plan, zone) { stop ->
         stop.aqi?.let { labelText(R.string.common_pair, it, airStyle(it).label) } ?: labelText(R.string.common_missing)
     }
     if (plan.partial && !loadingAir) Caption(stringResource(R.string.trip_incomplete))
 }
 
 @Composable
-private fun TripMetric(title: String, subtitle: String, image: Int, plan: TripPlan, zone: ZoneId,
+private fun TripMetric(title: String, subtitle: String, image: Int, badge: IndicatorStyle, plan: TripPlan, zone: ZoneId,
                        detail: (Passage) -> String) {
     var open by remember { mutableStateOf(false) }
     Column {
-        WeatherCard(title, if (open) labelText(R.string.action_collapse) else labelText(R.string.trip_detail), image, { open = !open }) {
+        WeatherCard(title, if (open) labelText(R.string.action_collapse) else labelText(R.string.trip_detail), image, badge, { open = !open }) {
             Caption(subtitle)
         }
         if (open) plan.stops.forEachIndexed { i, stop ->
